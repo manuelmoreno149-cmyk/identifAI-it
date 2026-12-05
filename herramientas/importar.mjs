@@ -68,7 +68,7 @@ async function dhash(ruta) {
 
 // Lee todas las carpetas de entrada/temas/. De las omitidas solo interesan los nombres de archivo
 // (para el aviso de lote.json); la estructura de esas carpetas no se valida.
-function leerCarpetas() {
+function leerCarpetas(ignoradas = []) {
   if (!existsSync(RUTA_TEMAS)) return [];
   const carpetas = [];
   for (const entrada of readdirSync(RUTA_TEMAS, { withFileTypes: true })) {
@@ -99,6 +99,12 @@ function leerCarpetas() {
     }
     c.ia.sort();
     c.real.sort();
+    // Carpetas sin imágenes, tema.es.txt ni facts (solo notas o vacías): se ignoran con un aviso (no bloquean la importación).
+    const hayDatos = c.sueltos.some((f) => /^(tema\.es\.txt|facts\.(en|es)\.txt)$/i.test(f));
+    if (c.ia.length + c.real.length === 0 && !hayDatos) {
+      ignoradas.push(c.nombre);
+      continue;
+    }
     carpetas.push(c);
   }
   return carpetas;
@@ -186,9 +192,13 @@ async function main() {
   }
 
   // 4. Carpetas (y comprobaciones propias de la reimportación)
-  const carpetas = leerCarpetas();
+  const carpetasIgnoradas = [];
+  const carpetas = leerCarpetas(carpetasIgnoradas);
   const errores = [];
   const avisos = [];
+  if (carpetasIgnoradas.length > 0) {
+    avisos.push(`Se ignoran las carpetas sin imágenes, tema.es.txt ni facts: ${carpetasIgnoradas.join(', ')}.`);
+  }
 
   if (reimportar) {
     const previos = comprobarReimportacion({ calendario, nombresCarpetas: carpetas.map((c) => c.nombre), hoyISO: hoy });

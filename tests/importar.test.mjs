@@ -174,3 +174,19 @@ test('335 importar: una imagen igual a una de un día ya llegado en un día nuev
     rmSync(raiz, { recursive: true, force: true });
   }
 });
+
+test('importar --simular ignora con un aviso las carpetas vacías o inválidas y procesa los días con contenido', async () => {
+  const { raiz } = await montar({});
+  try {
+    mkdirSync(join(raiz, 'entrada', 'temas', '02-cats'), { recursive: true });
+    mkdirSync(join(raiz, 'entrada', 'temas', '50-'), { recursive: true });
+    writeFileSync(join(raiz, 'entrada', 'temas', '50-', 'datos.txt'), 'notas libres');
+    const r = correr(raiz, '--simular');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /AVISO: Se ignoran las carpetas sin imágenes, tema.es.txt ni facts: .*02-cats/);
+    assert.match(r.stdout, /50-/);
+    assert.doesNotMatch(r.stdout + r.stderr, /ERROR|no cumple el patrón/);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
+});

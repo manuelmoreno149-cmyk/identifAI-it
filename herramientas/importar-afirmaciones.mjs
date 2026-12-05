@@ -28,7 +28,7 @@ const ignorable = (nombre) => nombre.startsWith('.') || IGNORADOS.has(nombre.toL
 
 // Nombres de archivo de la raíz de cada carpeta. De momento solo se abre tema.es.txt (UTF-8 estricto);
 // datos.txt y datos.original.txt nunca se abren [D-139]. Los facts.*.txt se leen más tarde, solo de los días nuevos.
-function leerCarpetas(dirTemas) {
+function leerCarpetas(dirTemas, ignoradas = []) {
   if (!fs.existsSync(dirTemas)) return [];
   const carpetas = [];
   for (const e of fs.readdirSync(dirTemas, { withFileTypes: true })) {
@@ -37,6 +37,19 @@ function leerCarpetas(dirTemas) {
       .readdirSync(path.join(dirTemas, e.name), { withFileTypes: true })
       .filter((h) => h.isFile() && !ignorable(h.name))
       .map((h) => h.name);
+    // Carpetas sin imágenes, tema.es.txt ni facts (solo notas o vacías): se ignoran con un aviso (no bloquean la importación).
+    const hayDatos = archivos.some((f) => /^(tema\.es\.txt|facts\.(en|es)\.txt)$/i.test(f));
+    const hayImagenes = ['ia', 'real'].some((sub) => {
+      try {
+        return fs.readdirSync(path.join(dirTemas, e.name, sub), { withFileTypes: true }).some((h) => h.isFile() && !ignorable(h.name));
+      } catch {
+        return false;
+      }
+    });
+    if (!hayDatos && !hayImagenes) {
+      ignoradas.push(e.name);
+      continue;
+    }
     const carpeta = { nombre: e.name, archivos };
     if (archivos.includes(ARCHIVO_TEMA_ES)) {
       try {
@@ -119,8 +132,13 @@ export function importarAfirmaciones({ raiz = RAIZ, argv = [], hoyISO = fechaMad
   }
 
   // 3. Carpetas
-  const carpetas = leerCarpetas(dirTemas);
+  const carpetasIgnoradas = [];
+  const carpetas = leerCarpetas(dirTemas, carpetasIgnoradas);
+  if (carpetasIgnoradas.length > 0) {
+    avisos.push(`AVISO: se ignoran las carpetas sin imágenes, tema.es.txt ni facts: ${carpetasIgnoradas.join(', ')}.`);
+  }
   if (carpetas.length === 0) {
+    for (const a of avisos) decir(a);
     decir('No hay carpetas en entrada/temas.');
     return { codigo: 0, mensajes };
   }

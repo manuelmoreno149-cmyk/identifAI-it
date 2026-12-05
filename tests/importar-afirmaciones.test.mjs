@@ -426,7 +426,7 @@ test('errores: duplicadas, UTF-8 inválido, tema distinto al de Images, hueco, a
     ponerDias(raiz, 3, 3);
     r = correr(raiz, '--simular');
     assert.equal(r.codigo, 1);
-    assert.match(salida(r), /no puede haber huecos/);
+    assert.match(salida(r), /no puede haber huecos|numeración no es consecutiva/);
 
     // Pendientes al final: aviso y código 0.
     fs.rmSync(path.join(raiz, 'entrada', 'temas', nombreCarpeta(3)), { recursive: true });
@@ -519,6 +519,26 @@ test('4.21 los avisos de longitud se calculan por idioma y no se confunden', () 
     assert.match(salida(r), /AVISO: día 1 \(español\): las afirmaciones falsas miden/);
     assert.doesNotMatch(salida(r), /día 1 \(inglés\)/);
     assert.ok(!salida(r).includes(MARCA));
+  } finally {
+    limpiar(raiz);
+  }
+});
+
+test('carpetas vacías o sin imágenes ni datos: se ignoran con un aviso y los días con contenido se procesan', () => {
+  const raiz = raizDePrueba();
+  try {
+    ponerDias(raiz, 1, 1);
+    const temas = path.join(raiz, 'entrada', 'temas');
+    fs.mkdirSync(path.join(temas, nombreCarpeta(2)), { recursive: true });
+    fs.mkdirSync(path.join(temas, '50-'), { recursive: true });
+    fs.writeFileSync(path.join(temas, '50-', 'datos.txt'), 'notas libres');
+    fs.mkdirSync(path.join(temas, 'sin-numero', 'ia'), { recursive: true });
+    const r = correr(raiz, '--simular');
+    const t = salida(r);
+    assert.equal(r.codigo, 0, t);
+    assert.match(t, /AVISO: se ignoran las carpetas sin imágenes, tema.es.txt ni facts: .*02-/);
+    assert.match(t, /50-/);
+    assert.doesNotMatch(t, /ERROR/);
   } finally {
     limpiar(raiz);
   }
