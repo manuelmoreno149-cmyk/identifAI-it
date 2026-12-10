@@ -10,13 +10,13 @@ const URL_JUEGO = 'https://identifaiit.com/';
 const EJEMPLOS = {
   en: {
     imagenes:
-      'identifAI-it Images #12\nMode: Bloodhound\n3/5 🟩🟩🟥🟩🟥\nStreak: 3\nhttps://identifaiit.com/',
+      'identifAI-it Images #12\nMode: Extreme\n3/5 🟩🟩🟥🟩🟥\nStreak: 3\nhttps://identifaiit.com/',
     afirmaciones:
       'identifAI-it Fact or Fake #12\n4/5 🟥🟩🟩🟩🟩\nStreak: 5\nhttps://identifaiit.com/'
   },
   es: {
     imagenes:
-      'identifAI-it Imágenes #12\nModo: Sabueso\n3/5 🟩🟩🟥🟩🟥\nRacha: 3\nhttps://identifaiit.com/',
+      'identifAI-it Imágenes #12\nModo: Extremo\n3/5 🟩🟩🟥🟩🟥\nRacha: 3\nhttps://identifaiit.com/',
     afirmaciones:
       'identifAI-it ¿Dato o Bulo? #12\n4/5 🟥🟩🟩🟩🟩\nRacha: 5\nhttps://identifaiit.com/'
   }
@@ -128,8 +128,8 @@ test('el texto compartido va en el idioma activo, con el mismo número, aciertos
   const comun = { n: 9, resultados: 'AFAAF', racha: 4, url: URL_JUEGO };
   const en = textoCompartir({ ...comun, plantilla: TEXTOS.en.compartir.plantilla, nombreModo: TEXTOS.en.portada.modo_perro });
   const es = textoCompartir({ ...comun, plantilla: TEXTOS.es.compartir.plantilla, nombreModo: TEXTOS.es.portada.modo_perro });
-  assert.equal(en, 'identifAI-it Images #9\nMode: Bloodhound\n3/5 🟩🟥🟩🟩🟥\nStreak: 4\n' + URL_JUEGO);
-  assert.equal(es, 'identifAI-it Imágenes #9\nModo: Sabueso\n3/5 🟩🟥🟩🟩🟥\nRacha: 4\n' + URL_JUEGO);
+  assert.equal(en, 'identifAI-it Images #9\nMode: Extreme\n3/5 🟩🟥🟩🟩🟥\nStreak: 4\n' + URL_JUEGO);
+  assert.equal(es, 'identifAI-it Imágenes #9\nModo: Extremo\n3/5 🟩🟥🟩🟩🟥\nRacha: 4\n' + URL_JUEGO);
   // Ni el tema ni ?lang= entran en el texto: la URL es la del juego sin consulta.
   for (const t of [en, es]) assert.equal(t.includes('?'), false);
 });

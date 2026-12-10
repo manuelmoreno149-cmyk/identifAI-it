@@ -5,7 +5,7 @@ import { IDIOMAS } from '../js/diario.js';
 
 const CLAVES = {
   portada: [
-    'titulo', 'lema', 'idioma', 'abrir', 'pie', 'sello_ilustracion', 'etiqueta_caso', 'elige_reto',
+    'titulo', 'lema', 'idioma', 'abrir', 'sello_ilustracion', 'etiqueta_caso', 'caso_hoy', 'caso_archivo', 'numero_caso',
     'reto_imagenes', 'reto_afirmaciones', 'estado_jugado', 'estado_en_curso', 'estado_sin_caso', 'estado_sin_caso_archivo',
     'modo_investigador', 'modo_normal', 'modo_perro', 'desc_investigador', 'desc_normal', 'desc_perro',
     'expediente_imagenes', 'expediente_afirmaciones', 'desc_reto_imagenes', 'desc_reto_afirmaciones'
@@ -52,7 +52,14 @@ const CLAVES = {
   errores: ['calendario', 'imagenes', 'boton_reintentar'],
   avisos: ['sin_guardar', 'otra_pestana', 'previsualizacion', 'prueba'],
   prueba: ['etiqueta', 'opcion'],
-  compartir: ['boton', 'copiado', 'manual', 'plantilla', 'plantilla_afirmaciones', 'plantilla_archivo', 'plantilla_afirmaciones_archivo'],
+  compartir: [
+    'boton', 'copiado', 'manual', 'plantilla', 'plantilla_afirmaciones', 'plantilla_archivo', 'plantilla_afirmaciones_archivo',
+    'texto_png', 'descargado_copiado', 'descargado'
+  ],
+  tarjeta: [
+    'caso', 'caso_archivo', 'pestana_imagenes', 'pestana_afirmaciones', 'tema', 'sello', 'sello_pleno', 'nota', 'racha',
+    'racha_uno', 'racha_pleno', 'racha_pleno_uno', 'archivo', 'archivo_pleno', 'web', 'frases_imagenes', 'frases_afirmaciones'
+  ],
   creditos: [
     'titulo_pagina', 'titulo', 'intro', 'tipografias', 'imagenes', 'imagenes_intro', 'sin_imagenes',
     'afirmaciones', 'afirmaciones_texto', 'ver_licencia', 'volver', 'otro_idioma'
@@ -81,7 +88,7 @@ const CLAVES = {
 // Claves que se retiraron en la 3.0 (no deben existir en ningún idioma).
 const RETIRADAS = {
   portada: [
-    'boton_empezar', 'boton_ver_informe', 'regla_afirmaciones', 'elige_modo', 'tema', 'racha', 'empezar_imagenes',
+    'pie', 'elige_reto', 'boton_empezar', 'boton_ver_informe', 'regla_afirmaciones', 'elige_modo', 'tema', 'racha', 'empezar_imagenes',
     'empezar_afirmaciones', 'informe_imagenes', 'informe_afirmaciones', 'tiempo_investigador', 'tiempo_normal', 'tiempo_perro'
   ],
   fichas: ['sin_prompt'],
@@ -142,7 +149,8 @@ function rellena(idioma, ruta, valor) {
   });
 }
 
-const esPlantillaCompartir = (ruta) => ruta.startsWith('compartir.plantilla');
+// Las plantillas de compartir y compartir.texto_png están exentas de límite (14.3.5).
+const esPlantillaCompartir = (ruta) => ruta.startsWith('compartir.plantilla') || ruta === 'compartir.texto_png';
 
 const rellenadas = (idioma) =>
   cadenas(TEXTOS[idioma]).map(([ruta, valor]) => [ruta, esPlantillaCompartir(ruta) ? valor : rellena(idioma, ruta, valor)]);
@@ -185,8 +193,11 @@ test('38. los dos árboles son paralelos: mismas claves, mismos arrays y mismos 
 test('38. valores exactos en inglés', () => {
   const T = TEXTOS.en;
   assert.equal(T.portada.abrir, 'Open file');
-  assert.equal(T.portada.pie, 'New cases daily at midnight, Spanish time (CET).');
-  assert.equal(T.portada.elige_reto, 'Choose your case file');
+  assert.equal(T.portada.caso_hoy, "Today's case:");
+  assert.equal(T.portada.caso_archivo, 'Archived case:');
+  assert.equal(T.portada.numero_caso, 'No. {n}');
+  assert.equal(T.casos.elegir, 'Play past cases');
+  assert.equal(T.casos.aviso, 'Case date: {fecha}');
   assert.equal(T.portada.lema, 'A daily game to spot AI-generated images and fake facts');
   assert.equal('enlace_creditos' in T.portada, false);
   assert.equal(T.portada.reto_imagenes, 'Images');
@@ -194,7 +205,7 @@ test('38. valores exactos en inglés', () => {
   assert.equal(T.portada.estado_en_curso, 'In another tab');
   assert.equal(T.portada.modo_investigador, 'Investigator');
   assert.equal(T.portada.modo_normal, 'Normal');
-  assert.equal(T.portada.modo_perro, 'Bloodhound');
+  assert.equal(T.portada.modo_perro, 'Extreme');
   assert.equal(T.portada.desc_investigador, 'No time limit');
   assert.equal(T.portada.desc_normal, '3 seconds to examine');
   assert.equal(T.portada.desc_perro, '1 second to examine');
@@ -253,7 +264,10 @@ test('38. valores exactos en español', () => {
   assert.equal(T.afirmaciones.sello_generada, 'BULO');
   assert.equal(T.portada.modo_investigador, 'Investigador');
   assert.equal(T.portada.modo_normal, 'Normal');
-  assert.equal(T.portada.modo_perro, 'Sabueso');
+  assert.equal(T.portada.modo_perro, 'Extremo');
+  assert.equal(T.portada.numero_caso, 'N.º {n}');
+  assert.equal(T.casos.elegir, 'Elegir casos anteriores');
+  assert.equal(T.casos.aviso, 'Fecha del caso: {fecha}');
   assert.equal(T.afirmaciones.marca, 'identifAI-it · ¿Dato o Bulo?');
   assert.equal(T.fichas.autentica, 'Fotografía real');
   assert.equal(T.creditos.otro_idioma, 'English');
@@ -267,7 +281,8 @@ test('38. valores exactos en español', () => {
 test('38. el inglés y el español no se mezclan en lo que ve el jugador', () => {
   // Las etiquetas de cada idioma son distintas (salvo nombres que coinciden en los dos: Normal, REAL, el título).
   const iguales = new Set(['portada.titulo', 'portada.modo_normal', 'partida.boton_autentica', 'partida.sello_autentica',
-    'partida.voto_autentica', 'final.aciertos', 'partida.voto_autentica', 'pie.cookies', 'seo.titulo_raiz', 'seo.descripcion_raiz', 'casos.estado_reto', 'casos.estado_jugado']);
+    'partida.voto_autentica', 'final.aciertos', 'partida.voto_autentica', 'pie.cookies', 'seo.titulo_raiz', 'seo.descripcion_raiz', 'casos.estado_reto', 'casos.estado_jugado',
+    'tarjeta.web', 'tarjeta.nota']);
   for (const [ruta, valor] of cadenas(TEXTOS.en)) {
     const otra = cadenas(TEXTOS.es).find(([r]) => r === ruta)[1];
     if (valor === otra) assert.ok(iguales.has(ruta) || /^[^a-z]*$/.test(valor), `${ruta} idéntica en en y es: ${valor}`);
@@ -281,7 +296,8 @@ test('39. límites de longitud de 3.1, medidos con el texto rellenado, en cada i
     'partida.sobre_texto': 16, 'confesion.titulo': 30, 'confesion.leer_entera': 24, 'ficha.cerrar': 16,
     'prueba.opcion': 50,
     'portada.reto_imagenes': 14, 'portada.reto_afirmaciones': 14,
-    'portada.abrir': 24, 'portada.pie': 48, 'portada.idioma': 20,
+    'portada.abrir': 24, 'portada.idioma': 20,
+    'portada.caso_hoy': 30, 'portada.caso_archivo': 30, 'portada.numero_caso': 30, 'casos.elegir': 30, 'casos.aviso': 40,
     'portada.estado_jugado': 18, 'portada.estado_en_curso': 18, 'portada.estado_sin_caso': 18,
     'instrucciones.volver': 24, 'instrucciones.membrete': 70, 'instrucciones.frase_imagenes': 70,
     'instrucciones.frase_afirmaciones': 70, 'instrucciones.firma': 40, 'instrucciones.metodo': 30,
@@ -374,7 +390,7 @@ test('180. el aviso de salir de Fact or Fake va en aviso_oculta (no en los pasos
 });
 
 test('180. los pasos no repiten lo de la firma ni los modos (van a la página derecha)', () => {
-  const repite = { en: /\b(a day|one try|attempt|investigator|normal|bloodhound|modes?)\b/i, es: /\b(al día|intento|investigador|sabueso|normal|modos?)\b/i };
+  const repite = { en: /\b(a day|one try|attempt|investigator|normal|extreme|modes?)\b/i, es: /\b(al día|intento|investigador|extremo|normal|modos?)\b/i };
   for (const idioma of IDIOMAS) {
     for (const k of ['pasos_imagenes', 'pasos_afirmaciones']) {
       TEXTOS[idioma].instrucciones[k].forEach((t) => assert.equal(repite[idioma].test(t), false, `${idioma}.${k}: ${t}`));
@@ -423,7 +439,7 @@ test('final.mensajes_afirmaciones no habla de IA, imágenes ni fotos, y difiere 
 
 test('"IA" solo aparece como palabra suelta en los sitios permitidos del español', () => {
   const permitidas = [
-    /^partida\./, /^portada\.sello_ilustracion$/, /^revelacion\.resumen_generada$/, /^confesion\./,
+    /^partida\./, /^portada\.sello_ilustracion$/, /^revelacion\.resumen_generada$/, /^confesion\./, /^tarjeta\.frases_imagenes\[0\]$/,
     /^final\.mensajes\[/, /^portada\.desc_reto_imagenes$/, /^instrucciones\.(frase|pasos)_imagenes/, /^pie\.(guia|corto_guia)_imagenes$/, /^portada\.lema$/, /^raiz\.lema$/, /^seo\./, /^archivo\./
   ];
   for (const [ruta, valor] of cadenas(TEXTOS.es)) {
@@ -477,5 +493,36 @@ test('401 pie.aviso_legal y pie.consentimiento: textos de 13.11, hasta 40 caract
   assert.equal(TEXTOS.es.pie.consentimiento, 'Gestionar consentimiento');
   for (const idioma of ['en', 'es']) {
     for (const k of ['aviso_legal', 'consentimiento']) assert.ok(TEXTOS[idioma].pie[k].length <= 40, `${idioma}.pie.${k}`);
+  }
+});
+
+test('417. grupo tarjeta (14.3.5): frases exactas, 6 por reto, límites de 40 (frases 50) y sin modos antiguos', () => {
+  assert.deepEqual(TEXTOS.en.tarjeta.frases_imagenes, [
+    "You don't even know what AI stands for", 'Time to get those glasses checked', "You've got a lot to work on",
+    'Not bad, but not good enough', "You're close to unbeatable", 'Nothing gets past you'
+  ]);
+  assert.deepEqual(TEXTOS.en.tarjeta.frases_afirmaciones, [
+    'Looks like you did that on purpose', "You're in real trouble", "You've got a lot to work on",
+    'Not bad, but not good enough', "You're close to unbeatable", 'Nothing gets past you'
+  ]);
+  assert.deepEqual(TEXTOS.es.tarjeta.frases_imagenes, [
+    'No sabes ni qué significa IA', 'Hay que graduar esas gafas', 'Tienes que mejorar mucho',
+    'No está mal, pero no es suficiente', 'Estás cerca de ser imbatible', 'Nada se te resiste'
+  ]);
+  assert.deepEqual(TEXTOS.es.tarjeta.frases_afirmaciones, [
+    'Parece que lo has hecho queriendo', 'Estás realmente mal', 'Tienes que mejorar mucho',
+    'No está mal, pero no es suficiente', 'Estás cerca de ser imbatible', 'Nada se te resiste'
+  ]);
+  assert.equal(TEXTOS.en.compartir.texto_png, 'Can you beat it? {url}');
+  assert.equal(TEXTOS.es.compartir.texto_png, '¿Puedes superarlo? {url}');
+  for (const idioma of IDIOMAS) {
+    for (const [ruta, valor] of rellenadas(idioma)) {
+      if (!ruta.startsWith('tarjeta.')) continue;
+      const limite = ruta.startsWith('tarjeta.frases_') ? 50 : 40;
+      assert.ok([...valor].length <= limite, `${idioma}.${ruta} mide ${[...valor].length}`);
+    }
+  }
+  for (const [ruta, valor] of cadenas(TEXTOS)) {
+    assert.equal(/bloodhound|sabueso/i.test(valor), false, ruta);
   }
 });

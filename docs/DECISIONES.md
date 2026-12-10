@@ -642,3 +642,5 @@ Para cambiar una decisión:
 - DP-129 · **Textos en inglés propuestos**: "THEME: {tema}", "FILE 01 · IMAGES · {modo} MODE", "FILE 02 · FACT OR FAKE".
 - DP-130 · **Ordenadores con hoja de compartir** (Chrome o Edge en Windows, Safari en macOS): `canShare` es verdadero y se abre la hoja del sistema en vez de descargar. Por defecto se acepta. Alternativa: descargar siempre en pantallas anchas.
 - DP-131 · **`casos.aviso`**: "Case date: {fecha}" / "Fecha del caso: {fecha}", para no repetir "Archive case", que ya dice la etiqueta.
+- D-261 · **Privacidad (MODIFICA 14.3.8)**: el apartado Compartir de privacidad (en y es) explica que la imagen se crea en el navegador, que se comparte con la función del dispositivo o se descarga y se copia el texto, y que no se envía nada a servidores. No cambia el tratamiento de datos; solo describe la nueva forma de compartir.
+- D-262 · **Avisos de compartir**: los avisos de más de 20 caracteres ("Imagen descargada y texto copiado"…) duran 4 s; "Copiado" sigue en 2 s. Al cerrar `dialog#casos`, el foco se repite en el fotograma siguiente si WebKit lo dejó en `body` (criterio 421; ya pasaba antes de la 3.3).

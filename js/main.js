@@ -35,7 +35,8 @@ import {
   diaDePrueba,
   casoPedido,
   listaDeCasos,
-  urlConCaso
+  urlConCaso,
+  LOCALES
 } from './diario.js';
 import {
   MODOS,
@@ -83,7 +84,18 @@ import {
   nivelTemporizador,
   segundosRestantes
 } from './temporizador.js';
-import { rellenar, cuadros, textoCompartir, urlDelJuego, urlDeCaso, compartir } from './compartir.js';
+import {
+  rellenar,
+  cuadros,
+  textoCompartir,
+  urlDelJuego,
+  urlDeCaso,
+  compartir,
+  datosTarjeta,
+  crearPng,
+  compartirPng,
+  nombrePng
+} from './compartir.js';
 
 const PRUEBAS_ABIERTAS = false; // Modo prueba [D-71]: poner false antes de la fecha de lanzamiento.
 const ANUNCIOS_ACTIVOS = false; // Anuncios [D-182, 10.13]: hoy solo hay un hueco vacío (hidden); validar falla si vale true. Con false main.js no toca los huecos de anuncio.
@@ -134,6 +146,8 @@ let nPedido = null; // caso anterior abierto (null = hoy) [12.3]
 let mesCargado = null; // archivo mensual de Fact or Fake cargado (para la lista)
 let cargaId = 0; // descarta cargas antiguas si se pide otro caso mientras se carga
 let historialListo = false;
+let pngPreparado = null; // {clave, promesa}: PNG para compartir, preparado al entrar en resultado o ya-jugado [14.3.2]
+let compartiendo = false; // evita dos hojas de compartir a la vez
 
 // Para el foco al cambiar de pantalla, fase o prueba.
 let ultima = { pantalla: null, fase: null, indice: -1 };
@@ -274,7 +288,12 @@ function antesDeRender(previo, nuevo, evento) {
 function despuesDeRender(previo, nuevo) {
   if (previo.pantalla === 'cuenta-atras' && nuevo.pantalla !== 'cuenta-atras') detenerCuentaAtras();
   if (esConCuentaAtras(previo.pantalla) && !esConCuentaAtras(nuevo.pantalla)) detenerBucleMedianoche();
-  if (nuevo.pantalla !== 'resultado' && nuevo.pantalla !== 'ya-jugado') ocultarCompartirManual();
+  if (nuevo.pantalla !== 'resultado' && nuevo.pantalla !== 'ya-jugado') {
+    ocultarCompartirManual();
+    pngPreparado = null;
+  } else if (previo.pantalla !== nuevo.pantalla) {
+    prepararPng();
+  }
 
   if (nuevo.pantalla === 'iniciando' && previo.pantalla !== 'iniciando') cargarDia();
   if (nuevo.pantalla === 'cargando' && previo.pantalla !== 'cargando') hacerPrecarga();
@@ -454,7 +473,7 @@ function prepararModoPrueba(dias, elegido) {
   pintarAvisosFecha();
 }
 
-// Desplegable de día, justo después de #portada-tema. Al cambiar, recarga el día elegido (DP-68).
+// Desplegable de día, justo después de h2#portada-etiqueta [14.1.2]. Al cambiar, recarga el día elegido (DP-68).
 function crearSelectorPrueba(dias, elegido) {
   const select = document.createElement('select');
   select.id = 'selector-prueba-dia';
@@ -464,8 +483,8 @@ function crearSelectorPrueba(dias, elegido) {
     if (d.n === elegido.n) opcion.selected = true;
     select.append(opcion);
   }
-  const tema = $('portada-tema');
-  if (tema) tema.after(select);
+  const etiqueta = $('portada-etiqueta');
+  if (etiqueta) etiqueta.after(select);
   pintarSelectorPrueba();
 }
 
@@ -717,11 +736,18 @@ function pintarAvisoArchivo(e) {
     : '';
 }
 
+// Etiqueta del caso: "Today's case: No. 40 · Spain" o "Archived case: No. 12 · Tema" [14.1.2].
+function pintarEtiquetaPortada(e) {
+  const etiqueta = $('portada-etiqueta');
+  if (etiqueta) etiqueta.hidden = !e.n;
+  poner('portada-etiqueta-tipo', e.n ? (e.archivo ? t().portada.caso_archivo : t().portada.caso_hoy) : '');
+  poner('portada-caso', e.n ? rellenar(t().portada.numero_caso, { n: e.n }) : '');
+  const tema = poner('portada-tema', e.n ? temaActual(e) : '');
+  if (tema) tema.hidden = modoPrueba || !e.n || temaActual(e) === '';
+}
+
 function renderPortada(e) {
-  const caso = poner('portada-caso', e.n ? rellenar(t().portada.etiqueta_caso, { n: e.n }) : '');
-  if (caso) caso.hidden = !e.n;
-  const tema = poner('portada-tema', temaActual(e));
-  if (tema) tema.hidden = modoPrueba || !e.n;
+  pintarEtiquetaPortada(e);
   $('portada-dia-boton').hidden = modoPrueba;
   pintarAvisoArchivo(e);
   for (const reto of RETOS) {
@@ -1214,12 +1240,71 @@ function ocultarCompartirManual() {
   if (!area.hidden) area.hidden = true;
 }
 
-async function accionCompartir() {
+// Racha y dirección que se comparten: sin racha y con ?caso=N si se jugó desde el archivo [12.8].
+function datosCompartidos(partida) {
+  const deArchivo = partida.origen === 'archivo';
+  return {
+    deArchivo,
+    racha: deArchivo ? 0 : calcularRacha(datos.retos[partida.reto].partidas, partida.fechaISO),
+    // desde /es/ o /en/ da la dirección del idioma, sin ?lang= ni ?prueba= [DP-81]
+    url: deArchivo ? urlDeCaso(urlDelJuego(), partida.n) : urlDelJuego()
+  };
+}
+
+function clavePng(partida) {
+  return [partida.reto, partida.n, estado.idioma, partida.resultados].join('|');
+}
+
+// Prepara el PNG al entrar en resultado o ya-jugado, para que share vaya pegado al clic [14.3.2].
+function prepararPng() {
+  pngPreparado = null;
   const partida = partidaActual();
   if (!partida || partida.estado !== 'terminada') return;
+  let datosPng;
+  try {
+    const { deArchivo, racha } = datosCompartidos(partida);
+    const imagenes = partida.reto === 'imagenes';
+    datosPng = datosTarjeta({
+      reto: partida.reto,
+      n: partida.n,
+      fechaTexto: formatearFecha(partida.fechaISO, estado.idioma),
+      tema: estado.tema?.[estado.idioma] || null,
+      nombreModo: imagenes ? nombreModo(partida.modo) : null,
+      resultados: partida.resultados,
+      racha,
+      archivo: deArchivo,
+      locale: LOCALES[estado.idioma],
+      textos: t().tarjeta
+    });
+  } catch {
+    return; // sin datos válidos: Compartir hará la reserva de solo texto
+  }
+  pngPreparado = { clave: clavePng(partida), promesa: crearPng(datosPng) };
+}
+
+function mostrarAvisoCompartir(textoAviso) {
+  const aviso = $('compartir-aviso');
+  aviso.textContent = textoAviso;
+  aviso.dataset.visible = 'si';
+  clearTimeout(avisoCopiado);
+  avisoCopiado = setTimeout(() => {
+    aviso.dataset.visible = 'no';
+    aviso.textContent = '';
+  }, textoAviso.length > 20 ? 4000 : 2000);
+}
+
+function mostrarCompartirManual(mensaje) {
+  const area = $('compartir-manual');
+  area.value = mensaje;
+  area.hidden = false;
+  area.focus();
+  area.select();
+}
+
+// Reserva de solo texto: lo de siempre (share de texto, portapapeles o manual) [D-256].
+async function compartirTexto(partida) {
   const afirmaciones = partida.reto === 'afirmaciones';
-  // Caso anterior jugado desde el archivo: plantilla "(archive)", sin racha y con ?caso=N [12.8].
-  const deArchivo = partida.origen === 'archivo';
+  const { deArchivo, racha, url } = datosCompartidos(partida);
   const g = t().compartir;
   const plantilla = deArchivo
     ? afirmaciones
@@ -1233,26 +1318,45 @@ async function accionCompartir() {
     n: partida.n,
     nombreModo: afirmaciones ? undefined : nombreModo(partida.modo),
     resultados: partida.resultados,
-    racha: deArchivo ? 0 : calcularRacha(datos.retos[partida.reto].partidas, partida.fechaISO),
-    // desde /es/ o /en/ da la dirección del idioma, sin ?lang= ni ?prueba= [DP-81]
-    url: deArchivo ? urlDeCaso(urlDelJuego(), partida.n) : urlDelJuego()
+    racha,
+    url
   });
   const resultado = await compartir(mensaje);
-  if (resultado === 'copiado') {
-    const aviso = $('compartir-aviso');
-    aviso.textContent = t().compartir.copiado;
-    aviso.dataset.visible = 'si';
-    clearTimeout(avisoCopiado);
-    avisoCopiado = setTimeout(() => {
-      aviso.dataset.visible = 'no';
-      aviso.textContent = '';
-    }, 2000);
-  } else if (resultado === 'manual') {
-    const area = $('compartir-manual');
-    area.value = mensaje;
-    area.hidden = false;
-    area.focus();
-    area.select();
+  if (resultado === 'copiado') mostrarAvisoCompartir(t().compartir.copiado);
+  else if (resultado === 'manual') mostrarCompartirManual(mensaje);
+}
+
+async function accionCompartir(boton) {
+  if (compartiendo) return;
+  const partida = partidaActual();
+  if (!partida || partida.estado !== 'terminada') return;
+  compartiendo = true;
+  boton?.setAttribute('aria-busy', 'true');
+  try {
+    if (!pngPreparado || pngPreparado.clave !== clavePng(partida)) prepararPng();
+    const blob = pngPreparado ? await pngPreparado.promesa : null;
+    if (!blob) {
+      await compartirTexto(partida);
+      return;
+    }
+    const { deArchivo, url } = datosCompartidos(partida);
+    const texto = rellenar(t().compartir.texto_png, { url });
+    const resultado = await compartirPng({
+      blob,
+      nombre: nombrePng({ reto: partida.reto, n: partida.n, archivo: deArchivo }),
+      texto
+    });
+    if (resultado === 'descargado-copiado') {
+      mostrarAvisoCompartir(t().compartir.descargado_copiado);
+    } else if (resultado === 'descargado') {
+      mostrarAvisoCompartir(t().compartir.descargado);
+      mostrarCompartirManual(texto);
+    } else if (resultado === 'fallo') {
+      await compartirTexto(partida);
+    }
+  } finally {
+    compartiendo = false;
+    boton?.removeAttribute('aria-busy');
   }
 }
 
@@ -1296,7 +1400,7 @@ app.addEventListener('click', (e) => {
     return;
   }
   if (accion === 'compartir') {
-    if (estado.pantalla === 'resultado' || estado.pantalla === 'ya-jugado') accionCompartir();
+    if (estado.pantalla === 'resultado' || estado.pantalla === 'ya-jugado') accionCompartir(boton);
     return;
   }
   if (accion === 'ver-ficha') {
@@ -1476,13 +1580,14 @@ function crearFila(fila) {
   return li;
 }
 
-// Lista pequeña bajo el botón (ancho >= 600 y alto >= 500) u hoja inferior [12.5.3].
+// Lista pequeña bajo el botón, alineada a su borde derecho (ancho >= 600 y alto >= 500), u hoja inferior [14.1.3, R22].
+// Se llama con el diálogo ya abierto, para medir su ancho.
 function posicionarCasos() {
   const dialogo = $('casos');
   if (window.innerWidth >= 600 && window.innerHeight >= 500) {
     const rect = $('portada-dia-boton').getBoundingClientRect();
-    const ancho = Math.min(448, window.innerWidth - 32);
-    const izquierda = Math.max(8, Math.min(rect.left, window.innerWidth - ancho - 16));
+    const ancho = dialogo.getBoundingClientRect().width || Math.min(448, window.innerWidth - 32);
+    const izquierda = Math.max(16, Math.min(rect.right - ancho, window.innerWidth - ancho - 16));
     dialogo.style.setProperty('--casos-arriba', `${Math.round(rect.bottom + 4)}px`);
     dialogo.style.setProperty('--casos-izquierda', `${Math.round(izquierda)}px`);
   } else {
@@ -1496,8 +1601,8 @@ function abrirCasos() {
   const filas = listaDeCasos({ calendario, afirmaciones: mesCargado, nHoy });
   $('casos-lista').replaceChildren(...filas.map(crearFila));
   $('casos-vacia').hidden = filas.length > 1;
-  posicionarCasos();
   $('casos').showModal();
+  posicionarCasos();
   $('portada-dia-boton').setAttribute('aria-expanded', 'true');
   ponerFoco($('casos-lista').querySelector('[aria-current]') ?? $('casos-lista').querySelector('.caso-fila'));
 }
@@ -1513,7 +1618,13 @@ $('casos').addEventListener('close', () => {
   $('casos-lista').replaceChildren();
   const conFoco = focoAlCerrarCasos;
   focoAlCerrarCasos = true;
-  if (conFoco && estado.pantalla === 'portada') ponerFoco($('portada-dia-boton'));
+  if (conFoco && estado.pantalla === 'portada') {
+    ponerFoco($('portada-dia-boton'));
+    // WebKit aún trata el fondo como inerte durante el evento close: se repite en el siguiente fotograma.
+    requestAnimationFrame(() => {
+      if (!casosAbiertos() && estado.pantalla === 'portada' && document.activeElement === document.body) ponerFoco($('portada-dia-boton'));
+    });
+  }
 });
 
 // El diálogo no tiene relleno: solo el fondo da este target.

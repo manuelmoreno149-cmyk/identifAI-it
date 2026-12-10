@@ -285,12 +285,12 @@ test('365. urlDeCaso y plantillas de archivo', () => {
   const imagenesEn = textoCompartir({
     plantilla: TEXTOS.en.compartir.plantilla_archivo,
     n: 1,
-    nombreModo: 'Bloodhound',
+    nombreModo: 'Extreme',
     resultados: 'AAFAF',
     racha: 0,
     url: urlDeCaso('https://identifaiit.com/en/', 1)
   });
-  assert.equal(imagenesEn, 'identifAI-it Images #1 (archive)\nMode: Bloodhound\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/en/?caso=1');
+  assert.equal(imagenesEn, 'identifAI-it Images #1 (archive)\nMode: Extreme\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/en/?caso=1');
   const factEs = textoCompartir({
     plantilla: TEXTOS.es.compartir.plantilla_afirmaciones_archivo,
     n: 1,
@@ -302,12 +302,12 @@ test('365. urlDeCaso y plantillas de archivo', () => {
   const imagenesEs = textoCompartir({
     plantilla: TEXTOS.es.compartir.plantilla_archivo,
     n: 1,
-    nombreModo: 'Sabueso',
+    nombreModo: 'Extremo',
     resultados: 'AAFAF',
     racha: 0,
     url: urlDeCaso('https://identifaiit.com/es/', 1)
   });
-  assert.equal(imagenesEs, 'identifAI-it Imágenes #1 (archivo)\nModo: Sabueso\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/es/?caso=1');
+  assert.equal(imagenesEs, 'identifAI-it Imágenes #1 (archivo)\nModo: Extremo\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/es/?caso=1');
   const factEn = textoCompartir({
     plantilla: TEXTOS.en.compartir.plantilla_afirmaciones_archivo,
     n: 1,

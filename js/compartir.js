@@ -1,4 +1,5 @@
-// Texto para compartir y envío (share, portapapeles o manual).
+// Texto para compartir y envío (share, portapapeles o manual); imagen PNG para compartir [14.3].
+// No importa nada: las funciones puras no tocan DOM, navigator, document ni Date.now().
 
 export const CUADROS = { A: '🟩', F: '🟥' };
 
@@ -52,4 +53,599 @@ export async function compartir(texto, nav = globalThis.navigator) {
     // pasa al modo manual
   }
   return 'manual';
+}
+
+// ---------- Imagen PNG para compartir [14.3] ----------
+
+function congelar(o) {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    for (const v of Object.values(o)) congelar(v);
+    Object.freeze(o);
+  }
+  return o;
+}
+
+// Medidas y colores de 14.3.4. dibujarTarjeta no usa ningún número fuera de aquí.
+export const DISENO = congelar({
+  lienzo: { ancho: 1080, alto: 1080 },
+  fuentes: { titulos: 'Oswald', titulosPeso: 600, datos: '"Special Elite"' },
+  cinta: { alto: 22, raya: 30 },
+  cabecera: { yCentro: 94, izquierda: 64, derecha: 1016, logoTam: 60, casoTam: 28, casoTamMin: 22, separacion: 32, anchoMax: 952 },
+  carpeta: { izquierda: 64, derecha: 1016, arriba: 158, abajo: 934 },
+  pestana: { arriba: 158, alto: 42, relleno: 18, radio: 6, tam: 22, yCentro: 179 },
+  marco: { arriba: 200, grosor: 18 },
+  papel: { x: 82, y: 218, ancho: 916, alto: 698 },
+  contenido: { x: 130, ancho: 820, arriba: 254, abajoBloque: 700, separacion: 20, centroX: 540 },
+  tema: { tam: 26, tamMin: 20, linea: 31 },
+  sello: {
+    giro: -4,
+    borde: 8,
+    rellenoV: 12,
+    rellenoH: 36,
+    tituloTam: 40,
+    tituloLinea: 44,
+    espaciado: 0.12,
+    notaTam: 190,
+    notaTamMin: 150,
+    notaPaso: 10,
+    notaLinea: 171,
+    estrellaDiametro: 30,
+    estrellaInterior: 0.382,
+    estrellaPuntas: 5,
+    estrellaSeparacion: 14
+  },
+  frase: { tam: 46, tamMin: 36, paso: 2, linea: 51, maxLineas: 2 },
+  polaroids: {
+    ancho: 132,
+    alto: 156,
+    primerCentroX: 212,
+    paso: 164,
+    abajo: 876,
+    rellenoArriba: 10,
+    rellenoLado: 10,
+    rellenoAbajo: 30,
+    borde: 1,
+    giros: [-3, 2, -1, 3, -2],
+    marca: {
+      grosor: 10,
+      bien: [[-22, 2], [-6, 18], [24, -16]],
+      mal: [[[-18, -18], [18, 18]], [[18, -18], [-18, 18]]]
+    }
+  },
+  pie: { yCentro: 995, izquierda: 64, derecha: 1016, rachaTam: 28, rachaTamMin: 20, webTam: 30, cajaAlto: 58, cajaBorde: 3, cajaRellenoH: 20, separacion: 32 },
+  confeti: [
+    { x: 24, y: 300, lado: 16, giro: 20, color: 'oro' },
+    { x: 40, y: 520, lado: 14, giro: -15, color: 'crema' },
+    { x: 20, y: 760, lado: 18, giro: 35, color: 'oro' },
+    { x: 1056, y: 340, lado: 18, giro: -25, color: 'crema' },
+    { x: 1040, y: 600, lado: 14, giro: 40, color: 'oro' },
+    { x: 1060, y: 820, lado: 16, giro: -10, color: 'crema' }
+  ],
+  colores: {
+    fondo: '#0b0f17',
+    logo: '#e9dcc0',
+    caso: '#f2a93b',
+    papel: '#e9dcc0',
+    tema: '#625a49',
+    polaroidBorde: '#cdbf9f',
+    acierto: '#1e5d3a',
+    fallo: '#9b1c1c',
+    marca: '#ffffff',
+    web: '#f2a93b',
+    oro: '#f2a93b',
+    crema: '#e9dcc0'
+  },
+  paletas: {
+    normal: {
+      cinta: '#f2c12e',
+      marco: '#8a6a3d',
+      pestana: '#8a6a3d',
+      pestanaTexto: '#e9dcc0',
+      sello: '#9b1c1c',
+      frase: '#2b2418',
+      polaroid: '#f3ead6',
+      racha: '#e9dcc0'
+    },
+    pleno: {
+      cinta: '#f2a93b',
+      marco: '#f2a93b',
+      pestana: '#f2a93b',
+      pestanaTexto: '#0b0f17',
+      sello: '#9a6a08',
+      frase: '#7a5406',
+      polaroid: '#f6dc8c',
+      racha: '#f2a93b'
+    }
+  }
+});
+
+const RETOS_TARJETA = ['imagenes', 'afirmaciones'];
+const RE_RESULTADOS = /^[AF-]{5}$/;
+
+// Datos de la tarjeta: solo acierto o fallo por posición, nunca la verdad de una prueba [14.3.6].
+export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados, racha, archivo, locale, textos }) {
+  if (!RETOS_TARJETA.includes(reto)) throw new TypeError('reto no válido');
+  if (typeof resultados !== 'string' || !RE_RESULTADOS.test(resultados)) throw new TypeError('resultados no válidos');
+  const may = (s) => String(s).toLocaleUpperCase(locale);
+  const polaroids = [...resultados].map((c) => c === 'A');
+  const aciertos = polaroids.filter(Boolean).length;
+  const pleno = aciertos === 5;
+  const enArchivo = archivo === true;
+  const frases = reto === 'imagenes' ? textos.frases_imagenes : textos.frases_afirmaciones;
+  let izquierda;
+  if (enArchivo) izquierda = pleno ? textos.archivo_pleno : textos.archivo;
+  else if (racha === 1) izquierda = pleno ? textos.racha_pleno_uno : textos.racha_uno;
+  else izquierda = rellenar(pleno ? textos.racha_pleno : textos.racha, { racha });
+  const conTema = typeof tema === 'string' && tema.trim() !== '';
+  return {
+    pleno,
+    aciertos,
+    paleta: pleno ? 'pleno' : 'normal',
+    logo: 'identifAI-it',
+    caso: rellenar(enArchivo ? textos.caso_archivo : textos.caso, { n, fecha: may(fechaTexto) }),
+    pestana:
+      reto === 'imagenes'
+        ? rellenar(textos.pestana_imagenes, { modo: may(nombreModo ?? '') })
+        : textos.pestana_afirmaciones,
+    tema: conTema ? rellenar(textos.tema, { tema: may(tema) }) : null,
+    sello: {
+      titulo: pleno ? textos.sello_pleno : textos.sello,
+      estrellas: pleno,
+      nota: rellenar(textos.nota, { aciertos })
+    },
+    frase: may(frases[aciertos]),
+    polaroids,
+    pie: { izquierda, derecha: textos.web }
+  };
+}
+
+// Corte por espacios en, como mucho, maxLineas; null si no cabe.
+export function partirLineas(texto, medir, anchoMax, maxLineas = 2) {
+  const palabras = String(texto).split(/\s+/).filter(Boolean);
+  const lineas = [];
+  let actual = '';
+  for (const palabra of palabras) {
+    if (medir(palabra) > anchoMax) return null;
+    const prueba = actual ? `${actual} ${palabra}` : palabra;
+    if (medir(prueba) <= anchoMax) {
+      actual = prueba;
+    } else {
+      lineas.push(actual);
+      actual = palabra;
+    }
+  }
+  if (actual) lineas.push(actual);
+  return lineas.length <= maxLineas ? lineas : null;
+}
+
+export function nombrePng({ reto, n, archivo }) {
+  return `identifaiit-${reto}-${n}${archivo ? '-archivo' : ''}.png`;
+}
+
+const RAD = Math.PI / 180;
+
+function fuenteTitulos(tam) {
+  return `${DISENO.fuentes.titulosPeso} ${tam}px ${DISENO.fuentes.titulos}`;
+}
+
+function fuenteDatos(tam) {
+  return `${tam}px ${DISENO.fuentes.datos}`;
+}
+
+function ancho(ctx, texto) {
+  return ctx.measureText(texto).width;
+}
+
+// Escribe una línea con su centro óptico en y: la altura de la mayúscula queda centrada en la línea
+// (textBaseline 'middle' centra la caja em, que en Oswald deja las cifras altas). Sin métricas, 'middle'.
+function textoCentrado(ctx, texto, x, y) {
+  const h = ctx.measureText('H').actualBoundingBoxAscent;
+  if (typeof h === 'number' && Number.isFinite(h) && h > 0) {
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(texto, x, y + h / 2);
+  } else {
+    ctx.textBaseline = 'middle';
+    ctx.fillText(texto, x, y);
+  }
+}
+
+// Texto con espaciado entre letras, dibujado letra a letra desde x (alineado a la izquierda).
+function anchoEspaciado(ctx, texto, espacio) {
+  const letras = [...texto];
+  let total = 0;
+  for (const l of letras) total += ancho(ctx, l) + espacio;
+  return letras.length ? total - espacio : 0;
+}
+
+function textoEspaciado(ctx, texto, x, y, espacio) {
+  let cx = x;
+  for (const l of texto) {
+    textoCentrado(ctx, l, cx, y);
+    cx += ancho(ctx, l) + espacio;
+  }
+}
+
+function estrella(ctx, cx, cy, diametro, proporcion) {
+  const r = diametro / 2;
+  const puntas = DISENO.sello.estrellaPuntas;
+  ctx.beginPath();
+  for (let i = 0; i < puntas * 2; i++) {
+    const radio = i % 2 === 0 ? r : r * proporcion;
+    const ang = -Math.PI / 2 + (i * Math.PI) / puntas;
+    const x = cx + radio * Math.cos(ang);
+    const y = cy + radio * Math.sin(ang);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function dibujarCinta(ctx, color) {
+  const { alto, raya } = DISENO.cinta;
+  ctx.fillStyle = color;
+  for (let x0 = 0; x0 < DISENO.lienzo.ancho + alto; x0 += raya * 2) {
+    ctx.beginPath();
+    ctx.moveTo(x0, 0);
+    ctx.lineTo(x0 + raya, 0);
+    ctx.lineTo(x0 + raya - alto, alto);
+    ctx.lineTo(x0 - alto, alto);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function dibujarCabecera(ctx, datos) {
+  const c = DISENO.cabecera;
+  ctx.textBaseline = 'middle';
+  ctx.font = fuenteTitulos(c.logoTam);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = DISENO.colores.logo;
+  const anchoLogo = ancho(ctx, datos.logo);
+  textoCentrado(ctx, datos.logo, c.izquierda, c.yCentro);
+  let tam = c.casoTam;
+  ctx.font = fuenteDatos(tam);
+  while (tam > c.casoTamMin && anchoLogo + c.separacion + ancho(ctx, datos.caso) > c.anchoMax) {
+    tam -= 1;
+    ctx.font = fuenteDatos(tam);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillStyle = DISENO.colores.caso;
+  textoCentrado(ctx, datos.caso, c.derecha, c.yCentro);
+}
+
+function dibujarCarpeta(ctx, datos, paleta) {
+  const p = DISENO.pestana;
+  const k = DISENO.carpeta;
+  const m = DISENO.marco;
+  // Pestaña con las esquinas superiores redondeadas.
+  ctx.font = fuenteTitulos(p.tam);
+  const w = ancho(ctx, datos.pestana) + p.relleno * 2;
+  const x0 = k.izquierda;
+  const y0 = p.arriba;
+  const y1 = p.arriba + p.alto;
+  ctx.fillStyle = paleta.pestana;
+  ctx.beginPath();
+  ctx.moveTo(x0, y1);
+  ctx.lineTo(x0, y0 + p.radio);
+  ctx.arcTo(x0, y0, x0 + p.radio, y0, p.radio);
+  ctx.lineTo(x0 + w - p.radio, y0);
+  ctx.arcTo(x0 + w, y0, x0 + w, y0 + p.radio, p.radio);
+  ctx.lineTo(x0 + w, y1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = paleta.pestanaTexto;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  textoCentrado(ctx, datos.pestana, x0 + w / 2, p.yCentro);
+  // Marco y papel.
+  ctx.fillStyle = paleta.marco;
+  ctx.fillRect(k.izquierda, m.arriba, k.derecha - k.izquierda, k.abajo - m.arriba);
+  const pa = DISENO.papel;
+  ctx.fillStyle = DISENO.colores.papel;
+  ctx.fillRect(pa.x, pa.y, pa.ancho, pa.alto);
+}
+
+// Medidas del sello para una nota de tamaño dado.
+function medirSello(ctx, datos, notaTam) {
+  const s = DISENO.sello;
+  ctx.font = fuenteTitulos(s.tituloTam);
+  const anchoTitulo = anchoEspaciado(ctx, datos.sello.titulo, s.espaciado * s.tituloTam);
+  const anchoGrupo = datos.sello.estrellas
+    ? anchoTitulo + 2 * (s.estrellaSeparacion + s.estrellaDiametro)
+    : anchoTitulo;
+  ctx.font = fuenteTitulos(notaTam);
+  const anchoNota = ancho(ctx, datos.sello.nota);
+  const notaLinea = Math.round((s.notaLinea * notaTam) / s.notaTam);
+  return {
+    anchoTitulo,
+    ancho: Math.max(anchoGrupo, anchoNota) + 2 * s.rellenoH + 2 * s.borde,
+    alto: 2 * s.borde + 2 * s.rellenoV + s.tituloLinea + notaLinea,
+    notaLinea
+  };
+}
+
+function dibujarSello(ctx, datos, paleta, cy, notaTam, medida) {
+  const s = DISENO.sello;
+  const cx = DISENO.contenido.centroX;
+  const { ancho: w, alto: h } = medida;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(s.giro * RAD);
+  ctx.strokeStyle = paleta.sello;
+  ctx.fillStyle = paleta.sello;
+  ctx.lineWidth = s.borde;
+  ctx.strokeRect(-w / 2 + s.borde / 2, -h / 2 + s.borde / 2, w - s.borde, h - s.borde);
+  const yTitulo = -h / 2 + s.borde + s.rellenoV + s.tituloLinea / 2;
+  ctx.font = fuenteTitulos(s.tituloTam);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const xTitulo = -medida.anchoTitulo / 2;
+  textoEspaciado(ctx, datos.sello.titulo, xTitulo, yTitulo, s.espaciado * s.tituloTam);
+  if (datos.sello.estrellas) {
+    const d = s.estrellaDiametro;
+    estrella(ctx, xTitulo - s.estrellaSeparacion - d / 2, yTitulo, d, s.estrellaInterior);
+    estrella(ctx, -xTitulo + s.estrellaSeparacion + d / 2, yTitulo, d, s.estrellaInterior);
+  }
+  ctx.font = fuenteTitulos(notaTam);
+  ctx.textAlign = 'center';
+  textoCentrado(ctx, datos.sello.nota, 0, -h / 2 + s.borde + s.rellenoV + s.tituloLinea + medida.notaLinea / 2);
+  ctx.restore();
+}
+
+// Tema, sello y frase, centrados en vertical en la zona superior del papel.
+function dibujarBloque(ctx, datos, paleta) {
+  const c = DISENO.contenido;
+  const t = DISENO.tema;
+  const s = DISENO.sello;
+  const f = DISENO.frase;
+  // Tema: baja de 1 en 1 px hasta caber.
+  let temaTam = t.tam;
+  if (datos.tema) {
+    ctx.font = fuenteDatos(temaTam);
+    while (temaTam > t.tamMin && ancho(ctx, datos.tema) > c.ancho) {
+      temaTam -= 1;
+      ctx.font = fuenteDatos(temaTam);
+    }
+  }
+  // Frase: hasta 2 líneas, bajando de 2 en 2 px.
+  const partir = (tam, max) => {
+    ctx.font = fuenteTitulos(tam);
+    return partirLineas(datos.frase, (x) => ancho(ctx, x), c.ancho, max);
+  };
+  let fraseTam = f.tam;
+  let lineas = partir(fraseTam, f.maxLineas);
+  while (!lineas && fraseTam > f.tamMin) {
+    fraseTam -= f.paso;
+    lineas = partir(fraseTam, f.maxLineas);
+  }
+  // Nunca se recorta: si aun así no cabe, más líneas.
+  if (!lineas) lineas = partir(fraseTam, Infinity) ?? [datos.frase];
+  const lineaFrase = (tam) => Math.round((f.linea * tam) / f.tam);
+  // Ajuste de reserva: primero la nota, después la frase.
+  const altoTema = datos.tema ? t.linea + c.separacion : 0;
+  const disponible = c.abajoBloque - c.arriba;
+  let notaTam = s.notaTam;
+  let medida = medirSello(ctx, datos, notaTam);
+  const total = () => altoTema + medida.alto + c.separacion + lineas.length * lineaFrase(fraseTam);
+  while (total() > disponible && notaTam > s.notaTamMin) {
+    notaTam -= s.notaPaso;
+    medida = medirSello(ctx, datos, notaTam);
+  }
+  while (total() > disponible && fraseTam > f.tamMin) {
+    fraseTam -= f.paso;
+    lineas = partir(fraseTam, f.maxLineas) ?? lineas;
+  }
+  let y = c.arriba + (disponible - total()) / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (datos.tema) {
+    ctx.font = fuenteDatos(temaTam);
+    ctx.fillStyle = DISENO.colores.tema;
+    textoCentrado(ctx, datos.tema, c.centroX, y + t.linea / 2);
+    y += altoTema;
+  }
+  dibujarSello(ctx, datos, paleta, y + medida.alto / 2, notaTam, medida);
+  y += medida.alto + c.separacion;
+  ctx.font = fuenteTitulos(fraseTam);
+  ctx.fillStyle = paleta.frase;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const lf = lineaFrase(fraseTam);
+  for (const linea of lineas) {
+    textoCentrado(ctx, linea, c.centroX, y + lf / 2);
+    y += lf;
+  }
+}
+
+function dibujarPolaroids(ctx, datos, paleta) {
+  const p = DISENO.polaroids;
+  const col = DISENO.colores;
+  const cy = p.abajo - p.alto / 2;
+  const interiorAncho = p.ancho - 2 * p.rellenoLado;
+  const interiorAlto = p.alto - p.rellenoArriba - p.rellenoAbajo;
+  const ix = -p.ancho / 2 + p.rellenoLado;
+  const iy = -p.alto / 2 + p.rellenoArriba;
+  const mx = ix + interiorAncho / 2;
+  const my = iy + interiorAlto / 2;
+  datos.polaroids.forEach((acierto, k) => {
+    ctx.save();
+    ctx.translate(p.primerCentroX + p.paso * k, cy);
+    ctx.rotate(p.giros[k] * RAD);
+    ctx.fillStyle = paleta.polaroid;
+    ctx.fillRect(-p.ancho / 2, -p.alto / 2, p.ancho, p.alto);
+    ctx.strokeStyle = col.polaroidBorde;
+    ctx.lineWidth = p.borde;
+    ctx.strokeRect(-p.ancho / 2 + p.borde / 2, -p.alto / 2 + p.borde / 2, p.ancho - p.borde, p.alto - p.borde);
+    ctx.fillStyle = acierto ? col.acierto : col.fallo;
+    ctx.fillRect(ix, iy, interiorAncho, interiorAlto);
+    ctx.strokeStyle = col.marca;
+    ctx.lineWidth = p.marca.grosor;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const trazos = acierto ? [p.marca.bien] : p.marca.mal;
+    for (const trazo of trazos) {
+      ctx.beginPath();
+      trazo.forEach(([x, y], i) => {
+        if (i === 0) ctx.moveTo(mx + x, my + y);
+        else ctx.lineTo(mx + x, my + y);
+      });
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+}
+
+function dibujarPie(ctx, datos, paleta) {
+  const p = DISENO.pie;
+  ctx.textBaseline = 'middle';
+  // Caja de la web, alineada a la derecha.
+  ctx.font = fuenteTitulos(p.webTam);
+  const anchoCaja = ancho(ctx, datos.pie.derecha) + 2 * p.cajaRellenoH + 2 * p.cajaBorde;
+  const xCaja = p.derecha - anchoCaja;
+  const yCaja = p.yCentro - p.cajaAlto / 2;
+  ctx.strokeStyle = DISENO.colores.web;
+  ctx.lineWidth = p.cajaBorde;
+  ctx.strokeRect(xCaja + p.cajaBorde / 2, yCaja + p.cajaBorde / 2, anchoCaja - p.cajaBorde, p.cajaAlto - p.cajaBorde);
+  ctx.fillStyle = DISENO.colores.web;
+  ctx.textAlign = 'center';
+  textoCentrado(ctx, datos.pie.derecha, xCaja + anchoCaja / 2, p.yCentro);
+  // Racha a la izquierda; baja de tamaño si tocara la caja.
+  let tam = p.rachaTam;
+  ctx.font = fuenteDatos(tam);
+  while (tam > p.rachaTamMin && p.izquierda + ancho(ctx, datos.pie.izquierda) + p.separacion > xCaja) {
+    tam -= 1;
+    ctx.font = fuenteDatos(tam);
+  }
+  ctx.fillStyle = paleta.racha;
+  ctx.textAlign = 'left';
+  textoCentrado(ctx, datos.pie.izquierda, p.izquierda, p.yCentro);
+}
+
+function dibujarConfeti(ctx) {
+  for (const c of DISENO.confeti) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.giro * RAD);
+    ctx.fillStyle = DISENO.colores[c.color];
+    ctx.fillRect(-c.lado / 2, -c.lado / 2, c.lado, c.lado);
+    ctx.restore();
+  }
+}
+
+// Dibuja la tarjeta de 14.3.4. Nunca drawImage, putImageData ni createPattern.
+export function dibujarTarjeta(ctx, datos) {
+  const paleta = DISENO.paletas[datos.paleta] ?? DISENO.paletas.normal;
+  const { ancho: w, alto: h } = DISENO.lienzo;
+  ctx.save();
+  ctx.fillStyle = DISENO.colores.fondo;
+  ctx.fillRect(0, 0, w, h);
+  dibujarCinta(ctx, paleta.cinta);
+  dibujarCabecera(ctx, datos);
+  dibujarCarpeta(ctx, datos, paleta);
+  dibujarBloque(ctx, datos, paleta);
+  dibujarPolaroids(ctx, datos, paleta);
+  dibujarPie(ctx, datos, paleta);
+  if (datos.pleno) dibujarConfeti(ctx);
+  ctx.restore();
+}
+
+const FUENTES_PNG = ['600 60px Oswald', '28px "Special Elite"'];
+
+// Espera las dos fuentes alojadas con un tope; false si no cargan [14.3.3].
+async function fuentesListas(doc, tope) {
+  const fuentes = doc?.fonts;
+  if (!fuentes || typeof fuentes.load !== 'function') return false;
+  let reloj = null;
+  const limite = new Promise((resolver) => {
+    reloj = setTimeout(() => resolver(false), tope);
+  });
+  const carga = Promise.all(FUENTES_PNG.map((f) => fuentes.load(f))).then(
+    (listas) => listas.every((l) => Array.isArray(l) && l.some((cara) => cara?.status === 'loaded')),
+    () => false
+  );
+  try {
+    const ok = await Promise.race([carga, limite]);
+    if (!ok) return false;
+    return typeof fuentes.check !== 'function' || FUENTES_PNG.every((f) => fuentes.check(f));
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
+// Genera el PNG en memoria (Blob) o null si no se puede (sin canvas, sin fuentes, toBlob nulo).
+export async function crearPng(datos, { doc = globalThis.document, tope = 3000 } = {}) {
+  try {
+    if (!(await fuentesListas(doc, tope))) return null;
+    const lienzo = doc.createElement('canvas');
+    lienzo.width = DISENO.lienzo.ancho;
+    lienzo.height = DISENO.lienzo.alto;
+    const ctx = lienzo.getContext?.('2d');
+    if (!ctx || typeof lienzo.toBlob !== 'function') return null;
+    dibujarTarjeta(ctx, datos);
+    return await new Promise((resolver) => {
+      try {
+        lienzo.toBlob((blob) => resolver(blob ?? null), 'image/png');
+      } catch {
+        resolver(null);
+      }
+    });
+  } catch {
+    return null;
+  }
+}
+
+// Comparte el PNG (Web Share con archivos) o lo descarga y copia el texto. Nunca lanza.
+export async function compartirPng({ blob, nombre, texto }, nav = globalThis.navigator, doc = globalThis.document) {
+  try {
+    let archivo = null;
+    try {
+      archivo = new File([blob], nombre, { type: 'image/png' });
+    } catch {
+      archivo = null;
+    }
+    if (archivo && nav && typeof nav.canShare === 'function' && typeof nav.share === 'function') {
+      let puede = false;
+      try {
+        puede = nav.canShare({ files: [archivo], text: texto }) === true;
+      } catch {
+        puede = false;
+      }
+      if (puede) {
+        try {
+          await nav.share({ files: [archivo], text: texto });
+          return 'compartido';
+        } catch (e) {
+          if (e && e.name === 'AbortError') return 'cancelado';
+        }
+      }
+    }
+    try {
+      const url = globalThis.URL.createObjectURL(blob);
+      const a = doc.createElement('a');
+      a.href = url;
+      a.download = nombre;
+      doc.body.append(a);
+      a.click();
+      a.remove();
+      const reloj = setTimeout(() => {
+        try {
+          globalThis.URL.revokeObjectURL(url);
+        } catch {
+          // nada
+        }
+      }, 10000);
+      reloj?.unref?.(); // en Node (tests) no retiene el proceso
+    } catch {
+      return 'fallo';
+    }
+    try {
+      await nav.clipboard.writeText(texto);
+      return 'descargado-copiado';
+    } catch {
+      return 'descargado';
+    }
+  } catch {
+    return 'fallo';
+  }
 }
