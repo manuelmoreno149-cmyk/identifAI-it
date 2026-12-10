@@ -35,7 +35,7 @@ Los valores marcados **exactos** no se cambian sin permiso; el resto son propues
 | `portada.reto_afirmaciones` | Fact or Fake | **¿Dato o Bulo?** |
 | `partida.boton_autentica` / `boton_generada` / `sello_*` | REAL / AI | **REAL / IA** |
 | `afirmaciones.boton_autentica` / `boton_generada` / `sello_*` | FACT / FAKE | **DATO / BULO** |
-| `portada.modo_investigador` / `modo_normal` / `modo_perro` | Investigator / Normal / Bloodhound | **Investigador / Normal / Sabueso** |
+| `portada.modo_investigador` / `modo_normal` / `modo_perro` | Investigator / Normal / Extreme [3.3, D-254] | **Investigador / Normal / Extremo** |
 | `afirmaciones.marca` | identifAI-it · Fact or Fake? | **identifAI-it · ¿Dato o Bulo?** |
 | `fichas.autentica` | Real photograph | **Fotografía real** |
 | `compartir.plantilla` | (sección 7) | (4c-idiomas.md, 4.24) |

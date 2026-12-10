@@ -13,7 +13,7 @@ Lee CLAUDE.md y la sección de pantallas de docs/ESPECIFICACION.md para saber qu
 js/textos.js, un módulo ES que exporta un único objeto TEXTOS con claves en minúsculas_con_guiones_bajos (las claves se quedan como están), agrupadas por pantalla. Los valores, en inglés americano: portada, como_jugar, partida, veredictos, final (exactamente 6 mensajes, de 0 a 5 aciertos), ya_jugado, compartir, etc., tal como define la spec.
 
 ## Reglas
-- Modos: Investigator, Normal, Bloodhound. Tema del día: "Case of the day: {tema}". Ficha de las reales: "Real photograph". Confesión: "The suspect's confession".
+- Modos: Investigator, Normal, Extreme (Investigador, Normal, Extremo; id interno perro). Tema del día: "Case of the day: {tema}". Ficha de las reales: "Real photograph". Confesión: "The suspect's confession".
 - Si el usuario te da textos ya aprobados, úsalos tal cual y solo ajusta el formato.
 - Ningún texto de más de 90 caracteres salvo como_jugar.
 - No toques otros archivos.

@@ -50,9 +50,13 @@
       </div>
     </header>
     <div id="portada-dia">
+      <h2 id="portada-etiqueta">
+        <span id="portada-etiqueta-tipo"></span>
+        <span id="portada-caso"></span>
+        <span id="portada-tema"></span>
+      </h2>
       <button type="button" id="portada-dia-boton" data-accion="abrir-casos" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos">
-        <span id="portada-caso"></span><span id="portada-tema"></span>
-        <span class="solo-lectores" data-texto="casos.elegir">Choose a case</span>
+        <span class="boton-texto" data-texto="casos.elegir">Play past cases</span>
         <span class="portada-dia-flecha" aria-hidden="true"></span>
       </button>
       <p id="portada-archivo" hidden>
@@ -60,7 +64,6 @@
         <button type="button" class="boton-hoy" data-accion="volver-hoy"><span class="boton-texto" data-texto="casos.volver_hoy">Back to today</span></button>
       </p>
     </div>
-    <h2 id="portada-elige" data-texto="portada.elige_reto">Choose your case file</h2>
     <div class="retos">
 
       <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="imagenes" aria-labelledby="reto-imagenes-nombre" aria-describedby="reto-imagenes-desc reto-imagenes-estado">
@@ -92,7 +95,6 @@
     </div>
     <aside id="anuncio-portada" class="anuncio" data-texto-aria="anuncios.etiqueta" aria-label="Advertisement" hidden></aside>
     <footer id="portada-pie">
-      <p id="portada-aviso-dia" data-texto="portada.pie">New cases daily at midnight, Spanish time (CET).</p>
       <nav id="portada-enlaces" data-texto-aria="pie.etiqueta" aria-label="Site">
         <a data-enlace="sobre" href="about/" data-texto="pie.corto_sobre">About</a>
         <a data-enlace="como_jugar" href="how-to-play/" data-texto="pie.corto_como_jugar">Rules</a>
@@ -152,7 +154,7 @@
           </div>
           <div class="modo">
             <input type="radio" name="modo" id="modo-perro" value="perro">
-            <label for="modo-perro"><span class="modo-nombre" data-texto="portada.modo_perro">Bloodhound</span><span class="modo-desc" data-texto="portada.desc_perro">1 second to examine</span></label>
+            <label for="modo-perro"><span class="modo-nombre" data-texto="portada.modo_perro">Extreme</span><span class="modo-desc" data-texto="portada.desc_perro">1 second to examine</span></label>
           </div>
         </fieldset>
         <div id="instrucciones-reglas">

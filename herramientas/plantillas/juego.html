@@ -22,9 +22,13 @@
       </div>
     </header>
     <div id="portada-dia">
+      <h2 id="portada-etiqueta">
+        <span id="portada-etiqueta-tipo"></span>
+        <span id="portada-caso"></span>
+        <span id="portada-tema"></span>
+      </h2>
       <button type="button" id="portada-dia-boton" data-accion="abrir-casos" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos">
-        <span id="portada-caso"></span><span id="portada-tema"></span>
-        <span class="solo-lectores" data-texto="casos.elegir">[[casos.elegir]]</span>
+        <span class="boton-texto" data-texto="casos.elegir">[[casos.elegir]]</span>
         <span class="portada-dia-flecha" aria-hidden="true"></span>
       </button>
       <p id="portada-archivo" hidden>
@@ -32,7 +36,6 @@
         <button type="button" class="boton-hoy" data-accion="volver-hoy"><span class="boton-texto" data-texto="casos.volver_hoy">[[casos.volver_hoy]]</span></button>
       </p>
     </div>
-    <h2 id="portada-elige" data-texto="portada.elige_reto">[[portada.elige_reto]]</h2>
     <div class="retos">
 
       <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="imagenes" aria-labelledby="reto-imagenes-nombre" aria-describedby="reto-imagenes-desc reto-imagenes-estado">
@@ -64,7 +67,6 @@
     </div>
     <aside id="anuncio-portada" class="anuncio" data-texto-aria="anuncios.etiqueta" hidden></aside>
     <footer id="portada-pie">
-      <p id="portada-aviso-dia" data-texto="portada.pie">[[portada.pie]]</p>
       <nav id="portada-enlaces" data-texto-aria="pie.etiqueta">
         <a data-enlace="sobre" href="{{enlace:sobre}}" data-texto="pie.corto_sobre">[[pie.corto_sobre]]</a>
         <a data-enlace="como_jugar" href="{{enlace:como_jugar}}" data-texto="pie.corto_como_jugar">[[pie.corto_como_jugar]]</a>

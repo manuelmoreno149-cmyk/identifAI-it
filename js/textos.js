@@ -11,10 +11,11 @@ export const TEXTOS = {
       lema: 'A daily game to spot AI-generated images and fake facts',
       idioma: 'Language',
       abrir: 'Open file',
-      pie: 'New cases daily at midnight, Spanish time (CET).',
       sello_ilustracion: 'AI?',
       etiqueta_caso: 'Case #{n}',
-      elige_reto: 'Choose your case file',
+      caso_hoy: "Today's case:",
+      caso_archivo: 'Archived case:',
+      numero_caso: 'No. {n}',
       reto_imagenes: 'Images',
       reto_afirmaciones: 'Fact or Fake',
       estado_jugado: 'Filed · {aciertos}/5',
@@ -23,7 +24,7 @@ export const TEXTOS = {
       estado_sin_caso_archivo: 'No case that day',
       modo_investigador: 'Investigator',
       modo_normal: 'Normal',
-      modo_perro: 'Bloodhound',
+      modo_perro: 'Extreme',
       desc_investigador: 'No time limit',
       desc_normal: '3 seconds to examine',
       desc_perro: '1 second to examine',
@@ -34,7 +35,7 @@ export const TEXTOS = {
     },
 
     casos: {
-      elegir: 'Choose a case',
+      elegir: 'Play past cases',
       titulo: 'Case files',
       cerrar: 'Close',
       hoy: 'Today',
@@ -43,7 +44,7 @@ export const TEXTOS = {
       estado_sin_jugar: 'Not played',
       estado_en_curso: 'In progress',
       estado_sin_caso: 'No case',
-      aviso: 'Archive case · {fecha}',
+      aviso: 'Case date: {fecha}',
       volver_hoy: 'Back to today',
       vacia: 'No earlier cases yet.',
       etiqueta_archivo: 'Case #{n} (archive)'
@@ -253,7 +254,44 @@ export const TEXTOS = {
       plantilla: 'identifAI-it Images #{caso}\nMode: {modo}\n{aciertos}/5 {cuadros}\nStreak: {racha}\n{url}',
       plantilla_afirmaciones: 'identifAI-it Fact or Fake #{caso}\n{aciertos}/5 {cuadros}\nStreak: {racha}\n{url}',
       plantilla_archivo: 'identifAI-it Images #{caso} (archive)\nMode: {modo}\n{aciertos}/5 {cuadros}\n{url}',
-      plantilla_afirmaciones_archivo: 'identifAI-it Fact or Fake #{caso} (archive)\n{aciertos}/5 {cuadros}\n{url}'
+      plantilla_afirmaciones_archivo: 'identifAI-it Fact or Fake #{caso} (archive)\n{aciertos}/5 {cuadros}\n{url}',
+      texto_png: 'Can you beat it? {url}',
+      descargado_copiado: 'Image downloaded and text copied',
+      descargado: 'Image downloaded'
+    },
+
+    tarjeta: {
+      caso: 'CASE No. {n} · {fecha}',
+      caso_archivo: 'CASE No. {n} (ARCHIVE) · {fecha}',
+      pestana_imagenes: 'FILE 01 · IMAGES · {modo} MODE',
+      pestana_afirmaciones: 'FILE 02 · FACT OR FAKE',
+      tema: 'THEME: {tema}',
+      sello: 'CASE CLOSED',
+      sello_pleno: 'PERFECT',
+      nota: '{aciertos}/5',
+      racha: 'STREAK · {racha} DAYS',
+      racha_uno: 'STREAK · 1 DAY',
+      racha_pleno: 'PERFECT · STREAK {racha} DAYS',
+      racha_pleno_uno: 'PERFECT · STREAK 1 DAY',
+      archivo: 'ARCHIVED CASE',
+      archivo_pleno: 'PERFECT · ARCHIVED CASE',
+      web: 'identifaiit.com',
+      frases_imagenes: [
+        'You don\'t even know what AI stands for',
+        'Time to get those glasses checked',
+        'You\'ve got a lot to work on',
+        'Not bad, but not good enough',
+        'You\'re close to unbeatable',
+        'Nothing gets past you'
+      ],
+      frases_afirmaciones: [
+        'Looks like you did that on purpose',
+        'You\'re in real trouble',
+        'You\'ve got a lot to work on',
+        'Not bad, but not good enough',
+        'You\'re close to unbeatable',
+        'Nothing gets past you'
+      ]
     },
 
     creditos: {
@@ -368,10 +406,11 @@ export const TEXTOS = {
       lema: 'Juego diario para identificar imágenes hechas con IA y detectar bulos',
       idioma: 'Idioma',
       abrir: 'Abrir expediente',
-      pie: 'Casos nuevos a medianoche, hora de España.',
       sello_ilustracion: '¿IA?',
       etiqueta_caso: 'Caso n.º {n}',
-      elige_reto: 'Elige tu expediente',
+      caso_hoy: 'Caso del día:',
+      caso_archivo: 'Caso del archivo:',
+      numero_caso: 'N.º {n}',
       reto_imagenes: 'Imágenes',
       reto_afirmaciones: '¿Dato o Bulo?',
       estado_jugado: 'Archivado · {aciertos}/5',
@@ -380,7 +419,7 @@ export const TEXTOS = {
       estado_sin_caso_archivo: 'Sin caso ese día',
       modo_investigador: 'Investigador',
       modo_normal: 'Normal',
-      modo_perro: 'Sabueso',
+      modo_perro: 'Extremo',
       desc_investigador: 'Sin límite de tiempo',
       desc_normal: '3 segundos para examinar',
       desc_perro: '1 segundo para examinar',
@@ -391,7 +430,7 @@ export const TEXTOS = {
     },
 
     casos: {
-      elegir: 'Elegir caso',
+      elegir: 'Elegir casos anteriores',
       titulo: 'Casos',
       cerrar: 'Cerrar',
       hoy: 'Hoy',
@@ -400,7 +439,7 @@ export const TEXTOS = {
       estado_sin_jugar: 'Sin jugar',
       estado_en_curso: 'En curso',
       estado_sin_caso: 'Sin caso',
-      aviso: 'Caso del archivo · {fecha}',
+      aviso: 'Fecha del caso: {fecha}',
       volver_hoy: 'Volver a hoy',
       vacia: 'Aún no hay casos anteriores.',
       etiqueta_archivo: 'Caso n.º {n} (archivo)'
@@ -610,7 +649,44 @@ export const TEXTOS = {
       plantilla: 'identifAI-it Imágenes #{caso}\nModo: {modo}\n{aciertos}/5 {cuadros}\nRacha: {racha}\n{url}',
       plantilla_afirmaciones: 'identifAI-it ¿Dato o Bulo? #{caso}\n{aciertos}/5 {cuadros}\nRacha: {racha}\n{url}',
       plantilla_archivo: 'identifAI-it Imágenes #{caso} (archivo)\nModo: {modo}\n{aciertos}/5 {cuadros}\n{url}',
-      plantilla_afirmaciones_archivo: 'identifAI-it ¿Dato o Bulo? #{caso} (archivo)\n{aciertos}/5 {cuadros}\n{url}'
+      plantilla_afirmaciones_archivo: 'identifAI-it ¿Dato o Bulo? #{caso} (archivo)\n{aciertos}/5 {cuadros}\n{url}',
+      texto_png: '¿Puedes superarlo? {url}',
+      descargado_copiado: 'Imagen descargada y texto copiado',
+      descargado: 'Imagen descargada'
+    },
+
+    tarjeta: {
+      caso: 'CASO N.º {n} · {fecha}',
+      caso_archivo: 'CASO N.º {n} (ARCHIVO) · {fecha}',
+      pestana_imagenes: 'EXP. 01 · IMÁGENES · MODO {modo}',
+      pestana_afirmaciones: 'EXP. 02 · ¿DATO O BULO?',
+      tema: 'TEMA: {tema}',
+      sello: 'CASO CERRADO',
+      sello_pleno: 'PLENO',
+      nota: '{aciertos}/5',
+      racha: 'RACHA · {racha} DÍAS',
+      racha_uno: 'RACHA · 1 DÍA',
+      racha_pleno: 'PLENO · RACHA {racha} DÍAS',
+      racha_pleno_uno: 'PLENO · RACHA 1 DÍA',
+      archivo: 'CASO DEL ARCHIVO',
+      archivo_pleno: 'PLENO · CASO DEL ARCHIVO',
+      web: 'identifaiit.com',
+      frases_imagenes: [
+        'No sabes ni qué significa IA',
+        'Hay que graduar esas gafas',
+        'Tienes que mejorar mucho',
+        'No está mal, pero no es suficiente',
+        'Estás cerca de ser imbatible',
+        'Nada se te resiste'
+      ],
+      frases_afirmaciones: [
+        'Parece que lo has hecho queriendo',
+        'Estás realmente mal',
+        'Tienes que mejorar mucho',
+        'No está mal, pero no es suficiente',
+        'Estás cerca de ser imbatible',
+        'Nada se te resiste'
+      ]
     },
 
     creditos: {
