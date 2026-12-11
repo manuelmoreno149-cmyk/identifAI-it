@@ -19,6 +19,7 @@ import {
   avisosLongitud, normalizarParaDuplicados, analizarArgumentosAfirmaciones, unirMeses, repartirPorMes,
   leerAfirmacionesMensuales, escribirAfirmacionesMensuales
 } from './afirmaciones.mjs';
+import { diasSinCaja, RECORDATORIO_CAJA } from './caja.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dos = (n) => String(n).padStart(2, '0');
@@ -360,6 +361,7 @@ export function importarAfirmaciones({ raiz = RAIZ, argv = [], hoyISO = fechaMad
   decir('Lista de revisión certificada con --revisado:');
   LISTA_REVISION.forEach((p, i) => decir(`  ${i + 1}. ${p}`));
   decir('Los textos originales siguen en entrada/temas/ (no se mueven ni se borran). No se han tocado creditos.html ni creditos.es.html.');
+  if (diasSinCaja(raiz) !== 0) decir(RECORDATORIO_CAJA);
   return { codigo: 0, mensajes };
 }
 

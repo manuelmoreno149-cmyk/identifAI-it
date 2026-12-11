@@ -6,6 +6,7 @@ import { dirname, resolve, join } from 'node:path';
 import sharp from 'sharp';
 import { ofuscar, sumarDias, fechaDelDia, fechaMadrid, desofuscar, temaValido, validarCalendario, ofuscarFicha, FICHA_MAX_BYTES, IDIOMAS } from '../js/diario.js';
 import { TEXTOS } from '../js/textos.js';
+import { diasSinCaja, RECORDATORIO_CAJA } from './caja.mjs';
 import {
   analizarCarpeta,
   analizarArgumentos,
@@ -536,6 +537,7 @@ async function main() {
     for (const f of fallidas) console.log(`AVISO: no se pudo borrar ${f}`);
   }
   console.log('Guarda una copia privada de herramientas/banco.json fuera del repositorio.');
+  if (diasSinCaja(RAIZ) !== 0) console.log(RECORDATORIO_CAJA);
 }
 
 main().catch((e) => {

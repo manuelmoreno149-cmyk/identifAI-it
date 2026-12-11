@@ -10,6 +10,7 @@ import { creditosParaBanco, ARCHIVOS_CREDITOS } from '../herramientas/creditos.m
 import { generarSitio, leerEntradas } from '../herramientas/paginas.mjs';
 import { repartirPorMes } from '../herramientas/afirmaciones.mjs';
 import { FUENTES } from '../herramientas/temas.mjs';
+import { completarCajas, escribirCajas } from '../herramientas/caja.mjs';
 import { TEXTOS } from '../js/textos.js';
 import { IDIOMAS, ofuscar, ofuscarFicha, ofuscarAfirmacion, ofuscarAclaracion, ofuscarBloque, sumarDias } from '../js/diario.js';
 
@@ -70,7 +71,7 @@ const mesFacts = (mes, dias) => ({ version: 2, mes, dias });
 
 /**
  * Crea una raíz de proyecto mínima y válida y ejecuta fn({raiz, ruta, ejecutar}).
- * opciones: lanzamiento, nImagenes, nFacts, main, calendario, facts (archivos mensuales), banco, extra(raiz)
+ * opciones: lanzamiento, nImagenes, nFacts, main, calendario, facts (archivos mensuales), caja (false: sin data/caja), banco, extra(raiz)
  */
 async function proyecto(fn, o = {}) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'validar-'));
@@ -90,6 +91,14 @@ async function proyecto(fn, o = {}) {
     const diasFacts = Array.from({ length: nFacts }, (_, k) => diaFacts(k + 1, o.dia?.(k + 1)));
     const facts = o.facts ?? repartirPorMes(diasFacts, lanzamiento);
     for (const f of facts) escribe(`data/facts/${f.mes}.json`, json(f));
+    // Cajas de La caja fuerte para todos los días, como las dejaría npm run caja (salvo con caja: false).
+    if (o.caja !== false) {
+      try {
+        escribirCajas(completarCajas({ calendario, mesesFacts: facts }).meses, raiz);
+      } catch {
+        /* datos rotos a propósito: sin cajas */
+      }
+    }
     escribe('js/main.js', o.main ?? MAIN('false'));
     escribe('.nojekyll', '');
     escribe('.gitignore', 'entrada/\nherramientas/banco.json\nherramientas/banco.anterior.json\nherramientas/lote.json\n');
@@ -1017,4 +1026,60 @@ test('el mensaje de reutilización no lleva el tipo, el tema ni palabras prohibi
     assert.equal(contienePalabraProhibida(m), null);
     assert.ok(!/autentica|generada|Topic/.test(m));
   }, { lanzamiento: '2026-10-26', nImagenes: 3, nFacts: 3 });
+});
+
+// ---------- La caja fuerte: datos de data/caja (15.10.2, puntos 1 y 2; parte de datos de 454) ----------
+
+test('454 caja: sin data/caja, cada día es un error "Día N sin caja"; con todas, sin errores de caja', async () => {
+  await proyecto(async (p) => {
+    const r = await p.ejecutar();
+    assert.ok(r.errores.includes('Día 1 sin caja: ejecuta npm run caja.'));
+    assert.ok(r.errores.includes('Día 2 sin caja: ejecuta npm run caja.'));
+  }, { caja: false });
+  await proyecto(async (p) => {
+    const r = await p.ejecutar();
+    assert.ok(!hay(r.errores, /caja/i));
+    assert.ok(r.informe.includes('Días de La caja fuerte: 2.'));
+  });
+});
+
+test('454 caja: falta un día, caja sin caso, bloque que no se descifra, estructura y mes erróneos', async () => {
+  const leerCaja = (p, mes) => JSON.parse(fs.readFileSync(p.ruta('data', 'caja', `${mes}.json`), 'utf8'));
+  // Falta la caja del último día.
+  await proyecto(async (p) => {
+    const c = leerCaja(p, '2026-11');
+    p.escribe('data/caja/2026-11.json', json({ ...c, dias: c.dias.slice(0, 2) }));
+    const r = await p.ejecutar();
+    assert.ok(r.errores.includes('Día 3 sin caja: ejecuta npm run caja.'));
+  }, { lanzamiento: '2026-11-01', nImagenes: 3, nFacts: 3 });
+  // Caja de un día sin caso.
+  await proyecto(async (p) => {
+    const c = leerCaja(p, '2026-11');
+    const extra = { n: 3, clave: 'AAAAAAAA', bloque: c.dias[0].bloque };
+    p.escribe('data/caja/2026-11.json', json({ ...c, dias: [...c.dias, extra] }));
+    const r = await p.ejecutar();
+    assert.ok(r.errores.includes('La caja del día 3 no tiene caso (ni imágenes ni afirmaciones).'));
+  }, { lanzamiento: '2026-11-01' });
+  // Bloque con el formato correcto que no se descifra a 5 cifras.
+  await proyecto(async (p) => {
+    const c = leerCaja(p, '2026-11');
+    const d = c.dias[1];
+    const malo = ofuscarBloque(Uint8Array.from('abcde', (x) => x.charCodeAt(0)), `${d.clave}|${d.n}|caja`, 64, CERO);
+    c.dias[1] = { ...d, bloque: malo };
+    p.escribe('data/caja/2026-11.json', json(c));
+    const r = await p.ejecutar();
+    assert.ok(hay(r.errores, /^La caja del día 2 \(data\/caja\/2026-11\.json\) no se descifra a un código de 5 cifras\.$/));
+    assert.ok(!r.errores.some((e) => e.includes(malo)), 'no imprime el bloque');
+  }, { lanzamiento: '2026-11-01' });
+  // Campo extra (p. ej. el código en claro) o archivo con nombre o mes erróneo.
+  await proyecto(async (p) => {
+    const c = leerCaja(p, '2026-11');
+    p.escribe('data/caja/2026-11.json', json({ ...c, dias: c.dias.map((d) => ({ ...d, tema: 'x' })) }));
+    p.escribe('data/caja/caja.json', json(c));
+    p.escribe('data/caja/2026-10.json', json({ ...c, mes: '2026-10' }));
+    const r = await p.ejecutar();
+    assert.ok(hay(r.errores, /^data\/caja\/2026-11\.json: no tiene la estructura de la versión 1/));
+    assert.ok(hay(r.errores, /^data\/caja\/caja\.json: el nombre debe ser AAAA-MM\.json\.$/));
+    assert.ok(hay(r.errores, /^data\/caja\/2026-10\.json: el día 1 no pertenece a ese mes\.$/));
+  }, { lanzamiento: '2026-11-01' });
 });

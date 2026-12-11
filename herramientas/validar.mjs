@@ -16,10 +16,12 @@ import {
   diasEntre,
   fechaDelDia,
   fechaMadrid,
+  mesDeNumero,
   sumarDias,
   validarCalendario
 } from '../js/diario.js';
 import { TEXTOS } from '../js/textos.js';
+import { validarCaja, desofuscarCodigo } from '../js/caja.js';
 import {
   contienePalabraProhibida,
   contieneSubcadenaProhibida,
@@ -311,6 +313,45 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
   for (const a of avisosMezcla(fakesPorDia)) {
     aviso(`Fact or Fake: ${a.replace(/^AVISO: /, '').replace(/generadas/g, 'falsas').replace(/auténticas/g, 'verdaderas')}`);
   }
+
+  // ---------- La caja fuerte: data/caja/ [15.2.1, 15.10.2, puntos 1 y 2] ----------
+  // Nunca se escribe un código, una clave ni un bloque en los mensajes.
+
+  const nsCaja = new Set();
+  const mesesCaja = [];
+  for (const nombre of listar('data/caja').filter((f) => !f.startsWith('.')).sort()) {
+    const ruta = `data/caja/${nombre}`;
+    const m = /^(\d{4}-(?:0[1-9]|1[0-2]))\.json$/.exec(nombre);
+    if (!m) {
+      error(`${ruta}: el nombre debe ser AAAA-MM.json.`);
+      continue;
+    }
+    let obj;
+    try {
+      obj = JSON.parse(leer(ruta));
+    } catch {
+      error(`${ruta}: no es JSON válido.`);
+      continue;
+    }
+    if (!validarCaja(obj, m[1])) {
+      error(`${ruta}: no tiene la estructura de la versión 1 de La caja fuerte o su mes no coincide con el nombre.`);
+      continue;
+    }
+    mesesCaja.push(m[1]);
+    for (const d of obj.dias) {
+      if (mesDeNumero(lanzamiento, d.n) !== m[1]) error(`${ruta}: el día ${d.n} no pertenece a ese mes.`);
+      if (nsCaja.has(d.n)) error(`El día ${d.n} tiene caja en más de un archivo de data/caja/.`);
+      nsCaja.add(d.n);
+      if (desofuscarCodigo(d.bloque, d.clave, d.n) === null) error(`La caja del día ${d.n} (${ruta}) no se descifra a un código de 5 cifras.`);
+    }
+  }
+  for (let k = 1; k < mesesCaja.length; k++) {
+    const siguiente = sumarDias(`${mesesCaja[k - 1]}-01`, 31).slice(0, 7);
+    if (mesesCaja[k] !== siguiente) error(`data/caja/: los meses no son consecutivos (${mesesCaja[k - 1]} y ${mesesCaja[k]}).`);
+  }
+  const nsConCaso = new Set([...dias.map((d) => d.n), ...diasFact.map((d) => d.n)]);
+  for (const n of [...nsConCaso].sort((a, b) => a - b)) if (!nsCaja.has(n)) error(`Día ${n} sin caja: ejecuta npm run caja.`);
+  for (const n of [...nsCaja].sort((a, b) => a - b)) if (!nsConCaso.has(n)) error(`La caja del día ${n} no tiene caso (ni imágenes ni afirmaciones).`);
 
   // ---------- Archivos publicados ----------
 
@@ -680,6 +721,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     `Días de Images: ${dias.length}${dias.length ? (ultimo ? ` (hasta ${ultimo})` : ' (sin fecha de lanzamiento)') : ''}.`
   );
   informe.push(`Días de Fact or Fake: ${diasFact.length}.`);
+  informe.push(`Días de La caja fuerte: ${nsCaja.size}.`);
   if (resumenPeso.global) {
     const kb = (b) => (b / 1024).toFixed(0);
     informe.push(
