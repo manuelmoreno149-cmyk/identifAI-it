@@ -53,3 +53,5 @@ Ya no existen importar-dataset.mjs ni generar-calendario.mjs (ni sus scripts de 
 
 ## Hora de España (spec 11)
 - La Action pasa de `15 12 * * *` a dos cron (22:10 y 23:10 UTC) con la comprobación de la hora de Madrid (11.5.2); `hoyISO` de las herramientas sale de `fechaMadrid`; `ultimoDiaArchivable` según 11.5.1.
+
+- [3.4] La caja fuerte: `npm run caja` tras cada lote nuevo; nunca regenerar códigos existentes; nunca imprimir códigos (spec 15.2 y 15.10).

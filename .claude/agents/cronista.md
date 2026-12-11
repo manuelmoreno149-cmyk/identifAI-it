@@ -24,3 +24,5 @@ js/textos.js, un módulo ES que exporta un único objeto TEXTOS con claves en mi
 
 ## Hora de España (spec 11)
 - El cambio de día se nombra "at midnight, Spanish time (CET)" / "a medianoche, hora de España"; nunca "hora local".
+
+- [3.4] La caja fuerte (spec 15.9): grupo `caja` y sus claves con los valores exactos del usuario; la portada tiene tres retos activos y uno próximamente (Mensaje interceptado).

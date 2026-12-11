@@ -644,3 +644,45 @@ Para cambiar una decisión:
 - DP-131 · **`casos.aviso`**: "Case date: {fecha}" / "Fecha del caso: {fecha}", para no repetir "Archive case", que ya dice la etiqueta.
 - D-261 · **Privacidad (MODIFICA 14.3.8)**: el apartado Compartir de privacidad (en y es) explica que la imagen se crea en el navegador, que se comparte con la función del dispositivo o se descarga y se copia el texto, y que no se envía nada a servidores. No cambia el tratamiento de datos; solo describe la nueva forma de compartir.
 - D-262 · **Avisos de compartir**: los avisos de más de 20 caracteres ("Imagen descargada y texto copiado"…) duran 4 s; "Copiado" sigue en 2 s. Al cerrar `dialog#casos`, el foco se repite en el fotograma siguiente si WebKit lo dejó en `body` (criterio 421; ya pasaba antes de la 3.3).
+
+### 2026-12-11 · Versión 3.4: La caja fuerte y portada con cuatro retos (pedido del usuario; sube versión)
+
+- D-263 · **Especificación 3.4** (`docs/especificacion/15-caja-fuerte.md`). Sube versión (D-44): un reto nuevo y cambios de reglas que fija `CLAUDE.md`. Requisito **P13** (texto en 15.14) antes de las tareas 167 a 175: aplicado en `CLAUDE.md` el 2026-12-11, dentro del mismo encargo del usuario.
+- D-264 · **Reto `caja`** ("The Safe" / "La caja fuerte"): reglas literales del usuario (15.1); modos `facil` (4/10), `normal` (4/8) y `extremo` (5/6), independientes de los de Images (`estado.modoCaja`); el intento se gasta en `EMPEZAR`; sin regla de ausencia. El cuarto reto (`mensaje`) no es un reto: solo una tarjeta `disabled`.
+- D-265 · **`data/caja/AAAA-MM.json` v1**: `{version, mes, dias: [{n, clave, bloque}]}`, mismo reparto por meses que `data/facts/`, sin tema ni código en claro; bloque genérico de 64 bytes (88 caracteres) con semilla `${clave}|${n}|caja` y contenido de 5 cifras ASCII; los `n` = calendario ∪ facts. Freno casual (D-22).
+- D-266 · **Generación**: `herramientas/caja.mjs` (`npm run caja`) con `crypto.randomInt` y `crypto.randomBytes`, nunca derivada de la fecha; completa los días que faltan, nunca regenera uno existente y nunca imprime códigos; `validar` falla si un día no tiene caja.
+- D-267 · **Descifrado y revelación**: el código solo se descifra dentro de `aplicarIntento` (en `CAJA_PROBAR`) y se descarta; `estado.caja.codigo`, el DOM y el almacén solo lo reciben al terminar, y solo las cifras del modo jugado. El archivo publica las 5 cifras de los días terminados.
+- D-268 · **Pistas**: `pistas(codigo, intento)` pura en `js/caja.js` (exactas; Σ min − exactas; resto), con los vectores de 15.3.
+- D-269 · **Pantalla `caja` y eventos** `CAJA_CIFRA`, `CAJA_BORRAR`, `CAJA_NOTAS`, `CAJA_PROBAR`, `FIN_ANIMACION`; la partida en curso se reanuda (portada, recarga, otra pestaña) y la de una fecha pasada se cierra al cargar como bloqueada.
+- D-270 · **Almacenes** `identifaiit.caja.v1` (ajustes.modo, partidas con intentos, pistas, notas, final y código; racha y mejor racha) e `identifaiit.caja.archivo.v1` (casos anteriores, sin racha). `identifaiit.v3` y `identifaiit.archivo.v1` no cambian.
+- D-271 · **Racha y estadísticas** propias: racha con `calcularRacha` (días con partida terminada); estadísticas (jugadas, abiertas, %) calculadas al mostrarlas.
+- D-272 · **Animaciones**: fallo 1200 ms, abierta 2000 ms, bloqueada 2000 ms (15.7.3.4); se saltan con un toque o una tecla; con movimiento reducido, fotograma final sin movimiento; puerta en 3D sobre un `div`; sirena sin más de 3 destellos por segundo.
+- D-273 · **Resultado de la caja**: código revelado, intentos usados, registro, racha, "Abiertas x/y · %", cuenta atrás y Compartir; el mensaje en pantalla es la misma frase del PNG (`caja.frases`). `#resultado-sello` deja de tener `data-texto`.
+- D-274 · **PNG de la caja**: mismo diseño que 14.3; pestaña "EXP. 03 · LA CAJA FUERTE · MODO {modo}"; sello verde `#1e5d3a` (abierta), rojo (bloqueada) o dorado (pleno: abierta en 1 o 2); nota usados/máximo; registro de cápsulas con pastillas ● ◐ ○ ordenadas (1 columna hasta 5 intentos, 2 hasta 10); sin cifras ni tema.
+- D-275 · **Texto de la caja**: "Can you crack it? {url}" / "¿Puedes abrirla? {url}"; reserva de solo texto `compartir.plantilla_caja*` con filas de 🟢🟡⚪.
+- D-276 · **Portada 2x2** (MODIFICA D-152 y D-253 en las tarjetas): 01 Images, 02 Fact or Fake, 03 La caja fuerte, 04 Mensaje interceptado (`disabled`, "PRÓXIMAMENTE"); tarjetas horizontales con 600 px de ancho o más, compactas en vertical por debajo; "Casos anteriores ▾" en móvil.
+- D-277 · **`paginas.mjs`**: el archivo de cada día terminado lleva la sección de la caja con su código (`p.archivo-codigo`); `diasArchivables` incluye la caja; SEO y JSON-LD `WebSite` con `description`; sitemap sin URL nuevas.
+- D-278 · **`validar.mjs`**: estructura y cobertura de `data/caja/`; fuga comprobada de forma estructural (ningún `p.archivo-codigo` de un día no terminado ni con el código de otro día, ningún código entre comillas en `js/` ni en plantillas); una coincidencia de texto en las páginas solo da aviso.
+- D-279 · **Textos**: grupo nuevo `caja` y claves nuevas en `portada`, `casos`, `instrucciones`, `resultado`, `tarjeta`, `compartir`, `archivo`, `raiz` y `seo` (15.9), con los valores exactos del usuario.
+- D-280 · **Dibujo único de la caja**: `<symbol>` `#dibujo-caja-frente` y `#dibujo-caja-manivela` en `juego.html`, reutilizados con `<use>` en la portada, la partida y las animaciones (sin cambio de CSP); las cifras "4 7 _ _" del LCD de la portada van fijas en el SVG decorativo (excepción a 0.1).
+
+### Marcas que hay que poner en decisiones anteriores (3.4)
+
+- D-98, D-121: AMPLIADAS por D-264 (tercer reto). D-152, D-253: MODIFICADAS por D-276 (tarjetas). D-224: mismo criterio en D-270. D-255: AMPLIADA por D-274. D-227, D-256: AMPLIADAS por D-275. D-165: se aplica también a ● ◐ ○ (dibujados con CSS).
+
+### Decisiones pendientes nuevas (3.4)
+
+- DP-132 · **Partida en curso**: por defecto se reanuda con sus intentos y notas. Alternativa: cerrarla como bloqueada al recargar, como las abandonadas de los otros retos.
+- DP-133 · **Racha**: por defecto cuenta los días jugados (abierta o bloqueada). Alternativa: solo los días en que se abre.
+- DP-134 · **Textos propuestos**: los de 15.9 marcados "propuesta" (sobre todo en inglés: The Safe, Easy, attempt, SAFE OPEN / SAFE LOCKED, "not in the code", descripciones cortas, Mensaje interceptado en inglés).
+- DP-135 · **Tema en la caja**: por defecto no se muestra en la partida, el resultado ni el PNG de la caja. Alternativa: mostrarlo como en los otros retos.
+- DP-136 · **Teclado físico con Notas**: por defecto las cifras ciclan la nota igual que las teclas de pantalla, y N activa o desactiva Notas. Alternativa: las cifras físicas siempre teclean.
+- DP-137 · **Revelación parcial**: por defecto en Fácil y Normal se revelan solo las 4 cifras jugadas. Alternativa: revelar las 5.
+- DP-138 · **Estadísticas visibles**: por defecto solo "Abiertas x/y · %" además de las rachas. Alternativa: distribución por intentos.
+- DP-139 · **Intentos repetidos**: por defecto se permiten y gastan intento. Alternativa: no dejar probar un código ya probado.
+- DP-140 · **Tras la animación final**: por defecto botón "See result" / "Ver resultado" (y Enter). Alternativa: pasar solo al resultado.
+- DP-141 · **Tamaño del bloque**: 64 bytes (88 caracteres) en lugar de los 512 de `data/facts`, porque el contenido es fijo.
+- DP-142 · **Reserva de solo texto**: filas de 🟢🟡⚪.
+- DP-143 · **Inicio de la caja**: la racha de la caja empieza el día de su publicación; los días anteriores desde el Caso #1 se juegan como casos anteriores, sin racha.
+- DP-144 · **Imagen Open Graph** (`img/og/`): por defecto no se regenera en esta versión.
+- DP-145 · **Tarjeta 04**: por defecto `disabled` (no enfocable). Alternativa: enfocable con `aria-disabled`.
