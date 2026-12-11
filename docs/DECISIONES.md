@@ -665,6 +665,7 @@ Para cambiar una decisión:
 - D-278 · **`validar.mjs`**: estructura y cobertura de `data/caja/`; fuga comprobada de forma estructural (ningún `p.archivo-codigo` de un día no terminado ni con el código de otro día, ningún código entre comillas en `js/` ni en plantillas); una coincidencia de texto en las páginas solo da aviso.
 - D-279 · **Textos**: grupo nuevo `caja` y claves nuevas en `portada`, `casos`, `instrucciones`, `resultado`, `tarjeta`, `compartir`, `archivo`, `raiz` y `seo` (15.9), con los valores exactos del usuario.
 - D-280 · **Dibujo único de la caja**: `<symbol>` `#dibujo-caja-frente` y `#dibujo-caja-manivela` en `juego.html`, reutilizados con `<use>` en la portada, la partida y las animaciones (sin cambio de CSP); las cifras "4 7 _ _" del LCD de la portada van fijas en el SVG decorativo (excepción a 0.1).
+- D-281 · (ajuste menor, D-265 y 15.2.2; tarea 167) Vector de regresión del código de la caja, fijado en `tests/caja.test.mjs`: `ofuscarCodigo('31842', 'AAAAAAAA', 1, () => 0)` = `nCoP1WA6mLR4TWAReLws+Jp5PlbKGGfIjIXnwP/C02ygUSrG1NANxod9a81HThWRma5Fb2xbF0eXKfQ8rxpFHw==` (88 caracteres; bloques genéricos de `diario.js`, semilla `` `${clave}|${n}|caja` ``, 64 bytes); cambiarlo exige una decisión nueva.
 
 ### Marcas que hay que poner en decisiones anteriores (3.4)
 
