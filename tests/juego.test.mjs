@@ -440,7 +440,7 @@ test('140. recortarFicha', () => {
 const VOTO_BIEN = (i) => (VERDADES_T[i] === 1 ? 'generada' : 'autentica');
 
 test('157. RETOS, retoValido y estadoInicial con reto', () => {
-  assert.deepEqual([...RETOS], ['imagenes', 'afirmaciones']);
+  assert.deepEqual([...RETOS], ['imagenes', 'afirmaciones', 'caja']);
   assert.equal(Object.isFrozen(RETOS), true);
   assert.equal(RETO_POR_DEFECTO, 'imagenes');
   assert.equal(retoValido('afirmaciones'), true);
@@ -452,7 +452,11 @@ test('157. RETOS, retoValido y estadoInicial con reto', () => {
   assert.equal(e.textos, null);
   assert.equal(e.texto, null);
   assert.equal(e.motivo, null);
-  assert.deepEqual(e.retos, { imagenes: { caso: null, jugado: false }, afirmaciones: { caso: null, jugado: false } });
+  assert.deepEqual(e.retos, {
+    imagenes: { caso: null, jugado: false },
+    afirmaciones: { caso: null, jugado: false },
+    caja: { caso: null, jugado: false, enCurso: null }
+  });
 });
 
 test('158. CARGADO elige reto y copia el caso', () => {
