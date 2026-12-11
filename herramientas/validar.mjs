@@ -65,6 +65,8 @@ import {
   comprobarListaBlanca,
   comprobarSitio,
   diasArchivables,
+  escaparHtml,
+  rellenar,
   existentesDeDisco,
   generarSitio,
   leerEntradas,
@@ -319,6 +321,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
 
   const nsCaja = new Set();
   const mesesCaja = [];
+  const codigosCaja = new Map(); // n → código de 5 cifras: solo para comparar, nunca para mostrar
   for (const nombre of listar('data/caja').filter((f) => !f.startsWith('.')).sort()) {
     const ruta = `data/caja/${nombre}`;
     const m = /^(\d{4}-(?:0[1-9]|1[0-2]))\.json$/.exec(nombre);
@@ -342,7 +345,9 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       if (mesDeNumero(lanzamiento, d.n) !== m[1]) error(`${ruta}: el día ${d.n} no pertenece a ese mes.`);
       if (nsCaja.has(d.n)) error(`El día ${d.n} tiene caja en más de un archivo de data/caja/.`);
       nsCaja.add(d.n);
-      if (desofuscarCodigo(d.bloque, d.clave, d.n) === null) error(`La caja del día ${d.n} (${ruta}) no se descifra a un código de 5 cifras.`);
+      const codigo = desofuscarCodigo(d.bloque, d.clave, d.n);
+      if (codigo === null) error(`La caja del día ${d.n} (${ruta}) no se descifra a un código de 5 cifras.`);
+      else codigosCaja.set(d.n, codigo);
     }
   }
   for (let k = 1; k < mesesCaja.length; k++) {
@@ -498,7 +503,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
   }
   if (mapa && entradas) {
     // Días de archivo que no deberían existir todavía (o sin lanzamiento) [324].
-    const archivables = new Set(diasArchivables({ calendario, meses: entradas.meses, ahoraMs }).map((d) => d.n));
+    const archivables = new Set(diasArchivables({ calendario, meses: entradas.meses, cajas: entradas.cajas, ahoraMs }).map((d) => d.n));
     const diasFuera = new Set(); // carpetas de día de más
     for (const [idioma, carpeta, patron] of DIRS_DIAS) {
       for (const nombre of listar(idioma + '/' + carpeta)) {
@@ -542,6 +547,68 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       else aviso(msg);
     }
     for (const a of avisosMeta(publicado)) aviso(a);
+
+    // ---------- La caja fuerte en lo publicado [15.10.2, puntos 3 y 4, y avisos; D-278] ----------
+    // Comprobaciones estructurales; una coincidencia de texto solo es un aviso. Nunca se escribe un código en los mensajes.
+    const archivadosEnDisco = new Set();
+    for (const [idioma, carpeta, patron] of DIRS_DIAS) {
+      for (const nombre of listar(idioma + '/' + carpeta)) {
+        const m = patron.exec(nombre);
+        if (m && archivables.has(Number(m[1])) && existsSync(p(idioma, carpeta, nombre, 'index.html'))) archivadosEnDisco.add(Number(m[1]));
+      }
+    }
+    const publicadosCaja = ['index.html', '404.html', 'sitemap.xml', ...Object.values(ARCHIVOS_CREDITOS_REDIRECCION), ...recorrer('en'), ...recorrer('es')].filter(
+      (f) => /\.(html|xml)$/.test(f) && existsSync(p(f))
+    );
+    const futuros = [...codigosCaja].filter(([n]) => !archivables.has(n));
+    const conClase = (clases) => clases.split(/\s+/).includes('archivo-codigo');
+    for (const f of publicadosCaja) {
+      const t = leer(f);
+      const dia = /^(?:en\/archive\/case|es\/archivo\/caso)-(\d+)\/index\.html$/.exec(f);
+      const n = dia ? Number(dia[1]) : null;
+      const marcas = [...t.matchAll(/<[a-z0-9]+\b[^>]*\bclass="([^"]*)"[^>]*>/gi)].filter((m) => conClase(m[1]));
+      if (n === null || !archivables.has(n)) {
+        if (marcas.length > 0) error(`${f}: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).`);
+      } else {
+        const codigo = codigosCaja.get(n);
+        const parrafos = [...t.matchAll(/<p\b[^>]*\bclass="([^"]*)"[^>]*>([\s\S]*?)<\/p>/gi)].filter((m) => conClase(m[1]));
+        if (codigo === undefined) {
+          if (marcas.length > 0) error(`${f}: lleva un código de La caja fuerte pero el día ${n} no tiene caja.`);
+        } else if (marcas.length !== 1 || parrafos.length !== 1) {
+          error(`${f}: debe llevar exactamente un p.archivo-codigo (lleva ${marcas.length}): ejecuta npm run paginas.`);
+        } else {
+          const texto = parrafos[0][2].replace(/<[^>]*>/g, '').trim();
+          if (texto !== escaparHtml(rellenar(TEXTOS[f.slice(0, 2)].archivo.codigo_caja, { codigo }))) {
+            error(`${f}: el p.archivo-codigo no lleva el código de La caja fuerte del día ${n} con el texto de archivo.codigo_caja (15.10.2).`);
+          }
+        }
+      }
+      // Aviso, nunca error: el código de hoy o de un día futuro aparece como número (puede ser una coincidencia).
+      for (const [nf, codigo] of futuros) {
+        if (new RegExp(`(?<![0-9])${codigo}(?![0-9])`).test(t)) {
+          aviso(`${f}: aparece como número el código de La caja fuerte del día ${nf} (hoy o futuro); revisa a mano, puede ser una coincidencia.`);
+        }
+      }
+    }
+    // El sitemap solo enlaza días terminados (la caja va dentro de cada caso, sin direcciones propias).
+    if (existsSync(p('sitemap.xml'))) {
+      for (const m of leer('sitemap.xml').matchAll(/\/(?:en\/archive\/case|es\/archivo\/caso)-(\d+)\//g)) {
+        if (!archivables.has(Number(m[1]))) error(`sitemap.xml: enlaza el caso n.º ${m[1]}, que no ha terminado según la hora de España.`);
+      }
+    }
+    // Aviso: cajas de días terminados sin página todavía (normal antes de la Action del archivo).
+    const sinPagina = [...nsCaja].filter((n) => archivables.has(n) && !archivadosEnDisco.has(n)).sort((a, b) => a - b);
+    if (sinPagina.length > 0) {
+      aviso(`Días terminados con caja fuerte y aún sin página en el archivo: ${sinPagina.join(', ')} (normal antes de la Action; npm run paginas los archiva).`);
+    }
+  }
+
+  // Ningún código de La caja fuerte como literal entre comillas en js/ ni en las plantillas [15.10.2, punto 5].
+  for (const f of [...recorrer('js'), ...recorrer('herramientas/plantillas')].filter((x) => /\.(m?js|html)$/.test(x))) {
+    const t = leer(f);
+    for (const [n, codigo] of codigosCaja) {
+      if (new RegExp(`(['"\`])${codigo}\\1`).test(t)) error(`${f}: contiene entre comillas el código de La caja fuerte del día ${n} (15.10.2).`);
+    }
   }
 
   // ---------- Git e ignorados (no se lee entrada/) ----------

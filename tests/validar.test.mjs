@@ -11,6 +11,7 @@ import { generarSitio, leerEntradas } from '../herramientas/paginas.mjs';
 import { repartirPorMes } from '../herramientas/afirmaciones.mjs';
 import { FUENTES } from '../herramientas/temas.mjs';
 import { completarCajas, escribirCajas } from '../herramientas/caja.mjs';
+import { desofuscarCodigo } from '../js/caja.js';
 import { TEXTOS } from '../js/textos.js';
 import { IDIOMAS, ofuscar, ofuscarFicha, ofuscarAfirmacion, ofuscarAclaracion, ofuscarBloque, sumarDias } from '../js/diario.js';
 
@@ -1082,4 +1083,117 @@ test('454 caja: falta un día, caja sin caso, bloque que no se descifra, estruct
     assert.ok(hay(r.errores, /^data\/caja\/caja\.json: el nombre debe ser AAAA-MM\.json\.$/));
     assert.ok(hay(r.errores, /^data\/caja\/2026-10\.json: el día 1 no pertenece a ese mes\.$/));
   }, { lanzamiento: '2026-11-01' });
+});
+
+// ---------- La caja fuerte en lo publicado (15.10.2, puntos 3 a 5 y avisos; resto de 454) ----------
+
+// Lanzamiento 2026-10-20 y hoy 2026-10-27 en Madrid: días 1 a 7 terminados, el 8 es hoy y el 9 es futuro.
+const CAJA_PUBLICADA = { lanzamiento: '2026-10-20', nImagenes: 9, nFacts: 9 };
+// Códigos del proyecto de prueba (aleatorios, como los de npm run caja). Nunca se imprimen.
+const codigosDe = (p) => {
+  const c = new Map();
+  for (const f of fs.readdirSync(p.ruta('data', 'caja'))) {
+    for (const d of JSON.parse(fs.readFileSync(p.ruta('data', 'caja', f), 'utf8')).dias) c.set(d.n, desofuscarCodigo(d.bloque, d.clave, d.n));
+  }
+  return c;
+};
+const sinCodigos = (r, codigos) => {
+  const todo = [...r.errores, ...r.avisos, ...r.informe].join('\n');
+  for (const c of codigos.values()) assert.ok(!todo.includes(c), 'un mensaje de validar lleva un código de la caja');
+};
+const parrafoCodigo = (idioma, codigo) => `<p class="archivo-codigo"><strong>${TEXTOS[idioma].archivo.codigo_caja.replace('{codigo}', codigo)}</strong></p>`;
+
+test('454 caja publicada: las páginas de los días terminados llevan su código; sin errores ni avisos de la caja', async () => {
+  await proyecto(async (p) => {
+    const codigos = codigosDe(p);
+    assert.equal(codigos.size, 9);
+    for (let n = 1; n <= 7; n++) {
+      assert.ok(fs.readFileSync(p.ruta(`es/archivo/caso-${n}/index.html`), 'utf8').includes(parrafoCodigo('es', codigos.get(n))));
+      assert.ok(fs.readFileSync(p.ruta(`en/archive/case-${n}/index.html`), 'utf8').includes(parrafoCodigo('en', codigos.get(n))));
+    }
+    assert.ok(!fs.existsSync(p.ruta('es/archivo/caso-8')));
+    const r = await p.ejecutar({ estricto: true });
+    assert.ok(!hay(r.errores, /caja|archivo-codigo/i), r.errores.join('\n'));
+    assert.ok(!hay(r.avisos, /caja/i), r.avisos.join('\n'));
+    sinCodigos(r, codigos);
+  }, CAJA_PUBLICADA);
+});
+
+test('454 caja publicada: p.archivo-codigo en el juego, en otra página o en un día no terminado es error', async () => {
+  await proyecto(async (p) => {
+    const codigos = codigosDe(p);
+    cambiar(p, 'en/index.html', '</body>', `${parrafoCodigo('en', codigos.get(8))}</body>`);
+    cambiar(p, 'es/como-jugar/index.html', '<h1>', `<div class="hoja archivo-codigo"></div><h1>`);
+    p.escribe('es/archivo/caso-8/index.html', `<html><body>${parrafoCodigo('es', codigos.get(8))}</body></html>\n`);
+    const r = await p.ejecutar();
+    assert.ok(r.errores.includes('en/index.html: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).'), r.errores.join('\n'));
+    assert.ok(r.errores.includes('es/como-jugar/index.html: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).'));
+    assert.ok(r.errores.includes('es/archivo/caso-8/index.html: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).'));
+    // Además, el código de hoy como número es un aviso (no un error) que no lo muestra.
+    assert.ok(hay(r.avisos, /^en\/index\.html: aparece como número el código de La caja fuerte del día 8 \(hoy o futuro\)/));
+    sinCodigos(r, codigos);
+  }, CAJA_PUBLICADA);
+});
+
+test('454 caja publicada: el código de otro día, dos p.archivo-codigo o ninguno en un día terminado son errores', async () => {
+  await proyecto(async (p) => {
+    const codigos = codigosDe(p);
+    cambiar(p, 'en/archive/case-2/index.html', parrafoCodigo('en', codigos.get(2)), parrafoCodigo('en', codigos.get(3)));
+    cambiar(p, 'es/archivo/caso-3/index.html', parrafoCodigo('es', codigos.get(3)), parrafoCodigo('es', codigos.get(3)).repeat(2));
+    cambiar(p, 'es/archivo/caso-4/index.html', parrafoCodigo('es', codigos.get(4)), '');
+    const r = await p.ejecutar();
+    assert.ok(r.errores.includes('en/archive/case-2/index.html: el p.archivo-codigo no lleva el código de La caja fuerte del día 2 con el texto de archivo.codigo_caja (15.10.2).'), r.errores.join('\n'));
+    assert.ok(r.errores.includes('es/archivo/caso-3/index.html: debe llevar exactamente un p.archivo-codigo (lleva 2): ejecuta npm run paginas.'));
+    assert.ok(r.errores.includes('es/archivo/caso-4/index.html: debe llevar exactamente un p.archivo-codigo (lleva 0): ejecuta npm run paginas.'));
+    sinCodigos(r, codigos);
+  }, CAJA_PUBLICADA);
+});
+
+test('454 caja: un código entre comillas en js/ o en una plantilla es error; como número suelto en js/, no', async () => {
+  await proyecto(async (p) => {
+    const codigos = codigosDe(p);
+    p.escribe('js/uno.js', `export const a = '${codigos.get(1)}';\n`);
+    p.escribe('js/dos.js', `export const b = "${codigos.get(9)}";\n`);
+    p.escribe('js/tres.js', `export const c = \`${codigos.get(5)}\`;\n`);
+    p.escribe('js/cuatro.js', `export const d = ${codigos.get(6)};\n`);
+    cambiar(p, 'herramientas/plantillas/juego.html', '<body data-pagina="juego">', `<body data-pagina="juego"><span data-x="${codigos.get(8)}"></span>`);
+    const r = await p.ejecutar();
+    assert.ok(r.errores.includes('js/uno.js: contiene entre comillas el código de La caja fuerte del día 1 (15.10.2).'), r.errores.join('\n'));
+    assert.ok(r.errores.includes('js/dos.js: contiene entre comillas el código de La caja fuerte del día 9 (15.10.2).'));
+    assert.ok(r.errores.includes('js/tres.js: contiene entre comillas el código de La caja fuerte del día 5 (15.10.2).'));
+    assert.ok(!hay(r.errores, /^js\/cuatro\.js/));
+    assert.ok(r.errores.includes('herramientas/plantillas/juego.html: contiene entre comillas el código de La caja fuerte del día 8 (15.10.2).'));
+    sinCodigos(r, codigos);
+  }, CAJA_PUBLICADA);
+});
+
+test('454 caja: el código de hoy o de un día futuro como palabra en una página es solo un aviso, también con --estricto; el de un día terminado, nada', async () => {
+  await proyecto(async (p) => {
+    const codigos = codigosDe(p);
+    const anadir = (rel, texto) => cambiar(p, rel, '</main>', `<p>${texto}</p></main>`);
+    anadir('es/sobre-el-juego/index.html', `Ref. ${codigos.get(8)}.`);
+    anadir('en/about/index.html', `x${codigos.get(9)}y`);
+    anadir('en/faq/index.html', `1${codigos.get(9)}`); // dentro de un número más largo: no cuenta
+    anadir('en/how-to-play/index.html', `${codigos.get(2)}`); // día terminado: no cuenta
+    const r = await p.ejecutar({ estricto: true });
+    assert.ok(hay(r.avisos, /^es\/sobre-el-juego\/index\.html: aparece como número el código de La caja fuerte del día 8 \(hoy o futuro\); revisa a mano/));
+    assert.ok(hay(r.avisos, /^en\/about\/index\.html: aparece como número el código de La caja fuerte del día 9/));
+    assert.ok(!hay(r.avisos, /^en\/faq\/index\.html: aparece/) && !hay(r.avisos, /^en\/how-to-play\/index\.html: aparece/));
+    assert.ok(!hay(r.errores, /aparece como número/));
+    sinCodigos(r, codigos);
+  }, CAJA_PUBLICADA);
+});
+
+test('454 caja: el sitemap no enlaza días no terminados; una caja terminada sin página es solo un aviso', async () => {
+  await proyecto(async (p) => {
+    cambiar(p, 'sitemap.xml', '</urlset>', '  <url><loc>https://identifaiit.com/en/archive/case-8/</loc></url>\n</urlset>');
+    const r = await p.ejecutar();
+    assert.ok(r.errores.includes('sitemap.xml: enlaza el caso n.º 8, que no ha terminado según la hora de España.'), r.errores.join('\n'));
+  }, CAJA_PUBLICADA);
+  await proyecto(async (p) => {
+    // Ya es 28 en Madrid: el día 8 ha terminado y la Action aún no lo ha archivado.
+    const r = await p.ejecutar({ ahoraMs: Date.parse('2026-10-28T13:00:00Z'), hoyISO: '2026-10-28', estricto: true });
+    assert.ok(r.avisos.includes('Días terminados con caja fuerte y aún sin página en el archivo: 8 (normal antes de la Action; npm run paginas los archiva).'), r.avisos.join('\n'));
+    assert.ok(!hay(r.errores, /caja/i), r.errores.join('\n'));
+  }, CAJA_PUBLICADA);
 });

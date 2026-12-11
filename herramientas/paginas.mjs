@@ -17,7 +17,9 @@ import {
   desofuscarAfirmacion,
   desofuscarAclaracion
 } from '../js/diario.js';
+import { desofuscarCodigo, codigoDeModo } from '../js/caja.js';
 import { contienePalabraProhibida, analizarAnunciosActivos } from './temas.mjs';
+import { leerCajas } from './caja.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -184,7 +186,8 @@ export const DESOFUSCADORES = Object.freeze({
   bit: desofuscar,
   ficha: desofuscarFicha,
   afirmacion: desofuscarAfirmacion,
-  aclaracion: desofuscarAclaracion
+  aclaracion: desofuscarAclaracion,
+  codigo: desofuscarCodigo
 });
 
 // ---------- Rutas ----------
@@ -307,8 +310,8 @@ function jsonLd(obj) {
 
 const ORGANIZACION = { '@type': 'Organization', name: 'identifAI-it', url: DOMINIO };
 
-function jsonLdWebSite(inLanguage) {
-  return { '@context': 'https://schema.org', '@type': 'WebSite', name: 'identifAI-it', alternateName: ['identifaiit', 'IdentifAI-it', 'identifai it', 'IdentifAI'], url: DOMINIO, inLanguage };
+function jsonLdWebSite(inLanguage, description) {
+  return { '@context': 'https://schema.org', '@type': 'WebSite', name: 'identifAI-it', alternateName: ['identifaiit', 'IdentifAI-it', 'identifai it', 'IdentifAI'], url: DOMINIO, inLanguage, description };
 }
 
 export function cabecera({ idioma, titulo, descripcion, ruta: rutaCanonica, alternativas, xDefault, noindex = false, og = 'website', pref, css, jsonld = null, editor = null }) {
@@ -451,11 +454,12 @@ function diasDeMeses(meses) {
   return (meses ?? []).flatMap((m) => (Array.isArray(m?.dias) ? m.dias : []));
 }
 
-export function diasArchivables({ calendario, meses, ahoraMs }) {
+// Unión de los días de Images, Fact or Fake y La caja fuerte [15.10.1]; la regla de fecha no cambia.
+export function diasArchivables({ calendario, meses, cajas = [], ahoraMs }) {
   const lanzamiento = calendario?.lanzamiento ?? null;
   if (lanzamiento === null) return [];
   const ultimo = ultimoDiaArchivable(ahoraMs);
-  const ns = new Set([...(calendario?.dias ?? []).map((d) => d.n), ...diasDeMeses(meses).map((d) => d.n)]);
+  const ns = new Set([...(calendario?.dias ?? []).map((d) => d.n), ...diasDeMeses(meses).map((d) => d.n), ...diasDeMeses(cajas).map((d) => d.n)]);
   return [...ns]
     .sort((a, b) => a - b)
     .map((n) => ({ n, fecha: fechaDelDia(lanzamiento, n) }))
@@ -463,7 +467,8 @@ export function diasArchivables({ calendario, meses, ahoraMs }) {
 }
 
 // Solo se llama con días de diasArchivables: es lo único que se descifra [10.8.2].
-export function datosDelDia({ calendario, meses, n, desofuscadores = DESOFUSCADORES }) {
+// La caja se descifra aquí y solo aquí: nunca se llama con hoy ni con días futuros [15.10.1, 15.11].
+export function datosDelDia({ calendario, meses, cajas = [], n, desofuscadores = DESOFUSCADORES }) {
   const fecha = fechaDelDia(calendario?.lanzamiento ?? null, n);
   const dImg = (calendario?.dias ?? []).find((d) => d.n === n) ?? null;
   const dFact = diasDeMeses(meses).find((d) => d.n === n) ?? null;
@@ -495,7 +500,16 @@ export function datosDelDia({ calendario, meses, n, desofuscadores = DESOFUSCADO
       return { verdad: tipo(desofuscadores.bit(dFact.clave, n, i)), texto, aclaracion };
     });
   }
-  return { n, fecha, tema: (dImg ?? dFact)?.tema ?? null, imagenes, afirmaciones };
+  const dCaja = diasDeMeses(cajas).find((d) => d.n === n) ?? null;
+  let caja = null;
+  if (dCaja) {
+    const codigo = desofuscadores.codigo(dCaja.bloque, dCaja.clave, n);
+    if (codigo === null) falla('el código de la caja fuerte');
+    caja = { codigo };
+  }
+  const tema = (dImg ?? dFact)?.tema ?? null;
+  if (tema === null) throw new Error(`El día ${n} no tiene imágenes ni afirmaciones (sin tema): no se puede archivar.`);
+  return { n, fecha, tema, imagenes, afirmaciones, caja };
 }
 
 // ---------- Páginas ----------
@@ -654,7 +668,7 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS }) {
     xDefault: '',
     pref: prefijo(1),
     css: ['variables', 'base', 'componentes'],
-    jsonld: jsonLdWebSite(idioma),
+    jsonld: jsonLdWebSite(idioma, T.seo.descripcion_juego),
     editor: ajustes.editor
   });
   const html = llenar(plantillas.juego, {
@@ -703,7 +717,7 @@ export function generarRaiz({ plantillas, ajustes = AJUSTES_NULOS }) {
     xDefault: '',
     pref: '',
     css: ['variables', 'base', 'paginas'],
-    jsonld: jsonLdWebSite(['en', 'es']),
+    jsonld: jsonLdWebSite(['en', 'es'], T.seo.descripcion_raiz),
     editor: ajustes.editor
   });
   return conSaltoFinal(llenar(plantillas.raiz, { idioma: 'en', carpeta: '', valores: { cabecera: cab, pie_raiz: pieRaiz(ajustes) } }));
@@ -802,6 +816,19 @@ function seccionAfirmaciones(datos, idioma) {
   return `<section>\n<h2>${e(T.portada.reto_afirmaciones)}</h2>\n<ol class="archivo-pruebas">\n${items}\n</ol>\n</section>`;
 }
 
+// La caja fuerte del día [15.10.1]: el código entero y las cifras de Fácil y Normal.
+function seccionCaja(datos, idioma) {
+  const T = TEXTOS[idioma];
+  const e = escaparHtml;
+  if (!datos.caja) {
+    return `<section>\n<h2>${e(T.portada.reto_caja)}</h2>\n<p>${e(rellenar(T.archivo.sin_reto, { reto: T.portada.reto_caja }))}</p>\n</section>`;
+  }
+  const { codigo } = datos.caja;
+  const linea = `<p class="archivo-codigo"><strong>${e(rellenar(T.archivo.codigo_caja, { codigo }))}</strong></p>`;
+  const modos = `<p>${e(rellenar(T.archivo.codigo_modos, { codigo4: codigoDeModo(codigo, 'normal') }))}</p>`;
+  return `<section>\n<h2>${e(T.portada.reto_caja)}</h2>\n${linea}\n${modos}\n</section>`;
+}
+
 // Introducción propia de cada día: tema, fecha, cuántas fueron IA y falsas, un bulo puesto en su sitio y enlaces a las guías.
 function introduccionDia({ datos, idioma, carpeta }) {
   const T = TEXTOS[idioma].archivo;
@@ -811,6 +838,7 @@ function introduccionDia({ datos, idioma, carpeta }) {
   const resumen = [];
   if (datos.imagenes) resumen.push(rellenar(T.resumen_ia, { k: datos.imagenes.filter((p) => p.verdad === 'generada').length }));
   if (datos.afirmaciones) resumen.push(rellenar(T.resumen_falsas, { k: datos.afirmaciones.filter((a) => a.verdad === 'generada').length }));
+  if (datos.caja) resumen.push(rellenar(T.resumen_caja, { codigo: datos.caja.codigo }));
   if (resumen.length > 0) partes.push(`<ul class="archivo-resumen">\n${resumen.map((r) => `<li>${e(r)}</li>`).join('\n')}\n</ul>`);
   partes.push(`<p>${e(T.intro_2)}</p>`);
   const falsa = datos.afirmaciones?.find((a) => a.verdad === 'generada');
@@ -848,7 +876,7 @@ export function generarArchivoDia({ idioma, datos, anterior = null, siguiente = 
       fecha_iso: datos.fecha,
       fecha: e(fechaVisible(datos.fecha, idioma)),
       h1: e(h1),
-      secciones: `${introduccionDia({ datos, idioma, carpeta })}\n${seccionImagenes(datos, idioma)}\n${seccionAfirmaciones(datos, idioma)}`,
+      secciones: `${introduccionDia({ datos, idioma, carpeta })}\n${seccionImagenes(datos, idioma)}\n${seccionAfirmaciones(datos, idioma)}\n${seccionCaja(datos, idioma)}`,
       navegacion: nav.join('\n')
     }
   });
@@ -943,12 +971,13 @@ export function generarEjemplos({ idioma, ejemplos, carpeta }) {
 export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscadores = DESOFUSCADORES }) {
   if (!Number.isFinite(ahoraMs)) throw new TypeError('generarSitio necesita ahoraMs.');
   const { plantillas, contenido, calendario, meses } = entradas;
+  const cajas = entradas.cajas ?? [];
   const ajustes = ajustesDe(entradas);
   const { editor } = ajustes;
-  const archivados = diasArchivables({ calendario, meses, ahoraMs }).filter((d) => d.n <= limiteN);
+  const archivados = diasArchivables({ calendario, meses, cajas, ahoraMs }).filter((d) => d.n <= limiteN);
   const cache = new Map();
   const datos = (n) => {
-    if (!cache.has(n)) cache.set(n, datosDelDia({ calendario, meses, n, desofuscadores }));
+    if (!cache.has(n)) cache.set(n, datosDelDia({ calendario, meses, cajas, n, desofuscadores }));
     return cache.get(n);
   };
   const ns = archivados.map((d) => d.n);
@@ -1296,7 +1325,7 @@ export function leerEntradas(raiz = RAIZ) {
         .sort()
         .map((f) => JSON.parse(fs.readFileSync(path.join(dirFacts, f), 'utf8')))
     : [];
-  return { plantillas: leerPlantillas(raiz), contenido, calendario, meses, adsense, anunciosActivos };
+  return { plantillas: leerPlantillas(raiz), contenido, calendario, meses, cajas: leerCajas(raiz), adsense, anunciosActivos };
 }
 
 // Mayor número de caso con página en disco (0 si no hay).
@@ -1425,12 +1454,12 @@ export function ejecutar(argv, { raiz = RAIZ, ahoraMs = Date.now(), log = consol
       error('No se escribe nada.');
       return 1;
     }
-    mapa =generarSitio({ entradas, ahoraMs: args.ahora ?? ahoraMs });
+    mapa = generarSitio({ entradas, ahoraMs: args.ahora ?? ahoraMs });
   } catch (e) {
     error(`No se pueden generar las páginas: ${e.message}`);
     return 1;
   }
-  const archivados = diasArchivables({ calendario: entradas.calendario, meses: entradas.meses, ahoraMs: args.ahora ?? ahoraMs });
+  const archivados = diasArchivables({ calendario: entradas.calendario, meses: entradas.meses, cajas: entradas.cajas, ahoraMs: args.ahora ?? ahoraMs });
   const ultimo = archivados.length ? archivados[archivados.length - 1].n : 0;
   if (args.ultimo) {
     log(String(ultimo));
