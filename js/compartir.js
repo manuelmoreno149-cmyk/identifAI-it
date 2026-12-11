@@ -114,19 +114,21 @@ export const DISENO = congelar({
     }
   },
   // Registro de la caja [15.8.2]: una cápsula por intento con sus pastillas ● ◐ ○ (nunca cifras).
+  // El conjunto (sello + frase + registro) se centra en vertical entre contenido.arriba y abajo.
   registro: {
     abajo: 876,
-    alto: 28,
-    radio: 14,
-    paso: 34,
+    alto: 52,
+    radio: 26,
+    paso: 58,
     relleno: 12,
     borde: 1,
-    pastilla: 24,
-    separacion: 8,
-    anillo: 3,
+    pastilla: 40,
+    separacion: 10,
+    anillo: 4,
     porColumna: 5,
-    columnas: { una: [540], dos: [410, 670] },
-    margenBloque: 20
+    columnas: { una: [540], dos: [380, 700] },
+    margenBloque: 32,
+    notaTamMin: 110
   },
   pie: { yCentro: 995, izquierda: 64, derecha: 1016, rachaTam: 28, rachaTamMin: 20, webTam: 30, cajaAlto: 58, cajaBorde: 3, cajaRellenoH: 20, separacion: 32 },
   confeti: [
@@ -478,8 +480,9 @@ function dibujarSello(ctx, datos, paleta, cy, notaTam, medida) {
   ctx.restore();
 }
 
-// Tema, sello y frase, centrados en vertical en la zona superior del papel.
-function dibujarBloque(ctx, datos, paleta, abajo = DISENO.contenido.abajoBloque) {
+// Medidas del bloque (tema, sello y frase) para caber en `disponible` px de alto.
+// Con `girado`, el hueco del sello es el de su caja ya girada (la frase nunca toca la esquina más baja).
+function planBloque(ctx, datos, disponible, { notaTamMin = DISENO.sello.notaTamMin, girado = false } = {}) {
   const c = DISENO.contenido;
   const t = DISENO.tema;
   const s = DISENO.sello;
@@ -509,11 +512,12 @@ function dibujarBloque(ctx, datos, paleta, abajo = DISENO.contenido.abajoBloque)
   const lineaFrase = (tam) => Math.round((f.linea * tam) / f.tam);
   // Ajuste de reserva: primero la nota, después la frase.
   const altoTema = datos.tema ? t.linea + c.separacion : 0;
-  const disponible = abajo - c.arriba;
   let notaTam = s.notaTam;
   let medida = medirSello(ctx, datos, notaTam);
-  const total = () => altoTema + medida.alto + c.separacion + lineas.length * lineaFrase(fraseTam);
-  while (total() > disponible && notaTam > s.notaTamMin) {
+  const giro = Math.abs(s.giro * RAD);
+  const altoSello = () => (girado ? medida.alto * Math.cos(giro) + medida.ancho * Math.sin(giro) : medida.alto);
+  const total = () => altoTema + altoSello() + c.separacion + lineas.length * lineaFrase(fraseTam);
+  while (total() > disponible && notaTam > notaTamMin) {
     notaTam -= s.notaPaso;
     medida = medirSello(ctx, datos, notaTam);
   }
@@ -521,7 +525,16 @@ function dibujarBloque(ctx, datos, paleta, abajo = DISENO.contenido.abajoBloque)
     fraseTam -= f.paso;
     lineas = partir(fraseTam, f.maxLineas) ?? lineas;
   }
-  let y = c.arriba + (disponible - total()) / 2;
+  return { temaTam, fraseTam, lineas, notaTam, medida, altoTema, altoSello: altoSello(), alto: total() };
+}
+
+function pintarBloque(ctx, datos, paleta, plan, yArriba) {
+  const c = DISENO.contenido;
+  const t = DISENO.tema;
+  const f = DISENO.frase;
+  const { temaTam, fraseTam, lineas, notaTam, medida, altoTema, altoSello } = plan;
+  const lineaFrase = (tam) => Math.round((f.linea * tam) / f.tam);
+  let y = yArriba;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (datos.tema) {
@@ -530,8 +543,8 @@ function dibujarBloque(ctx, datos, paleta, abajo = DISENO.contenido.abajoBloque)
     textoCentrado(ctx, datos.tema, c.centroX, y + t.linea / 2);
     y += altoTema;
   }
-  dibujarSello(ctx, datos, paleta, y + medida.alto / 2, notaTam, medida);
-  y += medida.alto + c.separacion;
+  dibujarSello(ctx, datos, paleta, y + altoSello / 2, notaTam, medida);
+  y += altoSello + c.separacion;
   ctx.font = fuenteTitulos(fraseTam);
   ctx.fillStyle = paleta.frase;
   ctx.textAlign = 'center';
@@ -541,6 +554,14 @@ function dibujarBloque(ctx, datos, paleta, abajo = DISENO.contenido.abajoBloque)
     textoCentrado(ctx, linea, c.centroX, y + lf / 2);
     y += lf;
   }
+}
+
+// Tema, sello y frase, centrados en vertical en la zona superior del papel.
+function dibujarBloque(ctx, datos, paleta, abajo = DISENO.contenido.abajoBloque) {
+  const c = DISENO.contenido;
+  const disponible = abajo - c.arriba;
+  const plan = planBloque(ctx, datos, disponible);
+  pintarBloque(ctx, datos, paleta, plan, c.arriba + (disponible - plan.alto) / 2);
 }
 
 function dibujarPolaroids(ctx, datos, paleta) {
@@ -581,12 +602,12 @@ function dibujarPolaroids(ctx, datos, paleta) {
   });
 }
 
-// Altura de arriba del registro: se apoya abajo en DISENO.registro.abajo, con hasta 5 cápsulas por columna.
-export function arribaRegistro(usados) {
+// Alto del registro: hasta 5 cápsulas por columna.
+export function altoRegistro(usados) {
   const r = DISENO.registro;
   const filas = Math.min(usados, r.porColumna);
-  if (filas <= 0) return r.abajo;
-  return r.abajo - (filas * r.alto + (filas - 1) * (r.paso - r.alto));
+  if (filas <= 0) return 0;
+  return filas * r.alto + (filas - 1) * (r.paso - r.alto);
 }
 
 function pastilla(ctx, tipo, cx, cy) {
@@ -636,14 +657,13 @@ function capsula(ctx, x, y, ancho, color) {
 }
 
 // Una cápsula por intento hecho, con sus pastillas ordenadas ● ◐ ○; 1 columna hasta 5, 2 de 6 a 10.
-function dibujarRegistro(ctx, datos) {
+function dibujarRegistro(ctx, datos, arriba) {
   const r = DISENO.registro;
   const filas = datos.registro;
   if (!Array.isArray(filas) || filas.length === 0) return;
   const longitud = filas[0][0] + filas[0][1] + filas[0][2];
   const ancho = 2 * r.relleno + longitud * r.pastilla + (longitud - 1) * r.separacion;
   const centros = filas.length > r.porColumna ? r.columnas.dos : r.columnas.una;
-  const arriba = arribaRegistro(filas.length);
   const fondo = datos.pleno ? DISENO.colores.capsulaPleno : DISENO.colores.capsula;
   filas.forEach(([e, d, a], k) => {
     const cx = centros[Math.floor(k / r.porColumna)];
@@ -655,6 +675,17 @@ function dibujarRegistro(ctx, datos) {
       pastilla(ctx, tipo, x + r.relleno + r.pastilla / 2 + i * (r.pastilla + r.separacion), y + r.alto / 2);
     });
   });
+}
+
+function dibujarCaja(ctx, datos, paleta) {
+  const c = DISENO.contenido;
+  const r = DISENO.registro;
+  const alto = r.abajo - c.arriba;
+  const altoReg = altoRegistro(datos.registro.length);
+  const plan = planBloque(ctx, datos, alto - altoReg - r.margenBloque, { notaTamMin: r.notaTamMin, girado: true });
+  const yArriba = c.arriba + (alto - (plan.alto + r.margenBloque + altoReg)) / 2;
+  pintarBloque(ctx, datos, paleta, plan, yArriba);
+  dibujarRegistro(ctx, datos, yArriba + plan.alto + r.margenBloque);
 }
 
 function dibujarPie(ctx, datos, paleta) {
@@ -705,9 +736,8 @@ export function dibujarTarjeta(ctx, datos) {
   dibujarCabecera(ctx, datos);
   dibujarCarpeta(ctx, datos, paleta);
   if (Array.isArray(datos.registro)) {
-    // La caja: el bloque superior se centra entre el papel y 20 px por encima del registro [15.8.2].
-    dibujarBloque(ctx, datos, paleta, arribaRegistro(datos.registro.length) - DISENO.registro.margenBloque);
-    dibujarRegistro(ctx, datos);
+    // La caja: sello, frase y registro se centran juntos en vertical en el papel [15.8.2].
+    dibujarCaja(ctx, datos, paleta);
   } else {
     dibujarBloque(ctx, datos, paleta);
     dibujarPolaroids(ctx, datos, paleta);

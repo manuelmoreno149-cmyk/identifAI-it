@@ -1,7 +1,7 @@
 // Compartir La caja fuerte (criterios 446 a 449 de 15.12).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DISENO, datosTarjeta, dibujarTarjeta, nombrePng, textoCompartirCaja, arribaRegistro } from '../js/compartir.js';
+import { DISENO, datosTarjeta, dibujarTarjeta, nombrePng, textoCompartirCaja, altoRegistro } from '../js/compartir.js';
 import { TEXTOS } from '../js/textos.js';
 import { LOCALES, formatearFecha } from '../js/diario.js';
 import { pistas } from '../js/caja.js';
@@ -188,14 +188,14 @@ test('448. dibujarTarjeta de la caja: pastillas, columnas y sin cifras de más',
   assert.equal(xs.size, 4);
   assert.ok(Math.abs([...xs].reduce((s, x) => s + x, 0) / xs.size - 540) < 0.001);
   // al menos una pastilla verde (●)
-  assert.ok(cuatro.arcos.some((a) => a.color === '#4fa173' && a.r === 12));
-  // 7 intentos en Normal: dos columnas (410 y 670)
+  assert.ok(cuatro.arcos.some((a) => a.color === '#4fa173' && a.r === DISENO.registro.pastilla / 2));
+  // 7 intentos en Normal: dos columnas (380 y 700)
   const siete = dibujar({ final: 'abierta', usados: 7, max: 8, pistas: pistasDe('9081', ['1111', '2222', '3333', '4444', '5555', '6666', '9081']) });
   assert.equal(centros(siete.arcos).size, 7 * 4);
   const columnas = new Set(pastillasDe(siete.arcos).map((a) => (a.x < 540 ? 'izq' : 'der')));
   assert.deepEqual([...columnas].sort(), ['der', 'izq']);
   const izq = pastillasDe(siete.arcos).filter((a) => a.x < 540).map((a) => a.x);
-  assert.ok(Math.abs((Math.min(...izq) + Math.max(...izq)) / 2 - 410) < 0.001);
+  assert.ok(Math.abs((Math.min(...izq) + Math.max(...izq)) / 2 - 380) < 0.001);
   // Extremo: 5 pastillas por fila
   const extremo = dibujar({ final: 'bloqueada', usados: 6, max: 6, pistas: pistasDe(CODIGO, ['12345', '23456', '34567', '45678', '56789', '67890']) }, { nombreModo: TEXTOS.es.caja.modo_extremo });
   assert.equal(centros(extremo.arcos).size, 6 * 5);
@@ -212,8 +212,20 @@ test('448. dibujarTarjeta de la caja: pastillas, columnas y sin cifras de más',
   for (const { llamadas } of [cuatro, siete, extremo]) {
     for (const prohibida of ['drawImage', 'putImageData', 'createPattern']) assert.ok(!llamadas.includes(prohibida));
   }
-  assert.equal(arribaRegistro(4), 876 - (4 * 28 + 3 * 6));
-  assert.equal(arribaRegistro(9), 876 - (5 * 28 + 4 * 6));
+  // Pastillas grandes (40 px) en cápsulas de 52 px con paso 58; hasta 5 filas por columna.
+  assert.equal(DISENO.registro.pastilla, 40);
+  assert.equal(altoRegistro(4), 4 * 52 + 3 * 6);
+  assert.equal(altoRegistro(9), 5 * 52 + 4 * 6);
+  // Todo el registro dentro del papel y por debajo de la frase, también con 10 intentos (Fácil) y 5 cifras (Extremo).
+  const diez = dibujar({ final: 'bloqueada', usados: 10, max: 10, pistas: pistasDe('9081', ['1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '0000']) }, { nombreModo: TEXTOS.es.caja.modo_facil });
+  const { papel } = DISENO;
+  for (const { arcos } of [cuatro, siete, extremo, diez]) {
+    for (const a of pastillasDe(arcos)) {
+      assert.ok(a.x - a.r >= papel.x + 24 && a.x + a.r <= papel.x + papel.ancho - 24, `pastilla fuera del papel en x=${a.x}`);
+      assert.ok(a.y + a.r <= DISENO.registro.abajo, `pastilla por debajo del registro en y=${a.y}`);
+    }
+  }
+  assert.equal(centros(diez.arcos).size, 10 * 4);
 });
 
 test('449. textoCompartirCaja: ejemplo exacto de 15.8.3, archivo y nombre del PNG', () => {
