@@ -2,15 +2,15 @@
 // npm run caja [-- --simular] [-- --regenerar]
 // Cada día con caso (calendario ∪ facts) recibe dos códigos con todas las cifras distintas, sorteados por separado
 // solo con crypto (nunca de la fecha, del número ni del tema): uno de 4 cifras (Fácil y Normal) y otro de 5 (Extremo),
-// ofuscados con js/caja.js en data/caja/AAAA-MM.json (versión 2). Nunca regenera un código v2 existente.
-// --regenerar es la migración única de v1 a v2, solo antes de publicar la caja (D-293).
+// ofuscados con js/caja.js en data/caja/AAAA-MM.json (versión 3, numeración propia de la caja desde 2026-12-12, spec 16.2). Nunca regenera un código v3.
+// --regenerar es la migración única a v3, solo antes de publicar la caja y sin ningún archivo v3.
 // Nunca imprime códigos, claves ni bloques: la consola de la Action es pública.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomInt, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { MES_PATRON, mesDeNumero } from '../js/diario.js';
+import { MES_PATRON, LANZAMIENTOS, fechaDelDia, numeroDeReto, mesDeReto } from '../js/diario.js';
 import { ofuscarCodigo, validarCaja, CAJA_CARPETA } from '../js/caja.js';
 import { leerAfirmacionesMensuales } from './afirmaciones.mjs';
 
@@ -37,19 +37,28 @@ export function generarClave(bytes = randomBytes) {
   return bytes(6).toString('base64');
 }
 
-// n ordenados de la unión de los días del calendario de Images y de los archivos mensuales de Fact or Fake.
-export function diasConCaso({ calendario, mesesFacts = [] } = {}) {
+// Números de caja ordenados: uno por cada fecha de un día de calendario ∪ facts con fecha ≥ LANZAMIENTOS.caja [16.2.1].
+export function cajasConDia({ calendario, mesesFacts = [] } = {}) {
+  const lanz = calendario?.lanzamiento ?? LANZAMIENTOS.imagenes;
   const ns = new Set();
-  for (const d of calendario?.dias ?? []) if (Number.isInteger(d?.n)) ns.add(d.n);
-  for (const m of mesesFacts ?? []) for (const d of m?.dias ?? []) if (Number.isInteger(d?.n)) ns.add(d.n);
+  const anadir = (d) => {
+    if (!Number.isInteger(d?.n)) return;
+    const fecha = fechaDelDia(lanz, d.n);
+    if (fecha === null || fecha < LANZAMIENTOS.caja) return;
+    const c = numeroDeReto('caja', fecha);
+    if (c !== null) ns.add(c);
+  };
+  for (const d of calendario?.dias ?? []) anadir(d);
+  for (const m of mesesFacts ?? []) for (const d of m?.dias ?? []) anadir(d);
   return [...ns].sort((a, b) => a - b);
 }
 
-const esV1 = (m) => m !== null && typeof m === 'object' && m.version === 1;
-export const mensajeV1 = (mes) =>
-  `data/caja/${mes ?? '?'}.json es de la versión 1: ejecuta npm run caja -- --regenerar (solo antes de publicar la caja)`;
+const esAntigua = (m) => m !== null && typeof m === 'object' && (m.version === 1 || m.version === 2);
+const esV3 = (m) => m !== null && typeof m === 'object' && m.version === 3;
+export const mensajeAntigua = (mes, version) =>
+  `data/caja/${mes ?? '?'}.json es de la versión ${version} (numeración común): ejecuta npm run caja -- --regenerar (solo antes de publicar la caja)`;
 
-// Un día v2 nuevo: una clave y dos sorteos independientes (nunca un código a partir del otro).
+// Una caja v3 nueva: una clave y dos sorteos independientes (nunca un código a partir del otro).
 function diaNuevo(n, { azar, bytes, relleno }) {
   const clave = generarClave(bytes);
   const bloque4 = ofuscarCodigo(generarCodigo(4, azar), clave, n, relleno);
@@ -57,8 +66,8 @@ function diaNuevo(n, { azar, bytes, relleno }) {
   return { n, clave, bloque4, bloque5 };
 }
 
-// Pura salvo el azar inyectado. Conserva tal cual los días v2 existentes y añade los que falten.
-// Con regenerar (migración única v1 → v2): todos los archivos deben ser v1 y se generan todos los días de nuevo.
+// Pura salvo el azar inyectado. Conserva tal cual las cajas v3 existentes y añade las que falten.
+// Con regenerar (migración única, solo sin ningún v3): se generan todas de nuevo y los archivos antiguos son obsoletos.
 export function completarCajas({
   calendario,
   mesesFacts = [],
@@ -68,35 +77,35 @@ export function completarCajas({
   relleno = rellenoCripto,
   regenerar = false,
 } = {}) {
-  const lanzamiento = calendario?.lanzamiento ?? null;
-  const dias = diasConCaso({ calendario, mesesFacts });
-  const conCaso = new Set(dias);
+  const ns = cajasConDia({ calendario, mesesFacts });
+  const conCaja = new Set(ns);
   const existentes = new Map();
   const previos = mesesCaja ?? [];
+  const obsoletos = [];
   if (regenerar) {
-    if (previos.length === 0) throw new Error('No hay archivos de la versión 1 en data/caja/: no hay nada que regenerar (usa npm run caja).');
+    if (previos.some(esV3)) throw new Error('Hay códigos v3: no se regeneran (D-266).');
     for (const m of previos) {
-      if (esV1(m)) continue;
-      if (validarCaja(m)) throw new Error('Hay códigos v2: no se regeneran (D-266).');
-      throw new Error(`data/caja/${m?.mes ?? '?'}.json no es válido; no se toca nada.`);
+      if (!esAntigua(m)) throw new Error(`data/caja/${m?.mes ?? '?'}.json no es válido; no se toca nada.`);
+      obsoletos.push(m.mes);
     }
-  }
-  for (const m of regenerar ? [] : previos) {
-    if (esV1(m)) throw new Error(mensajeV1(m.mes));
-    if (!validarCaja(m)) throw new Error(`data/caja/${m?.mes ?? '?'}.json no es válido; no se toca nada.`);
-    for (const d of m.dias) {
-      if (mesDeNumero(lanzamiento, d.n) !== m.mes) throw new Error(`data/caja/${m.mes}.json: el día ${d.n} no pertenece a ese mes.`);
-      if (existentes.has(d.n)) throw new Error(`El día ${d.n} tiene caja en dos archivos.`);
-      if (!conCaso.has(d.n)) throw new Error(`El día ${d.n} tiene caja pero no tiene caso (ni imágenes ni afirmaciones).`);
-      existentes.set(d.n, d);
+  } else {
+    for (const m of previos) {
+      if (esAntigua(m)) throw new Error(mensajeAntigua(m.mes, m.version));
+      if (!validarCaja(m)) throw new Error(`data/caja/${m?.mes ?? '?'}.json no es válido; no se toca nada.`);
+      for (const d of m.dias) {
+        if (mesDeReto('caja', d.n) !== m.mes) throw new Error(`data/caja/${m.mes}.json: la caja ${d.n} no pertenece a ese mes.`);
+        if (existentes.has(d.n)) throw new Error(`La caja ${d.n} existe en dos archivos.`);
+        if (!conCaja.has(d.n)) throw new Error(`La caja ${d.n} existe pero no corresponde a ningún día con caso.`);
+        existentes.set(d.n, d);
+      }
     }
   }
   const porMes = new Map();
   const nuevos = [];
   const regenerados = [];
-  for (const n of dias) {
-    const mes = mesDeNumero(lanzamiento, n);
-    if (mes === null) throw new Error(`No se puede calcular el mes del día ${n}.`);
+  for (const n of ns) {
+    const mes = mesDeReto('caja', n);
+    if (mes === null) throw new Error(`No se puede calcular el mes de la caja ${n}.`);
     let dia = existentes.get(n);
     if (!dia) {
       dia = diaNuevo(n, { azar, bytes, relleno });
@@ -107,17 +116,21 @@ export function completarCajas({
   }
   const meses = [...porMes.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([mes, lista]) => ({ version: 2, mes, dias: lista }));
+    .map(([mes, lista]) => ({ version: 3, mes, dias: lista }));
   for (const m of meses) {
-    if (!validarCaja(m, m.mes)) throw new Error(`El archivo de ${m.mes} resultante no es válido (¿días no consecutivos?); no se escribe nada.`);
+    if (!validarCaja(m, m.mes)) throw new Error(`El archivo de ${m.mes} resultante no es válido (¿cajas no consecutivas?); no se escribe nada.`);
   }
-  return { meses, nuevos, regenerados };
+  return { meses, nuevos, regenerados, obsoletos: obsoletos.filter((mes) => !meses.some((m) => m.mes === mes)) };
 }
 
-export function escribirCajas(meses, raiz = RAIZ) {
+export function escribirCajas(meses, raiz = RAIZ, obsoletos = []) {
   const dir = path.join(raiz, CAJA_CARPETA);
   fs.mkdirSync(dir, { recursive: true });
   const escritos = [];
+  for (const mes of obsoletos) {
+    if (!MES_PATRON.test(mes)) continue;
+    fs.rmSync(path.join(dir, `${mes}.json`), { force: true });
+  }
   for (const m of meses) {
     if (typeof m?.mes !== 'string' || !MES_PATRON.test(m.mes)) throw new RangeError('Archivo de caja sin un mes válido.');
     const ruta = path.join(dir, `${m.mes}.json`);
@@ -144,8 +157,8 @@ export function leerCajas(raiz = RAIZ) {
     } catch {
       throw new Error(`data/caja/${nombre}: no es JSON válido.`);
     }
-    if (esV1(contenido) && contenido.mes === m[1]) return contenido;
-    if (!validarCaja(contenido, m[1])) throw new Error(`data/caja/${nombre}: no tiene la estructura de la versión 2 o su mes no coincide con el nombre.`);
+    if (esAntigua(contenido) && contenido.mes === m[1]) return contenido;
+    if (!validarCaja(contenido, m[1])) throw new Error(`data/caja/${nombre}: no tiene la estructura de la versión 3 o su mes no coincide con el nombre.`);
     return contenido;
   });
 }
@@ -159,16 +172,20 @@ function leerDatos(raiz) {
   return { calendario, mesesFacts, mesesCaja: leerCajas(raiz) };
 }
 
-// Para los importadores: cuántos días con caso no tienen caja (null si no se puede saber). Nunca lanza.
-export function diasSinCaja(raiz = RAIZ) {
+// Para los importadores: cuántas cajas de cajasConDia no existen (null si no se puede saber). Nunca lanza.
+export function cajasQueFaltan(raiz = RAIZ) {
   try {
     const { calendario, mesesFacts, mesesCaja } = leerDatos(raiz);
-    const con = new Set(mesesCaja.filter((m) => !esV1(m)).flatMap((m) => m.dias.map((d) => d.n)));
-    return diasConCaso({ calendario, mesesFacts }).filter((n) => !con.has(n)).length;
+    const con = new Set(mesesCaja.filter((m) => esV3(m)).flatMap((m) => m.dias.map((d) => d.n)));
+    return cajasConDia({ calendario, mesesFacts }).filter((n) => !con.has(n));
   } catch {
     return null;
   }
 }
+export const diasSinCaja = (raiz = RAIZ) => {
+  const f = cajasQueFaltan(raiz);
+  return f === null ? null : f.length;
+};
 
 export const RECORDATORIO_CAJA = 'Ejecuta npm run caja.';
 
@@ -198,23 +215,23 @@ export function ejecutar(argv = [], { raiz = RAIZ, azar, bytes, relleno } = {}) 
   } catch (e) {
     return { codigo: 1, mensajes: [`ERROR: ${e.message}`] };
   }
-  const { meses, nuevos, regenerados } = resultado;
+  const { meses, nuevos, regenerados, obsoletos } = resultado;
   const total = meses.reduce((s, m) => s + m.dias.length, 0);
   const cambiados = new Set([...nuevos, ...regenerados]);
   const mensajes = [];
   if (regenerar) {
-    mensajes.push(`Cajas: regenerados ${regenerados.length} días${regenerados.length ? ` (${rangos(regenerados)})` : ''} en la versión 2.`);
+    mensajes.push(`Cajas: regeneradas ${regenerados.length} cajas${regenerados.length ? ` (n.º ${rangos(regenerados)})` : ''} en la versión 3${obsoletos.length ? `; borrados: ${obsoletos.map((o) => `data/caja/${o}.json`).join(', ')}` : ''}.`);
   } else {
-    mensajes.push(`Cajas: ${nuevos.length} días nuevos${nuevos.length ? ` (${rangos(nuevos)})` : ''}; ${total - nuevos.length} ya existían.`);
+    mensajes.push(`Cajas: ${nuevos.length} cajas nuevas${nuevos.length ? ` (n.º ${rangos(nuevos)})` : ''}; ${total - nuevos.length} ya existían.`);
   }
   for (const m of meses) {
     const k = m.dias.filter((d) => cambiados.has(d.n)).length;
-    if (k > 0) mensajes.push(`  ${m.mes}: ${k} días ${regenerar ? 'regenerados' : 'añadidos'}.`);
+    if (k > 0) mensajes.push(`  ${m.mes}: ${k} cajas ${regenerar ? 'regeneradas' : 'añadidas'}.`);
   }
   if (simular) {
     mensajes.push('Simulación: no se ha escrito nada.');
-  } else if (cambiados.size > 0) {
-    const escritos = escribirCajas(meses, raiz);
+  } else if (cambiados.size > 0 || obsoletos.length > 0) {
+    const escritos = escribirCajas(meses, raiz, obsoletos);
     mensajes.push(`Archivos escritos: ${escritos.map((f) => `data/caja/${f}`).join(', ') || 'ninguno'}.`);
     mensajes.push('Después: npm run validar y npm run paginas.');
   }

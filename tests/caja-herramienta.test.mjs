@@ -1,11 +1,11 @@
-// Herramienta de La caja fuerte (spec 15.2.4, criterios 451 y 452; 3.4b, data/caja v2). Nunca imprime códigos en la salida.
+// Herramienta de La caja fuerte (spec 15.2.4, criterios 451 y 452; 3.4b, data/caja v3, 16.2). Nunca imprime códigos en la salida.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { generarCodigo, generarClave, diasConCaso, completarCajas, escribirCajas, ejecutar, diasSinCaja } from '../herramientas/caja.mjs';
+import { generarCodigo, generarClave, cajasConDia, completarCajas, escribirCajas, ejecutar, diasSinCaja, cajasQueFaltan } from '../herramientas/caja.mjs';
 import { desofuscarCodigo, validarCaja } from '../js/caja.js';
 
 const REPO = path.resolve(import.meta.dirname, '..');
@@ -83,7 +83,7 @@ test('451 con crypto real, 10 000 códigos de cada longitud: ninguno repite cifr
 });
 
 test('451 dos ejecuciones sobre los mismos datos dan códigos distintos en al menos el 99 % de los días', () => {
-  const datos = { calendario: calendarioDe(rango(1, 500)), mesesFacts: [] };
+  const datos = { calendario: calendarioDe(rango(42, 541)), mesesFacts: [] };
   const [ma, mb] = [completarCajas(datos).meses, completarCajas(datos).meses];
   for (const longitud of [4, 5]) {
     const a = codigosDe(ma, longitud);
@@ -95,7 +95,7 @@ test('451 dos ejecuciones sobre los mismos datos dan códigos distintos en al me
 });
 
 test('452 independencia: en 1 000 días, como mucho 6 con el código de 4 igual al principio del de 5', () => {
-  const { meses } = completarCajas({ calendario: calendarioDe(rango(1, 1000)) });
+  const { meses } = completarCajas({ calendario: calendarioDe(rango(42, 1041)) });
   const c4 = codigosDe(meses, 4);
   const c5 = codigosDe(meses, 5);
   let prefijos = 0;
@@ -109,153 +109,130 @@ test('452 independencia: en 1 000 días, como mucho 6 con el código de 4 igual 
 
 test('dos sorteos por día: el azar se consume primero para el código de 4 y después, aparte, para el de 5', () => {
   // Con un azar siempre 0, los dos salen de su propio sorteo desde las cifras ordenadas.
-  const { meses } = completarCajas({ calendario: calendarioDe([1]), azar: () => 0, bytes: bytesFalsos });
+  const { meses } = completarCajas({ calendario: calendarioDe([42]), azar: () => 0, bytes: bytesFalsos });
   assert.equal(codigosDe(meses, 4).get(1), '0123');
   assert.equal(codigosDe(meses, 5).get(1), '01234');
 });
 
 test('el código no depende del número del día ni de la fecha: solo del azar', () => {
-  const a = completarCajas({ calendario: calendarioDe([1, 2, 3]), azar: cicloAzar(), bytes: bytesFalsos });
+  const a = completarCajas({ calendario: calendarioDe([42, 43, 44]), azar: cicloAzar(), bytes: bytesFalsos });
   const b = completarCajas({ calendario: calendarioDe([20, 21, 22], '2027-03-05'), azar: cicloAzar(), bytes: bytesFalsos });
   for (const l of [4, 5]) assert.deepEqual([...codigosDe(a.meses, l).values()], [...codigosDe(b.meses, l).values()]);
 });
 
-test('diasConCaso: unión ordenada de calendario y facts', () => {
-  assert.deepEqual(diasConCaso({ calendario: calendarioDe([3, 1]), mesesFacts: factsDe([2, 3, 4]) }), [1, 2, 3, 4]);
-  assert.deepEqual(diasConCaso({}), []);
+test('488 cajasConDia: calendario y facts 1–49 → [1..8]; con facts hasta 52 → [1..11]; solo cuentan días desde 2026-12-12', () => {
+  assert.deepEqual(cajasConDia({ calendario: calendarioDe(rango(1, 49)), mesesFacts: factsDe(rango(1, 49)) }), rango(1, 8));
+  assert.deepEqual(cajasConDia({ calendario: calendarioDe(rango(1, 49)), mesesFacts: factsDe(rango(1, 52)) }), rango(1, 11));
+  assert.deepEqual(cajasConDia({ calendario: calendarioDe(rango(1, 41)) }), []);
+  assert.deepEqual(cajasConDia({ calendario: calendarioDe([44, 42]), mesesFacts: factsDe([43, 44]) }), [1, 2, 3]);
+  assert.deepEqual(cajasConDia({}), []);
 });
 
-test('452 calendario 1–49 y facts 1–49 sin cajas → 1–30 en 2026-11 y 31–49 en 2026-12, todos válidos', () => {
-  const { meses, nuevos, regenerados } = completarCajas({ calendario: calendarioDe(rango(1, 49)), mesesFacts: factsDe(rango(1, 49)) });
-  assert.deepEqual(nuevos, rango(1, 49));
-  assert.deepEqual(regenerados, []);
-  assert.deepEqual(meses.map((m) => m.mes), ['2026-11', '2026-12']);
-  assert.deepEqual(meses[0].dias.map((d) => d.n), rango(1, 30));
-  assert.deepEqual(meses[1].dias.map((d) => d.n), rango(31, 49));
-  for (const m of meses) {
-    assert.equal(m.version, 2);
-    assert.ok(validarCaja(m, m.mes));
-    for (const d of m.dias) {
-      assert.match(desofuscarCodigo(d.bloque4, d.clave, d.n, 4) ?? '', /^\d{4}$/);
-      assert.match(desofuscarCodigo(d.bloque5, d.clave, d.n, 5) ?? '', /^\d{5}$/);
-    }
+const antiguoMes = (version, mes, ns) => ({ version, mes, dias: ns.map((n) => ({ n, clave: 'AAAAAAAA', bloque: 'A'.repeat(86) + '==' })) });
+const DATOS = { calendario: calendarioDe(rango(1, 49)), mesesFacts: factsDe(rango(1, 49)) };
+
+test('488 completarCajas sin cajas → 2026-12 v3 con n 1–8, todos válidos', () => {
+  const { meses, nuevos, regenerados, obsoletos } = completarCajas(DATOS);
+  assert.deepEqual(nuevos, rango(1, 8));
+  assert.deepEqual([regenerados, obsoletos], [[], []]);
+  assert.deepEqual(meses.map((m) => [m.version, m.mes]), [[3, '2026-12']]);
+  assert.deepEqual(meses[0].dias.map((d) => d.n), rango(1, 8));
+  assert.ok(validarCaja(meses[0], '2026-12'));
+  for (const d of meses[0].dias) {
+    assert.match(desofuscarCodigo(d.bloque4, d.clave, d.n, 4) ?? '', /^\d{4}$/);
+    assert.match(desofuscarCodigo(d.bloque5, d.clave, d.n, 5) ?? '', /^\d{5}$/);
   }
 });
 
-test('452 con cajas de 1–40 conserva 1–40 byte a byte y añade 41–49; caja sin día → lanza', () => {
-  const previas = completarCajas({ calendario: calendarioDe(rango(1, 40)) }).meses;
-  const { meses, nuevos } = completarCajas({ calendario: calendarioDe(rango(1, 49)), mesesFacts: factsDe(rango(1, 45)), mesesCaja: previas });
-  assert.deepEqual(nuevos, rango(41, 49));
-  const antes = new Map(previas.flatMap((m) => m.dias.map((d) => [d.n, JSON.stringify(d)])));
-  for (const m of meses) for (const d of m.dias) if (d.n <= 40) assert.equal(JSON.stringify(d), antes.get(d.n));
-  assert.equal(json(meses[0]), json(previas[0]));
-  assert.throws(() => completarCajas({ calendario: calendarioDe(rango(1, 39)), mesesCaja: previas }), /día 40 tiene caja pero no tiene caso/);
-  assert.throws(() => completarCajas({ calendario: calendarioDe(rango(1, 40)), mesesCaja: [{ ...previas[0], codigo: 'x' }] }), /no es válido/);
+test('488 v3 1–8 y facts hasta 52 → conserva 1–8 byte a byte y añade 9–11; caja sin día → lanza', () => {
+  const previas = completarCajas(DATOS).meses;
+  const { meses, nuevos } = completarCajas({ calendario: calendarioDe(rango(1, 52)), mesesCaja: previas });
+  assert.deepEqual(nuevos, rango(9, 11));
+  const antes = new Map(previas[0].dias.map((d) => [d.n, JSON.stringify(d)]));
+  for (const d of meses[0].dias) if (d.n <= 8) assert.equal(JSON.stringify(d), antes.get(d.n));
+  assert.throws(() => completarCajas({ calendario: calendarioDe(rango(1, 48)), mesesCaja: previas }), /La caja 8 existe pero no corresponde/);
+  assert.throws(() => completarCajas({ ...DATOS, mesesCaja: [{ ...previas[0], codigo: 'x' }] }), /no es válido/);
 });
 
-test('452 --regenerar: un archivo v1 sin regenerar lanza; con regenerar, solo si todos son v1, y nunca con v2', () => {
-  const datos = { calendario: calendarioDe(rango(1, 49)), mesesFacts: factsDe(rango(1, 49)) };
-  const v1 = [mesV1('2026-11', rango(1, 30)), mesV1('2026-12', rango(31, 49))];
+test('488 archivos v1/v2 sin regenerar lanzan; con regenerar → v3 1–8 y obsoletos; con un v3, regenerar lanza', () => {
+  const v2 = [antiguoMes(2, '2026-11', rango(1, 30)), antiguoMes(2, '2026-12', rango(31, 49))];
   assert.throws(
-    () => completarCajas({ ...datos, mesesCaja: v1 }),
-    { message: 'data/caja/2026-11.json es de la versión 1: ejecuta npm run caja -- --regenerar (solo antes de publicar la caja)' }
+    () => completarCajas({ ...DATOS, mesesCaja: v2 }),
+    { message: 'data/caja/2026-11.json es de la versión 2 (numeración común): ejecuta npm run caja -- --regenerar (solo antes de publicar la caja)' }
   );
-  const r = completarCajas({ ...datos, mesesCaja: v1, regenerar: true });
-  assert.deepEqual(r.regenerados, rango(1, 49));
+  assert.throws(() => completarCajas({ ...DATOS, mesesCaja: [antiguoMes(1, '2026-11', [1])] }), /versión 1/);
+  const r = completarCajas({ ...DATOS, mesesCaja: v2, regenerar: true });
+  assert.deepEqual(r.regenerados, rango(1, 8));
   assert.deepEqual(r.nuevos, []);
-  for (const m of r.meses) {
-    assert.ok(validarCaja(m, m.mes));
-    for (const d of m.dias) assert.ok(d.bloque4 !== v1[0].dias[0].bloque && d.bloque5 !== v1[0].dias[0].bloque);
-  }
-  // Con algún archivo v2, --regenerar lanza (D-266); también si son todos v2.
-  const v2 = completarCajas(datos).meses;
-  assert.throws(() => completarCajas({ ...datos, mesesCaja: [v1[0], v2[1]], regenerar: true }), { message: 'Hay códigos v2: no se regeneran (D-266).' });
-  assert.throws(() => completarCajas({ ...datos, mesesCaja: v2, regenerar: true }), { message: 'Hay códigos v2: no se regeneran (D-266).' });
-  // Sin archivos no hay nada que regenerar.
-  assert.throws(() => completarCajas({ ...datos, regenerar: true }), /nada que regenerar/);
+  assert.deepEqual(r.obsoletos, ['2026-11']);
+  assert.deepEqual(r.meses.map((m) => m.mes), ['2026-12']);
+  assert.ok(validarCaja(r.meses[0], '2026-12'));
+  assert.throws(() => completarCajas({ ...DATOS, mesesCaja: r.meses, regenerar: true }), { message: 'Hay códigos v3: no se regeneran (D-266).' });
+  assert.throws(() => completarCajas({ ...DATOS, mesesCaja: [v2[0], ...r.meses], regenerar: true }), /Hay códigos v3/);
 });
 
-test('452 ejecutar --regenerar: migra v1 a v2 una sola vez y no imprime códigos', () => {
+test('488 ejecutar --regenerar: borra lo antiguo, escribe 2026-12 v3 una sola vez y no imprime códigos', () => {
   raizTemporal((raiz) => {
-    escribe(raiz, 'data/calendario.json', calendarioDe(rango(1, 40)));
-    escribe(raiz, 'data/caja/2026-11.json', mesV1('2026-11', rango(1, 30)));
-    escribe(raiz, 'data/caja/2026-12.json', mesV1('2026-12', rango(31, 40)));
-    const leer = (m) => fs.readFileSync(path.join(raiz, 'data', 'caja', `${m}.json`), 'utf8');
-    const sinRegenerar = ejecutar([], { raiz });
-    assert.equal(sinRegenerar.codigo, 1);
-    assert.match(sinRegenerar.mensajes[0], /es de la versión 1: ejecuta npm run caja -- --regenerar/);
-    const sim = ejecutar(['--regenerar', '--simular'], { raiz });
-    assert.equal(sim.codigo, 0);
-    assert.equal(JSON.parse(leer('2026-11')).version, 1);
+    escribe(raiz, 'data/calendario.json', calendarioDe(rango(1, 49)));
+    escribe(raiz, 'data/caja/2026-11.json', antiguoMes(2, '2026-11', rango(1, 30)));
+    escribe(raiz, 'data/caja/2026-12.json', antiguoMes(2, '2026-12', rango(31, 49)));
+    const dir = path.join(raiz, 'data', 'caja');
+    const leer = (m) => fs.readFileSync(path.join(dir, `${m}.json`), 'utf8');
+    const sin = ejecutar([], { raiz });
+    assert.equal(sin.codigo, 1);
+    assert.match(sin.mensajes[0], /es de la versión 2 \(numeración común\): ejecuta npm run caja -- --regenerar/);
+    assert.equal(ejecutar(['--regenerar', '--simular'], { raiz }).codigo, 0);
+    assert.equal(JSON.parse(leer('2026-11')).version, 2);
     const r = ejecutar(['--regenerar'], { raiz });
     assert.equal(r.codigo, 0);
-    assert.equal(r.mensajes[0], 'Cajas: regenerados 40 días (1–40) en la versión 2.');
-    const meses = [JSON.parse(leer('2026-11')), JSON.parse(leer('2026-12'))];
-    for (const m of meses) assert.ok(validarCaja(m, m.mes));
-    sinFuga([...sim.mensajes, ...r.mensajes], meses);
-    // Una segunda vez ya no se puede: hay códigos v2.
+    assert.equal(r.mensajes[0], 'Cajas: regeneradas 8 cajas (n.º 1–8) en la versión 3; borrados: data/caja/2026-11.json.');
+    assert.deepEqual(fs.readdirSync(dir), ['2026-12.json']);
+    const m = JSON.parse(leer('2026-12'));
+    assert.ok(validarCaja(m, '2026-12'));
+    sinFuga(r.mensajes, [m]);
     const otra = ejecutar(['--regenerar'], { raiz });
     assert.equal(otra.codigo, 1);
-    assert.match(otra.mensajes[0], /Hay códigos v2: no se regeneran \(D-266\)\./);
-    assert.equal(leer('2026-11'), json(meses[0]));
-    assert.equal(ejecutar([], { raiz }).mensajes[0], 'Cajas: 0 días nuevos; 40 ya existían.');
+    assert.match(otra.mensajes[0], /Hay códigos v3: no se regeneran \(D-266\)\./);
+    assert.equal(leer('2026-12'), json(m));
+    assert.equal(ejecutar([], { raiz }).mensajes[0], 'Cajas: 0 cajas nuevas; 8 ya existían.');
   });
 });
 
-test('452 ejecutar: genera, es idempotente, --simular no escribe y la salida nunca lleva códigos', () => {
+test('488 ejecutar: genera, es idempotente, --simular no escribe y la salida nunca lleva códigos', () => {
   raizTemporal((raiz) => {
-    escribe(raiz, 'data/calendario.json', calendarioDe(rango(1, 40)));
-    escribe(raiz, 'data/facts/2026-12.json', { version: 2, mes: '2026-12', dias: rango(31, 45).map((n) => ({ n })) });
-    assert.equal(diasSinCaja(raiz), 45);
-
+    escribe(raiz, 'data/calendario.json', calendarioDe(rango(1, 49)));
+    escribe(raiz, 'data/facts/2026-12.json', { version: 2, mes: '2026-12', dias: rango(40, 50).map((n) => ({ n })) });
+    assert.equal(diasSinCaja(raiz), 9);
+    assert.deepEqual(cajasQueFaltan(raiz), rango(1, 9));
     const sim = ejecutar(['--simular'], { raiz });
     assert.equal(sim.codigo, 0);
     assert.ok(!fs.existsSync(path.join(raiz, 'data', 'caja')));
-
     const r1 = ejecutar([], { raiz });
-    assert.equal(r1.codigo, 0);
-    assert.equal(r1.mensajes[0], 'Cajas: 45 días nuevos (1–45); 0 ya existían.');
+    assert.equal(r1.mensajes[0], 'Cajas: 9 cajas nuevas (n.º 1–9); 0 ya existían.');
     assert.equal(diasSinCaja(raiz), 0);
-    const leer = (m) => fs.readFileSync(path.join(raiz, 'data', 'caja', `${m}.json`), 'utf8');
-    const antes = { nov: leer('2026-11'), dic: leer('2026-12') };
-    const meses = [JSON.parse(antes.nov), JSON.parse(antes.dic)];
-    sinFuga([...sim.mensajes, ...r1.mensajes], meses);
-
-    const r2 = ejecutar([], { raiz });
-    assert.equal(r2.mensajes[0], 'Cajas: 0 días nuevos; 45 ya existían.');
-    assert.equal(leer('2026-11'), antes.nov);
-    assert.equal(leer('2026-12'), antes.dic);
-
-    // Más días: se añaden sin tocar los existentes.
-    escribe(raiz, 'data/calendario.json', calendarioDe(rango(1, 49)));
+    const leer = () => fs.readFileSync(path.join(raiz, 'data', 'caja', '2026-12.json'), 'utf8');
+    const antes = leer();
+    sinFuga([...sim.mensajes, ...r1.mensajes], [JSON.parse(antes)]);
+    assert.equal(ejecutar([], { raiz }).mensajes[0], 'Cajas: 0 cajas nuevas; 9 ya existían.');
+    assert.equal(leer(), antes);
+    escribe(raiz, 'data/calendario.json', calendarioDe(rango(1, 52)));
     const r3 = ejecutar([], { raiz });
-    assert.equal(r3.mensajes[0], 'Cajas: 4 días nuevos (46–49); 45 ya existían.');
-    assert.equal(leer('2026-11'), antes.nov);
-    const dic = JSON.parse(leer('2026-12'));
-    assert.deepEqual(dic.dias.slice(0, 15), meses[1].dias);
-    sinFuga(r3.mensajes, [dic]);
-
-    // CLI real (sobre el repositorio, sin escribir): la consola tampoco lleva códigos.
+    assert.equal(r3.mensajes[0], 'Cajas: 2 cajas nuevas (n.º 10–11); 9 ya existían.');
+    assert.deepEqual(JSON.parse(leer()).dias.slice(0, 9), JSON.parse(antes).dias);
     const salida = execFileSync(process.execPath, [path.join(REPO, 'herramientas', 'caja.mjs'), '--simular'], { cwd: REPO, encoding: 'utf8' });
     assert.ok(!/\d{5}/.test(salida));
-    const delRepo = fs.readdirSync(path.join(REPO, 'data', 'caja')).map((f) => JSON.parse(fs.readFileSync(path.join(REPO, 'data', 'caja', f), 'utf8')));
+    const delRepo = fs.readdirSync(path.join(REPO, 'data', 'caja')).map((x) => JSON.parse(fs.readFileSync(path.join(REPO, 'data', 'caja', x), 'utf8')));
     sinFuga([salida], delRepo);
-
-    // Una caja de un día sin caso detiene la herramienta sin escribir.
-    escribe(raiz, 'data/calendario.json', calendarioDe(rango(1, 48)));
-    escribe(raiz, 'data/facts/2026-12.json', { version: 2, mes: '2026-12', dias: [] });
-    const r4 = ejecutar([], { raiz });
-    assert.equal(r4.codigo, 1);
-    assert.match(r4.mensajes[0], /día 49 tiene caja pero no tiene caso/);
-    assert.equal(leer('2026-11'), antes.nov);
   });
 });
 
-test('escribirCajas: un archivo por mes con JSON de 2 espacios y salto final', () => {
+test('escribirCajas: un archivo por mes con JSON de 2 espacios y salto final; borra los obsoletos', () => {
   raizTemporal((raiz) => {
-    const { meses } = completarCajas({ calendario: calendarioDe([1, 2]) });
-    assert.deepEqual(escribirCajas(meses, raiz), ['2026-11.json']);
-    assert.equal(fs.readFileSync(path.join(raiz, 'data', 'caja', '2026-11.json'), 'utf8'), json(meses[0]));
+    const { meses } = completarCajas({ calendario: calendarioDe([42, 43]) });
+    escribe(raiz, 'data/caja/2026-11.json', { version: 2 });
+    assert.deepEqual(escribirCajas(meses, raiz, ['2026-11']), ['2026-12.json']);
+    assert.equal(fs.readFileSync(path.join(raiz, 'data', 'caja', '2026-12.json'), 'utf8'), json(meses[0]));
+    assert.ok(!fs.existsSync(path.join(raiz, 'data', 'caja', '2026-11.json')));
     assert.deepEqual(escribirCajas(meses, raiz), []);
   });
 });

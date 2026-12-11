@@ -17,11 +17,16 @@ import {
   fechaDelDia,
   fechaMadrid,
   mesDeNumero,
+  LANZAMIENTOS,
+  mesDeReto,
+  fechaDeReto,
+  numeroDelDia,
   sumarDias,
   validarCalendario
 } from '../js/diario.js';
 import { TEXTOS } from '../js/textos.js';
 import { validarCaja, desofuscarCodigo } from '../js/caja.js';
+import { cajasConDia } from './caja.mjs';
 import {
   contienePalabraProhibida,
   contieneSubcadenaProhibida,
@@ -113,7 +118,7 @@ function listaDias(n) {
   return `los días ${rango}`;
 }
 
-export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fechaMadrid(new Date()), ahoraMs = Date.now(), git = true } = {}) {
+export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fechaMadrid(new Date()), ahoraMs = Date.now(), git = true, comprobarLanzamientos = true } = {}) {
   const p = (...r) => join(raiz, ...r);
   const errores = [];
   const avisos = [];
@@ -336,25 +341,27 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       error(`${ruta}: no es JSON válido.`);
       continue;
     }
-    if (obj !== null && typeof obj === 'object' && obj.version === 1) {
-      error(`${ruta} es de la versión 1: ejecuta npm run caja -- --regenerar`);
+    if (obj !== null && typeof obj === 'object' && (obj.version === 1 || obj.version === 2)) {
+      error(`${ruta} es de la versión ${obj.version} (numeración común): ejecuta npm run caja -- --regenerar`);
       continue;
     }
     if (!validarCaja(obj, m[1])) {
-      error(`${ruta}: no tiene la estructura de la versión 2 de La caja fuerte o su mes no coincide con el nombre.`);
+      error(`${ruta}: no tiene la estructura de la versión 3 de La caja fuerte o su mes no coincide con el nombre.`);
       continue;
     }
     mesesCaja.push(m[1]);
     for (const d of obj.dias) {
-      if (mesDeNumero(lanzamiento, d.n) !== m[1]) error(`${ruta}: el día ${d.n} no pertenece a ese mes.`);
-      if (nsCaja.has(d.n)) error(`El día ${d.n} tiene caja en más de un archivo de data/caja/.`);
+      if (mesDeReto('caja', d.n) !== m[1]) error(`${ruta}: la caja ${d.n} no pertenece a ese mes.`);
+      if (nsCaja.has(d.n)) error(`La caja ${d.n} está en más de un archivo de data/caja/.`);
       nsCaja.add(d.n);
+      // Las comprobaciones del archivo público (tarea 197) siguen indexadas por el número de día de los casos.
+      const nDia = numeroDelDia(fechaDeReto('caja', d.n), lanzamiento);
       // [3.4b] Cada bloque se descifra a su longitud con todas las cifras distintas (desofuscarCodigo da null si no).
       const c4 = desofuscarCodigo(d.bloque4, d.clave, d.n, 4);
       const c5 = desofuscarCodigo(d.bloque5, d.clave, d.n, 5);
       if (c4 === null) error(`Día ${d.n}: el código de 4 cifras no es válido o repite cifras (${ruta}).`);
       if (c5 === null) error(`Día ${d.n}: el código de 5 cifras no es válido o repite cifras (${ruta}).`);
-      if (c4 !== null && c5 !== null) codigosCaja.set(d.n, { c4, c5 });
+      if (c4 !== null && c5 !== null) codigosCaja.set(nDia, { c4, c5 });
     }
   }
   // [3.4b] Aviso: dos sorteos independientes casi nunca dan el de 4 igual al principio del de 5 (1 de cada 5 040 días).
@@ -364,9 +371,12 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     const siguiente = sumarDias(`${mesesCaja[k - 1]}-01`, 31).slice(0, 7);
     if (mesesCaja[k] !== siguiente) error(`data/caja/: los meses no son consecutivos (${mesesCaja[k - 1]} y ${mesesCaja[k]}).`);
   }
-  const nsConCaso = new Set([...dias.map((d) => d.n), ...diasFact.map((d) => d.n)]);
-  for (const n of [...nsConCaso].sort((a, b) => a - b)) if (!nsCaja.has(n)) error(`Día ${n} sin caja: ejecuta npm run caja.`);
-  for (const n of [...nsCaja].sort((a, b) => a - b)) if (!nsConCaso.has(n)) error(`La caja del día ${n} no tiene caso (ni imágenes ni afirmaciones).`);
+  // [16.10.1-3] Las cajas son exactamente cajasConDia y el lanzamiento del calendario coincide con LANZAMIENTOS.
+  if (comprobarLanzamientos && lanzamiento !== null && (lanzamiento !== LANZAMIENTOS.imagenes || lanzamiento !== LANZAMIENTOS.afirmaciones)) error('calendario.lanzamiento no coincide con LANZAMIENTOS (imágenes y afirmaciones) de js/diario.js.');
+  const nsEsperadas = lanzamiento === null ? [] : cajasConDia({ calendario: { lanzamiento, dias }, mesesFacts: [{ dias: diasFact }] });
+  const setEsperadas = new Set(nsEsperadas);
+  for (const n of nsEsperadas) if (!nsCaja.has(n)) error(`Caja ${n} sin crear: ejecuta npm run caja.`);
+  for (const n of [...nsCaja].sort((a, b) => a - b)) if (!setEsperadas.has(n)) error(`La caja ${n} no corresponde a ningún día con caso (ni imágenes ni afirmaciones desde ${LANZAMIENTOS.caja}).`);
 
   // ---------- Archivos publicados ----------
 
@@ -413,7 +423,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     }
   }
   for (const f of [...recorrer('js'), ...recorrer('herramientas')].filter((x) => /\.m?js$/.test(x))) {
-    if (leer(f).includes(FECHA_FIJA_ANTIGUA)) error(`${f}: contiene la fecha fija ${FECHA_FIJA_ANTIGUA}; el lanzamiento vive solo en data/calendario.json [D-95].`);
+    if (leer(f).replace(/export const LANZAMIENTOS = Object\.freeze\(\{[^}]*\}\);/, '').includes(FECHA_FIJA_ANTIGUA)) error(`${f}: contiene la fecha fija ${FECHA_FIJA_ANTIGUA}; el lanzamiento vive solo en data/calendario.json [D-95].`);
   }
 
   // herramientas/adsense.json y ads.txt [13.3, 13.5]
@@ -625,7 +635,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       }
     }
     // Aviso: cajas de días terminados sin página todavía (normal antes de la Action del archivo).
-    const sinPagina = [...nsCaja].filter((n) => archivables.has(n) && !archivadosEnDisco.has(n)).sort((a, b) => a - b);
+    const sinPagina = [...codigosCaja.keys()].filter((n) => archivables.has(n) && !archivadosEnDisco.has(n)).sort((a, b) => a - b);
     if (sinPagina.length > 0) {
       aviso(`Días terminados con caja fuerte y aún sin página en el archivo: ${sinPagina.join(', ')} (normal antes de la Action; npm run paginas los archiva).`);
     }

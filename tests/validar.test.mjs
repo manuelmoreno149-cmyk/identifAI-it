@@ -124,7 +124,7 @@ async function proyecto(fn, o = {}) {
       raiz,
       ruta,
       escribe,
-      ejecutar: (extra = {}) => validar({ raiz, hoyISO: HOY, ahoraMs: AHORA, git: false, ...extra })
+      ejecutar: (extra = {}) => validar({ raiz, hoyISO: HOY, ahoraMs: AHORA, git: false, comprobarLanzamientos: false, ...extra })
     });
   } finally {
     fs.rmSync(raiz, { recursive: true, force: true });
@@ -1043,36 +1043,41 @@ test('el mensaje de reutilización no lleva el tipo, el tema ni palabras prohibi
 test('454 caja: sin data/caja, cada día es un error "Día N sin caja"; con todas, sin errores de caja', async () => {
   await proyecto(async (p) => {
     const r = await p.ejecutar();
-    assert.ok(r.errores.includes('Día 1 sin caja: ejecuta npm run caja.'));
-    assert.ok(r.errores.includes('Día 2 sin caja: ejecuta npm run caja.'));
-  }, { caja: false });
+    assert.ok(r.errores.includes('Caja 1 sin crear: ejecuta npm run caja.'));
+    assert.ok(r.errores.includes('Caja 3 sin crear: ejecuta npm run caja.'));
+  }, { ...{ lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 }, caja: false });
   await proyecto(async (p) => {
     const r = await p.ejecutar();
-    assert.ok(!hay(r.errores, /caja/i));
-    assert.ok(r.informe.includes('Días de La caja fuerte: 2.'));
-  });
+    assert.ok(!hay(r.errores, /caja/i), r.errores.join(String.fromCharCode(10)));
+    assert.ok(r.informe.includes('Días de La caja fuerte: 3.'));
+  }, { lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 });
+  // 16.10.3: el lanzamiento del calendario debe coincidir con LANZAMIENTOS.
+  await proyecto(async (p) => {
+    const r = await p.ejecutar({ comprobarLanzamientos: true });
+    assert.ok(hay(r.errores, /calendario.lanzamiento no coincide con LANZAMIENTOS/));
+  }, { lanzamiento: '2026-11-02' });
 });
 
 test('454 caja: falta un día, caja sin caso, bloque que no se descifra, estructura y mes erróneos', async () => {
   const leerCaja = (p, mes) => JSON.parse(fs.readFileSync(p.ruta('data', 'caja', `${mes}.json`), 'utf8'));
   // Falta la caja del último día.
   await proyecto(async (p) => {
-    const c = leerCaja(p, '2026-11');
-    p.escribe('data/caja/2026-11.json', json({ ...c, dias: c.dias.slice(0, 2) }));
+    const c = leerCaja(p, '2026-12');
+    p.escribe('data/caja/2026-12.json', json({ ...c, dias: c.dias.slice(0, 2) }));
     const r = await p.ejecutar();
-    assert.ok(r.errores.includes('Día 3 sin caja: ejecuta npm run caja.'));
-  }, { lanzamiento: '2026-11-01', nImagenes: 3, nFacts: 3 });
+    assert.ok(r.errores.includes('Caja 3 sin crear: ejecuta npm run caja.'));
+  }, { lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 });
   // Caja de un día sin caso.
   await proyecto(async (p) => {
-    const c = leerCaja(p, '2026-11');
-    const extra = { n: 3, clave: 'AAAAAAAA', bloque4: c.dias[0].bloque4, bloque5: c.dias[0].bloque5 };
-    p.escribe('data/caja/2026-11.json', json({ ...c, dias: [...c.dias, extra] }));
+    const c = leerCaja(p, '2026-12');
+    const extra = { n: 4, clave: 'AAAAAAAA', bloque4: c.dias[0].bloque4, bloque5: c.dias[0].bloque5 };
+    p.escribe('data/caja/2026-12.json', json({ ...c, dias: [...c.dias, extra] }));
     const r = await p.ejecutar();
-    assert.ok(r.errores.includes('La caja del día 3 no tiene caso (ni imágenes ni afirmaciones).'));
-  }, { lanzamiento: '2026-11-01' });
+    assert.ok(r.errores.includes('La caja 4 no corresponde a ningún día con caso (ni imágenes ni afirmaciones desde 2026-12-12).'));
+  }, { lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 });
   // [3.4b] Bloques con el formato correcto que no se descifran: cifras repetidas, letras, semilla del otro bloque.
   await proyecto(async (p) => {
-    const c = leerCaja(p, '2026-11');
+    const c = leerCaja(p, '2026-12');
     const [d1, d2] = c.dias;
     const bytes = (s) => Uint8Array.from(s, (x) => x.charCodeAt(0));
     const repetidas = ofuscarBloque(bytes('11234'), `${d2.clave}|${d2.n}|caja5`, 64, CERO);
@@ -1080,52 +1085,52 @@ test('454 caja: falta un día, caja sin caso, bloque que no se descifra, estruct
     c.dias[1] = { ...d2, bloque4: letras, bloque5: repetidas };
     // Día 1: los bloques intercambiados (cada uno con la semilla del otro) no se descifran.
     c.dias[0] = { ...d1, bloque4: d1.bloque5, bloque5: d1.bloque4 };
-    p.escribe('data/caja/2026-11.json', json(c));
+    p.escribe('data/caja/2026-12.json', json(c));
     const r = await p.ejecutar();
-    assert.ok(r.errores.includes('Día 2: el código de 4 cifras no es válido o repite cifras (data/caja/2026-11.json).'), r.errores.join('\n'));
-    assert.ok(r.errores.includes('Día 2: el código de 5 cifras no es válido o repite cifras (data/caja/2026-11.json).'));
-    assert.ok(r.errores.includes('Día 1: el código de 4 cifras no es válido o repite cifras (data/caja/2026-11.json).'));
-    assert.ok(r.errores.includes('Día 1: el código de 5 cifras no es válido o repite cifras (data/caja/2026-11.json).'));
+    assert.ok(r.errores.includes('Día 2: el código de 4 cifras no es válido o repite cifras (data/caja/2026-12.json).'), r.errores.join('\n'));
+    assert.ok(r.errores.includes('Día 2: el código de 5 cifras no es válido o repite cifras (data/caja/2026-12.json).'));
+    assert.ok(r.errores.includes('Día 1: el código de 4 cifras no es válido o repite cifras (data/caja/2026-12.json).'));
+    assert.ok(r.errores.includes('Día 1: el código de 5 cifras no es válido o repite cifras (data/caja/2026-12.json).'));
     assert.ok(!r.errores.some((e) => e.includes(repetidas) || e.includes(letras)), 'no imprime el bloque');
-  }, { lanzamiento: '2026-11-01' });
+  }, { lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 });
   // [3.4b] Un archivo de la versión 1 es un error con su mensaje.
   await proyecto(async (p) => {
-    const c = leerCaja(p, '2026-11');
-    const v1 = { version: 1, mes: '2026-11', dias: c.dias.map((d) => ({ n: d.n, clave: d.clave, bloque: d.bloque5 })) };
-    p.escribe('data/caja/2026-11.json', json(v1));
+    const c = leerCaja(p, '2026-12');
+    const v1 = { version: 1, mes: '2026-12', dias: c.dias.map((d) => ({ n: d.n, clave: d.clave, bloque: d.bloque5 })) };
+    p.escribe('data/caja/2026-12.json', json(v1));
     const r = await p.ejecutar();
-    assert.ok(r.errores.includes('data/caja/2026-11.json es de la versión 1: ejecuta npm run caja -- --regenerar'), r.errores.join('\n'));
-  }, { lanzamiento: '2026-11-01' });
+    assert.ok(r.errores.includes('data/caja/2026-12.json es de la versión 1 (numeración común): ejecuta npm run caja -- --regenerar'), r.errores.join('\n'));
+  }, { lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 });
   // Campo extra (p. ej. el código en claro) o archivo con nombre o mes erróneo.
   await proyecto(async (p) => {
-    const c = leerCaja(p, '2026-11');
-    p.escribe('data/caja/2026-11.json', json({ ...c, dias: c.dias.map((d) => ({ ...d, tema: 'x' })) }));
+    const c = leerCaja(p, '2026-12');
+    p.escribe('data/caja/2026-12.json', json({ ...c, dias: c.dias.map((d) => ({ ...d, tema: 'x' })) }));
     p.escribe('data/caja/caja.json', json(c));
     p.escribe('data/caja/2026-10.json', json({ ...c, mes: '2026-10' }));
     const r = await p.ejecutar();
-    assert.ok(hay(r.errores, /^data\/caja\/2026-11\.json: no tiene la estructura de la versión 2/));
+    assert.ok(hay(r.errores, /^data\/caja\/2026-12\.json: no tiene la estructura de la versión 3/));
     assert.ok(hay(r.errores, /^data\/caja\/caja\.json: el nombre debe ser AAAA-MM\.json\.$/));
-    assert.ok(hay(r.errores, /^data\/caja\/2026-10\.json: el día 1 no pertenece a ese mes\.$/));
-  }, { lanzamiento: '2026-11-01' });
+    assert.ok(hay(r.errores, /^data\/caja\/2026-10\.json: la caja 1 no pertenece a ese mes\.$/));
+  }, { lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 });
 });
 
 test('454 caja: aviso (nunca error) si 2 días o más tienen el código de 4 igual al principio del de 5', async () => {
   const conPrefijo = (p, ns) => {
-    const c = JSON.parse(fs.readFileSync(p.ruta('data', 'caja', '2026-11.json'), 'utf8'));
+    const c = JSON.parse(fs.readFileSync(p.ruta('data', 'caja', '2026-12.json'), 'utf8'));
     c.dias = c.dias.map((d) => (ns.includes(d.n) ? { ...d, bloque4: ofuscarCodigo('3184', d.clave, d.n, CERO), bloque5: ofuscarCodigo('31840', d.clave, d.n, CERO) } : d));
-    p.escribe('data/caja/2026-11.json', json(c));
+    p.escribe('data/caja/2026-12.json', json(c));
   };
   await proyecto(async (p) => {
     conPrefijo(p, [1]);
     const r = await p.ejecutar({ estricto: true });
     assert.ok(!hay(r.avisos, /igual al principio/));
-  }, { lanzamiento: '2026-11-01', nImagenes: 3, nFacts: 3 });
+  }, { lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 });
   await proyecto(async (p) => {
     conPrefijo(p, [1, 3]);
     const r = await p.ejecutar({ estricto: true });
     assert.ok(r.avisos.includes('2 días con el código de 4 igual al principio del de 5: comprueba que se generan por separado.'), r.avisos.join('\n'));
     assert.ok(!hay(r.errores, /igual al principio/));
-  }, { lanzamiento: '2026-11-01', nImagenes: 3, nFacts: 3 });
+  }, { lanzamiento: '2026-11-01', nImagenes: 44, nFacts: 44 });
 });
 
 // ---------- La caja fuerte en lo publicado (15.10.2, puntos 3 a 5 y avisos; resto de 454) ----------
