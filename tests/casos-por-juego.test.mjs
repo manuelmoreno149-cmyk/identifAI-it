@@ -12,9 +12,9 @@ import {
   registrarInicioCaja,
   registrarIntentoCaja
 } from '../js/almacen.js';
-import { datosTarjeta, textoCompartirCaja, urlDeCaso } from '../js/compartir.js';
+import { datosTarjeta, textoCompartirCaja, urlDeCaso, rellenar } from '../js/compartir.js';
 import { TEXTOS } from '../js/textos.js';
-import { LOCALES, formatearFecha } from '../js/diario.js';
+import { LOCALES, formatearFecha, listaDeCajas } from '../js/diario.js';
 import { pistas } from '../js/caja.js';
 
 const CASO_IMG = { n: 40, tema: { en: 'x', es: 'y' }, pruebas: [], clave: 'k', fichas: null };
@@ -101,4 +101,32 @@ test('486. urlDeCaso con reto, tarjeta y texto de la caja con número de caja', 
   const campos = { caso: 3, modo: 'Normal', estado: 'X', usados: 1, max: 8, filas: [], racha: 1, url: 'u' };
   assert.ok(textoCompartirCaja({ plantilla: TEXTOS.es.compartir.plantilla_caja, ...campos }).startsWith('identifAI-it Caja n.º 3\n'));
   assert.ok(textoCompartirCaja({ plantilla: TEXTOS.en.compartir.plantilla_caja, ...campos }).startsWith('identifAI-it Safe No. 3\n'));
+});
+
+test('3.5b. ELEGIR_CASO desde la portada: entra por el reto de la tarjeta', () => {
+  const portada = cargar({ imagenes: CASO_IMG, caja: CASO_CAJA }, { archivo: false });
+  assert.equal(portada.pantalla, 'portada');
+  for (const reto of ['imagenes', 'afirmaciones', 'caja']) {
+    const r = transicion(portada, { tipo: 'ELEGIR_CASO', reto, n: 1 });
+    assert.equal(r.pantalla, 'iniciando');
+    assert.equal(r.reto, reto);
+  }
+  assert.equal(transicion(portada, { tipo: 'ELEGIR_CASO', reto: 'mensaje', n: 1 }), portada);
+});
+
+test('3.5b. etiqueta accesible del botón de cada tarjeta lleva el nombre del juego', () => {
+  for (const idioma of ['en', 'es']) {
+    const T = TEXTOS[idioma].portada;
+    for (const reto of ['imagenes', 'afirmaciones', 'caja']) {
+      const etiqueta = rellenar(T.casos_tarjeta_aria, { reto: T[`reto_${reto}`] });
+      assert.ok(etiqueta.includes(T[`reto_${reto}`]) && !etiqueta.includes('{'), etiqueta);
+    }
+  }
+  assert.equal(rellenar(TEXTOS.es.portada.casos_tarjeta_aria, { reto: TEXTOS.es.portada.reto_afirmaciones }), `Casos anteriores de ${TEXTOS.es.portada.reto_afirmaciones}`);
+});
+
+test('3.5b. la lista de la caja el 13-12 trae la de hoy y solo la Caja n.º 1', () => {
+  const filas = listaDeCajas({ caja: null, nHoy: 2 });
+  assert.deepEqual(filas.map((f) => [f.n, f.fecha, f.hoy]), [[2, '2026-12-13', true], [1, '2026-12-12', false]]);
+  assert.deepEqual(listaDeCajas({ caja: null, nHoy: null }), []); // antes del 12-12, sin lista
 });

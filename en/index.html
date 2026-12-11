@@ -101,6 +101,7 @@
     </header>
     <div class="retos">
 
+      <div class="reto-tarjeta" data-reto-tarjeta="imagenes">
       <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="imagenes" aria-labelledby="reto-imagenes-nombre" aria-describedby="reto-imagenes-numero reto-imagenes-desc reto-imagenes-estado">
         <span class="reto-ilustracion" aria-hidden="true">
           <span class="polaroid"></span>
@@ -114,7 +115,10 @@
         <span class="reto-estado" id="reto-imagenes-estado"></span>
         <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Open file</span><span class="corto" data-texto="portada.abrir_corto">Open</span><span class="icono-flecha"></span></span>
       </button>
+      <button type="button" id="reto-imagenes-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="imagenes" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Past cases</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
+      </div>
 
+      <div class="reto-tarjeta" data-reto-tarjeta="afirmaciones">
       <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="afirmaciones" aria-labelledby="reto-afirmaciones-nombre" aria-describedby="reto-afirmaciones-numero reto-afirmaciones-desc reto-afirmaciones-estado">
         <span class="reto-ilustracion" aria-hidden="true">
           <span class="ficha-muestra"><span class="ilustracion-sello" data-texto="afirmaciones.sello_autentica">FACT</span></span>
@@ -126,7 +130,10 @@
         <span class="reto-estado" id="reto-afirmaciones-estado"></span>
         <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Open file</span><span class="corto" data-texto="portada.abrir_corto">Open</span><span class="icono-flecha"></span></span>
       </button>
+      <button type="button" id="reto-afirmaciones-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="afirmaciones" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Past cases</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
+      </div>
 
+      <div class="reto-tarjeta" data-reto-tarjeta="caja">
       <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="caja" aria-labelledby="reto-caja-nombre" aria-describedby="reto-caja-numero reto-caja-desc reto-caja-estado reto-caja-aviso" data-proxima="no">
         <span class="reto-ilustracion" aria-hidden="true">
           <svg class="ilustracion-caja" viewBox="0 0 300 340" focusable="false"><use href="#dibujo-caja-frente"/><use href="#dibujo-caja-manivela"/><circle class="ilustracion-luz" cx="248" cy="74" r="10"/><text class="ilustracion-lcd" x="130" y="85" text-anchor="middle">4 7 _ _</text></svg>
@@ -139,7 +146,10 @@
         <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Open file</span><span class="corto" data-texto="portada.abrir_corto">Open</span><span class="icono-flecha"></span></span>
         <span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">COMING SOON</span>
       </button>
+      <button type="button" id="reto-caja-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="caja" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Past cases</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
+      </div>
 
+      <div class="reto-tarjeta" data-reto-tarjeta="mensaje">
       <button type="button" class="reto" data-reto-boton="mensaje" aria-disabled="true" aria-labelledby="reto-mensaje-nombre" aria-describedby="reto-mensaje-desc reto-mensaje-estado">
         <span class="reto-ilustracion" aria-hidden="true">
           <svg class="ilustracion-mapa" viewBox="0 0 300 220" focusable="false">
@@ -168,6 +178,7 @@
         <span class="reto-estado" id="reto-mensaje-estado" data-texto="portada.proximamente">COMING SOON</span>
         <span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">COMING SOON</span>
       </button>
+      </div>
 
     </div>
     <aside id="anuncio-portada" class="anuncio" data-texto-aria="anuncios.etiqueta" aria-label="Advertisement" hidden></aside>

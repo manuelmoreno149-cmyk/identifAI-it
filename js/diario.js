@@ -245,6 +245,20 @@ export function formatearFecha(fechaISO, idioma = IDIOMA_POR_DEFECTO) {
   return `${MESES.en[m - 1]} ${d}, ${a}`;
 }
 
+// '2026-12-12' -> 'Dec 12' (en) o '12 dic' (es): sin año, para la tarjeta de la caja desactivada [3.5b].
+export function formatearFechaCorta(fechaISO, idioma = IDIOMA_POR_DEFECTO) {
+  if (typeof fechaISO !== 'string' || !RE_FECHA.test(fechaISO)) return String(fechaISO);
+  const [, m, d] = fechaISO.split('-').map(Number);
+  if (m < 1 || m > 12) return fechaISO;
+  return idioma === 'es' ? `${d} ${MESES.es[m - 1]}` : `${MESES.en[m - 1]} ${d}`;
+}
+
+// ¿Se ve el botón "Casos anteriores" de la tarjeta de un juego? Solo con casos anteriores (n de hoy >= 2)
+// y fuera del modo prueba [3.5b]. nHoy es null antes del lanzamiento de la serie (la caja, antes del 12-12).
+export function hayCasosAnteriores(nHoy, modoPrueba = false) {
+  return !modoPrueba && Number.isInteger(nHoy) && nHoy >= 2;
+}
+
 // Tema de un elemento de diasDePrueba en el idioma; si los dos retos difieren, unidos por " / ".
 export function temaDelDia(dia, idioma = IDIOMA_POR_DEFECTO) {
   const lang = idiomaValido(idioma) ? idioma : IDIOMA_POR_DEFECTO;
