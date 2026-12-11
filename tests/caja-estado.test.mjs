@@ -40,7 +40,7 @@ const CLAVE_K = 'q7Zr0xKc';
 const N = 41;
 const BLOQUE4 = ofuscarCodigo(CODIGO4, CLAVE_K, N, () => 0.37);
 const BLOQUE = ofuscarCodigo(CODIGO, CLAVE_K, N, () => 0.37);
-const CASO_CAJA = { n: N, fecha: '2026-12-11', tema: { en: 'Dogs', es: 'Perros' }, clave: CLAVE_K, bloque4: BLOQUE4, bloque5: BLOQUE };
+const CASO_CAJA = { n: N, fecha: '2027-01-11', tema: { en: 'Dogs', es: 'Perros' }, clave: CLAVE_K, bloque4: BLOQUE4, bloque5: BLOQUE };
 
 function ir(estado, ...eventos) {
   return eventos.reduce((e, ev) => transicion(e, typeof ev === 'string' ? { tipo: ev } : ev), estado);
@@ -101,7 +101,7 @@ test('442. CARGADO: solo caja → portada con reto caja; ninguno → sin-casos',
   const nada = ir(estadoInicial({}), cargado({ caja: null }));
   assert.equal(nada.pantalla, 'sin-casos');
   // copiarCaso de otro reto deja bloque a null
-  const conImagenes = ir(estadoInicial({ reto: 'imagenes' }), cargado({ imagenes: { n: 41, fecha: '2026-12-11', tema: null, pruebas: [], clave: 'x', fichas: null } }));
+  const conImagenes = ir(estadoInicial({ reto: 'imagenes' }), cargado({ imagenes: { n: 41, fecha: '2027-01-11', tema: null, pruebas: [], clave: 'x', fichas: null } }));
   assert.equal(conImagenes.reto, 'imagenes');
   assert.equal(conImagenes.bloque, null);
 });
@@ -115,7 +115,7 @@ test('442. ABRIR_RETO caja: instrucciones, ya-jugado o caja reanudada; mensaje n
   const enCurso = { modo: 'extremo', intentos: ['12345'], pistas: [[1, 1, 3]], notas: '0120000000' };
   const reanudada = ir(estadoInicial({}), cargado({ enCurso }), { tipo: 'ABRIR_RETO', reto: 'caja' });
   assert.equal(reanudada.pantalla, 'caja');
-  assert.equal(reanudada.fecha, '2026-12-11');
+  assert.equal(reanudada.fecha, '2027-01-11');
   assert.deepEqual(reanudada.caja.intentos, ['12345']);
   assert.equal(reanudada.caja.notas, '0120000000');
   assert.equal(reanudada.caja.modo, 'extremo');
@@ -131,12 +131,12 @@ test('442. ELEGIR_MODO y EMPEZAR en la caja', () => {
   assert.equal(e.modoCaja, 'facil');
   assert.equal(e.modo, 'normal'); // el de Images no cambia
   assert.equal(ir(e, { tipo: 'ELEGIR_MODO', modo: 'perro' }), e);
-  e = ir(e, { tipo: 'EMPEZAR', fecha: '2026-12-11' });
+  e = ir(e, { tipo: 'EMPEZAR', fecha: '2027-01-11' });
   assert.equal(e.pantalla, 'caja');
-  assert.equal(e.fecha, '2026-12-11');
+  assert.equal(e.fecha, '2027-01-11');
   assert.deepEqual(e.caja, partidaCajaNueva('facil'));
   // Images no acepta modos de caja
-  const img = { n: 41, fecha: '2026-12-11', tema: null, pruebas: [], clave: 'x', fichas: null };
+  const img = { n: 41, fecha: '2027-01-11', tema: null, pruebas: [], clave: 'x', fichas: null };
   const ins = ir(estadoInicial({}), cargado({ imagenes: img }), { tipo: 'ABRIR_RETO', reto: 'imagenes' });
   assert.equal(ir(ins, { tipo: 'ELEGIR_MODO', modo: 'facil' }), ins);
 });
@@ -193,7 +193,7 @@ test('438. Extremo: al abrir, código de 5 cifras', () => {
 });
 
 test('442. bloque que no se descifra → error de calendario', () => {
-  let e = ir(estadoInicial({}), cargado({ caja: { ...CASO_CAJA, bloque4: 'A'.repeat(86) + '==' } }), { tipo: 'ABRIR_RETO', reto: 'caja' }, { tipo: 'EMPEZAR', fecha: '2026-12-11' });
+  let e = ir(estadoInicial({}), cargado({ caja: { ...CASO_CAJA, bloque4: 'A'.repeat(86) + '==' } }), { tipo: 'ABRIR_RETO', reto: 'caja' }, { tipo: 'EMPEZAR', fecha: '2027-01-11' });
   e = ir(teclear(e, '1234'), 'CAJA_PROBAR');
   assert.equal(e.pantalla, 'error');
   assert.equal(e.error, 'calendario');
@@ -221,13 +221,13 @@ test('442. en la caja, MEDIANOCHE, CAMBIAR_IDIOMA, ELEGIR_CASO y eventos ajenos 
   for (const ev of [
     'MEDIANOCHE',
     { tipo: 'CAMBIAR_IDIOMA', idioma: 'es' },
-    { tipo: 'ELEGIR_CASO', n: 3 },
+    { tipo: 'ELEGIR_CASO', reto: 'caja', n: 3 },
     { tipo: 'VOTO', voto: 'autentica' },
     'PINTADA',
     'AGOTADO',
     { tipo: 'VOLVIO', ocultoMs: 10000, indice: 0 },
     { tipo: 'ABRIR_RETO', reto: 'imagenes' },
-    { tipo: 'EMPEZAR', fecha: '2026-12-11' }
+    { tipo: 'EMPEZAR', fecha: '2027-01-11' }
   ]) {
     assert.equal(ir(e, ev), e, JSON.stringify(ev));
   }
@@ -258,7 +258,7 @@ test('442. OTRA_PESTANA con la caja', () => {
   // en instrucciones con partida en curso en otra pestaña, EMPEZAR la reanuda
   const ins = ir(portada, { tipo: 'ABRIR_RETO', reto: 'caja' }, { tipo: 'OTRA_PESTANA', reto: 'caja', enCurso });
   assert.equal(ins.pantalla, 'instrucciones');
-  assert.deepEqual(ir(ins, { tipo: 'EMPEZAR', fecha: '2026-12-11' }).caja.intentos, ['5678']);
+  assert.deepEqual(ir(ins, { tipo: 'EMPEZAR', fecha: '2027-01-11' }).caja.intentos, ['5678']);
 });
 
 test('estadoEnListaCaja: prioridad del día y del archivo', () => {
@@ -288,7 +288,7 @@ function almacenMemoria(inicial = {}) {
 }
 
 const SES = 'sesionA';
-const FECHA = '2026-12-11';
+const FECHA = '2027-01-11';
 
 function conPartida(datos = cajaInicial(), modo = 'normal', fecha = FECHA) {
   return registrarInicioCaja(datos, { fecha, n: N, modo, sesion: SES });
@@ -309,7 +309,7 @@ test('444. registrarInicioCaja y registrarIntentoCaja (día, con racha)', () => 
   assert.equal(registrarIntentoCaja(d, FECHA, { intento: '345', pistas: [0, 0, 4] }, SES), d);
   assert.equal(registrarIntentoCaja(d, FECHA, { intento: '3456', pistas: [0, 0, 3] }, SES), d);
   // el día anterior ya terminado, para la racha
-  d = { ...d, partidas: { ...d.partidas, '2026-12-10': { ...d.partidas[FECHA], estado: 'terminada', final: 'bloqueada', codigo: '1023', intentos: [], pistas: [] } } };
+  d = { ...d, partidas: { ...d.partidas, '2027-01-10': { ...d.partidas[FECHA], estado: 'terminada', final: 'bloqueada', codigo: '1023', intentos: [], pistas: [] } } };
   d = registrarIntentoCaja(d, FECHA, { intento: '9081', pistas: [4, 0, 0], final: 'abierta', codigo: '9081' }, SES);
   const fin = d.partidas[FECHA];
   assert.equal(fin.estado, 'terminada');
@@ -324,9 +324,9 @@ test('444. registrarInicioCaja y registrarIntentoCaja (día, con racha)', () => 
 });
 
 test('444. archivo: termina sin racha', () => {
-  let d = conPartida(cajaArchivoInicial(), 'extremo', '2026-11-02');
-  d = registrarIntentoCaja(d, '2026-11-02', { intento: '12345', pistas: [5, 0, 0], final: 'abierta', codigo: '12345' }, SES);
-  assert.equal(d.partidas['2026-11-02'].estado, 'terminada');
+  let d = conPartida(cajaArchivoInicial(), 'extremo', '2027-01-02');
+  d = registrarIntentoCaja(d, '2027-01-02', { intento: '12345', pistas: [5, 0, 0], final: 'abierta', codigo: '12345' }, SES);
+  assert.equal(d.partidas['2027-01-02'].estado, 'terminada');
   assert.equal(Object.hasOwn(d, 'racha'), false);
   assert.equal(Object.hasOwn(d, 'mejorRacha'), false);
   assert.equal(Object.hasOwn(d, 'ajustes'), false);
@@ -342,15 +342,15 @@ test('444. notas, tomarCaja y cerrarCajaPasada', () => {
   assert.equal(tomada.partidas[FECHA].sesion, 'sesionB');
   assert.equal(registrarNotasCaja(tomada, FECHA, '0000000000', SES), tomada);
   // cerrarCajaPasada: solo las en_curso de fechas anteriores
-  let v = conPartida(cajaInicial(), 'normal', '2026-12-09');
-  v = registrarIntentoCaja(v, '2026-12-09', { intento: '1234', pistas: [0, 0, 4] }, SES);
+  let v = conPartida(cajaInicial(), 'normal', '2027-01-09');
+  v = registrarIntentoCaja(v, '2027-01-09', { intento: '1234', pistas: [0, 0, 4] }, SES);
   v = conPartida(v, 'normal', FECHA);
   const cerrada = cerrarCajaPasada(v, FECHA);
-  assert.equal(cerrada.partidas['2026-12-09'].estado, 'terminada');
-  assert.equal(cerrada.partidas['2026-12-09'].final, 'bloqueada');
-  assert.equal(cerrada.partidas['2026-12-09'].codigo, null);
-  assert.equal(cerrada.partidas['2026-12-09'].cierre, 'medianoche');
-  assert.deepEqual(cerrada.partidas['2026-12-09'].intentos, ['1234']);
+  assert.equal(cerrada.partidas['2027-01-09'].estado, 'terminada');
+  assert.equal(cerrada.partidas['2027-01-09'].final, 'bloqueada');
+  assert.equal(cerrada.partidas['2027-01-09'].codigo, null);
+  assert.equal(cerrada.partidas['2027-01-09'].cierre, 'medianoche');
+  assert.deepEqual(cerrada.partidas['2027-01-09'].intentos, ['1234']);
   assert.equal(cerrada.partidas[FECHA].estado, 'en_curso');
   assert.equal(cerrada.mejorRacha, 1);
   assert.equal(cerrarCajaPasada(cerrada, FECHA), cerrada);
@@ -367,8 +367,8 @@ test('445. lectura: otra versión o mal formado → iniciales; partidas malas se
     ajustes: { modo: 'extremo' },
     partidas: {
       [FECHA]: buena,
-      '2026-12-10': { ...buena, codigo: '1234' }, // en curso con código: no
-      '2026-12-09': { ...buena, notas: '9' },
+      '2027-01-10': { ...buena, codigo: '1234' }, // en curso con código: no
+      '2027-01-09': { ...buena, notas: '9' },
       'ayer': buena
     },
     racha: 2,
@@ -394,9 +394,9 @@ test('445. lectura: otra versión o mal formado → iniciales; partidas malas se
   assert.equal(r.disponible, false);
   assert.equal(r.respaldo, true);
   assert.deepEqual(Object.keys(r.datos.partidas), [FECHA]);
-  const r2 = actualizarCaja((d) => conPartida(d, 'normal', '2026-12-12'), r.datos, roto, sesion);
+  const r2 = actualizarCaja((d) => conPartida(d, 'normal', '2027-01-12'), r.datos, roto, sesion);
   assert.equal(r2.guardado, false);
-  assert.ok(JSON.parse(sesion.getItem(CLAVE_CAJA)).partidas['2026-12-12']);
+  assert.ok(JSON.parse(sesion.getItem(CLAVE_CAJA)).partidas['2027-01-12']);
 });
 
 test('445. ninguna función de la caja escribe identifaiit.v3 ni identifaiit.archivo.v1', () => {
@@ -408,7 +408,7 @@ test('445. ninguna función de la caja escribe identifaiit.v3 ni identifaiit.arc
   mem = actualizarCaja((d) => tomarCaja(d, FECHA, 'B'), mem, local, sesion).datos;
   mem = actualizarCaja((d) => registrarIntentoCaja(d, FECHA, { intento: '9081', pistas: [4, 0, 0], final: 'abierta', codigo: '9081' }, 'B'), mem, local, sesion).datos;
   actualizarCaja((d) => cerrarCajaPasada(d, '2027-01-01'), mem, local, sesion);
-  actualizarCajaArchivo((d) => conPartida(d, 'normal', '2026-11-02'), null, local, sesion);
+  actualizarCajaArchivo((d) => conPartida(d, 'normal', '2027-01-02'), null, local, sesion);
   leerCajaConRespaldo(local, sesion);
   leerCajaArchivoConRespaldo(local, sesion);
   for (const a of [local, sesion]) {
@@ -463,9 +463,9 @@ test('481. listaDeCajas y listaDeCasos sin caja (sin descifrar nada)', async () 
 test('465. caso anterior de la caja: va al archivo y no toca la racha del día', () => {
   let dia = cajaInicial();
   let archivo = cajaArchivoInicial();
-  archivo = registrarInicioCaja(archivo, { fecha: '2026-11-02', n: 2, modo: 'facil', sesion: SES });
-  archivo = registrarIntentoCaja(archivo, '2026-11-02', { intento: '1234', pistas: [4, 0, 0], final: 'abierta', codigo: '1234' }, SES);
-  const pc = partidaCajaDeCaso(dia, archivo, '2026-11-02');
+  archivo = registrarInicioCaja(archivo, { fecha: '2027-01-02', n: 2, modo: 'facil', sesion: SES });
+  archivo = registrarIntentoCaja(archivo, '2027-01-02', { intento: '1234', pistas: [4, 0, 0], final: 'abierta', codigo: '1234' }, SES);
+  const pc = partidaCajaDeCaso(dia, archivo, '2027-01-02');
   assert.equal(pc.origen, 'archivo');
   assert.equal(pc.partida.estado, 'terminada');
   assert.deepEqual(estadoEnListaCaja(null, pc.partida), { situacion: 'jugado', final: 'abierta', usados: 1, max: 12 });
@@ -498,24 +498,24 @@ test('445 [3.4b]. forma nueva: cifras repetidas, intentos repetidos, más de max
     version: VERSION_CAJA,
     ajustes: { modo: 'normal' },
     partidas: {
-      '2026-12-11': base,
-      '2026-12-10': { ...base, intentos: ['1123'] },
-      '2026-12-09': { ...base, intentos: ['1352', '1352'], pistas: [[0, 1, 3], [0, 1, 3]] },
-      '2026-12-08': { ...facil, intentos: doce, pistas: doce.map(() => [0, 0, 4]), estado: 'terminada', final: 'bloqueada', codigo: '9876', cierre: null },
-      '2026-12-07': { ...base, intentos: doce.slice(0, 9), pistas: doce.slice(0, 9).map(() => [0, 0, 4]) },
-      '2026-12-06': { ...base, estado: 'terminada', final: 'abierta', codigo: '1352', cierre: 'otra' },
-      '2026-12-05': { ...base, estado: 'terminada', final: 'abierta', codigo: null, cierre: 'medianoche' },
-      '2026-12-04': { ...base, estado: 'terminada', final: 'bloqueada', codigo: '9081', cierre: 'medianoche' },
-      '2026-12-03': { ...base, estado: 'terminada', final: 'bloqueada', codigo: '1123', cierre: null },
-      '2026-12-02': { ...base, cierre: 'medianoche' }
+      '2027-01-11': base,
+      '2027-01-10': { ...base, intentos: ['1123'] },
+      '2027-01-09': { ...base, intentos: ['1352', '1352'], pistas: [[0, 1, 3], [0, 1, 3]] },
+      '2027-01-08': { ...facil, intentos: doce, pistas: doce.map(() => [0, 0, 4]), estado: 'terminada', final: 'bloqueada', codigo: '9876', cierre: null },
+      '2027-01-07': { ...base, intentos: doce.slice(0, 9), pistas: doce.slice(0, 9).map(() => [0, 0, 4]) },
+      '2027-01-06': { ...base, estado: 'terminada', final: 'abierta', codigo: '1352', cierre: 'otra' },
+      '2027-01-05': { ...base, estado: 'terminada', final: 'abierta', codigo: null, cierre: 'medianoche' },
+      '2027-01-04': { ...base, estado: 'terminada', final: 'bloqueada', codigo: '9081', cierre: 'medianoche' },
+      '2027-01-03': { ...base, estado: 'terminada', final: 'bloqueada', codigo: '1123', cierre: null },
+      '2027-01-02': { ...base, cierre: 'medianoche' }
     },
     racha: 0,
     mejorRacha: 0
   };
   const { datos } = leerCajaConRespaldo(almacenMemoria({ [CLAVE_CAJA]: JSON.stringify(crudo) }), almacenMemoria());
-  assert.deepEqual(Object.keys(datos.partidas).sort(), ['2026-12-08', '2026-12-11']);
-  assert.equal(datos.partidas['2026-12-11'].cierre, null);
-  assert.equal(datos.partidas['2026-12-08'].intentos.length, 12);
+  assert.deepEqual(Object.keys(datos.partidas).sort(), ['2027-01-08', '2027-01-11']);
+  assert.equal(datos.partidas['2027-01-11'].cierre, null);
+  assert.equal(datos.partidas['2027-01-08'].intentos.length, 12);
 });
 
 test('445 [3.4b]. una partida en curso con un intento acertado o sin intentos libres se descarta al leer', () => {
@@ -532,11 +532,11 @@ test('445 [3.4b]. una bloqueada sin código y sin campo cierre (3.4) se lee como
   assert.equal(cierre, null);
   const conCodigo = { ...sinCierre, final: 'bloqueada', codigo: '9081' };
   const abierta = { ...sinCierre, final: 'abierta', codigo: '9081' };
-  const crudo = { version: VERSION_CAJA, partidas: { '2026-12-10': sinCierre, '2026-12-09': conCodigo, '2026-12-08': abierta } };
+  const crudo = { version: VERSION_CAJA, partidas: { '2027-01-10': sinCierre, '2027-01-09': conCodigo, '2027-01-08': abierta } };
   const { datos } = leerCajaArchivoConRespaldo(almacenMemoria({ [CLAVE_CAJA_ARCHIVO]: JSON.stringify(crudo) }), almacenMemoria());
-  assert.equal(datos.partidas['2026-12-10'].cierre, 'medianoche');
-  assert.equal(datos.partidas['2026-12-09'].cierre, null);
-  assert.equal(datos.partidas['2026-12-08'].cierre, null);
+  assert.equal(datos.partidas['2027-01-10'].cierre, 'medianoche');
+  assert.equal(datos.partidas['2027-01-09'].cierre, null);
+  assert.equal(datos.partidas['2027-01-08'].cierre, null);
 });
 
 test('[3.4b] el almacén nunca guarda un código con cifras repetidas ni un intento repetido', () => {
@@ -552,12 +552,12 @@ test('[3.4b] el almacén nunca guarda un código con cifras repetidas ni un inte
 
 test('476 (almacén). cierre a medianoche: cuenta para la racha, sin código y con su frase', async () => {
   const { fraseCaja } = await import('../js/caja.js');
-  let v = conPartida(cajaInicial(), 'normal', '2026-12-10');
-  v = registrarIntentoCaja(v, '2026-12-10', { intento: '1352', pistas: [0, 1, 3] }, SES);
-  v = registrarIntentoCaja(v, '2026-12-10', { intento: '4067', pistas: [1, 0, 3] }, SES);
+  let v = conPartida(cajaInicial(), 'normal', '2027-01-10');
+  v = registrarIntentoCaja(v, '2027-01-10', { intento: '1352', pistas: [0, 1, 3] }, SES);
+  v = registrarIntentoCaja(v, '2027-01-10', { intento: '4067', pistas: [1, 0, 3] }, SES);
   const local = almacenMemoria({ [CLAVE_CAJA]: JSON.stringify(v) });
   const mem = actualizarCaja((d) => cerrarCajaPasada(d, FECHA), null, local, almacenMemoria()).datos;
-  const p = JSON.parse(local.getItem(CLAVE_CAJA)).partidas['2026-12-10'];
+  const p = JSON.parse(local.getItem(CLAVE_CAJA)).partidas['2027-01-10'];
   assert.deepEqual([p.estado, p.final, p.cierre, p.codigo], ['terminada', 'bloqueada', 'medianoche', null]);
   assert.equal(mem.mejorRacha, 1);
   assert.equal(fraseCaja({ final: p.final, usados: p.intentos.length, max: 8, cierre: p.cierre }), 6);

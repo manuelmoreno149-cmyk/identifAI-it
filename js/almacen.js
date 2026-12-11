@@ -1,5 +1,5 @@
 // Almacenamiento local con clave versionada. Ninguna función lanza.
-import { sumarDias, idiomaValido } from './diario.js';
+import { sumarDias, idiomaValido, LANZAMIENTOS } from './diario.js';
 import { CAJA_MODOS, MODO_CAJA_POR_DEFECTO, cifrasDistintas, modoCajaValido } from './caja.js';
 
 export const CLAVE = 'identifaiit.v3';
@@ -452,7 +452,8 @@ function partidasCajaLimpias(crudas) {
   const partidas = {};
   if (esObjeto(crudas)) {
     for (const [fecha, p] of Object.entries(crudas)) {
-      const limpia = RE_FECHA_ARCHIVO.test(fecha) ? partidaCajaLimpia(p) : null;
+      // Se descartan las partidas anteriores al lanzamiento de la caja (restos de pruebas) [16.6, D-312].
+      const limpia = RE_FECHA_ARCHIVO.test(fecha) && fecha >= LANZAMIENTOS.caja ? partidaCajaLimpia(p) : null;
       if (limpia) partidas[fecha] = limpia;
     }
   }

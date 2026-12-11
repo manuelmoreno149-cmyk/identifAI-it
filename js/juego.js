@@ -280,7 +280,12 @@ export function transicion(estado, evento) {
       }
       let reto = retoValido(evento.reto) ? evento.reto : estado.reto;
       if (!retos[reto].caso) reto = RETOS.find((r) => retos[r].caso);
-      return { ...base, ...copiarCaso(retos, reto), reto, pantalla: 'portada', resultados: '-----', indice: 0 };
+      const portada = { ...base, ...copiarCaso(retos, reto), reto, pantalla: 'portada', resultados: '-----', indice: 0 };
+      // Modo archivo: se entra directo en el reto pedido, como ABRIR_RETO desde la portada [16.3.3].
+      if (retoValido(evento.abrir) && retos[evento.abrir].caso) {
+        return transicion(portada, { tipo: 'ABRIR_RETO', reto: evento.abrir });
+      }
+      return portada;
     }
     case 'ERROR_CALENDARIO':
       return pantalla === 'iniciando' ? { ...estado, pantalla: 'error', error: 'calendario' } : estado;
@@ -424,6 +429,10 @@ export function transicion(estado, evento) {
       } else if (pantalla !== 'instrucciones' && pantalla !== 'resultado' && pantalla !== 'ya-jugado') {
         return estado;
       }
+      if (estado.archivo === true) {
+        // En archivo no hay portada de casos anteriores: se recarga hoy [16.3.3].
+        return { ...estado, ...LIMPIO, retos, caja: null, bloque: null, archivo: false, pantalla: 'iniciando', fecha: null, indice: 0, resultados: '-----' };
+      }
       return {
         ...estado,
         ...LIMPIO,
@@ -448,10 +457,12 @@ export function transicion(estado, evento) {
       return retos === estado.retos ? estado : { ...estado, retos };
     }
     case 'ELEGIR_CASO':
-      // Solo en portada, con n entero >= 1 o null (hoy). main.js recarga el caso [12.4].
-      if (pantalla !== 'portada') return estado;
+      // Desde portada (Atrás/Adelante), instrucciones, resultado y ya-jugado, con reto válido y
+      // n entero >= 1 o null (hoy). main.js recarga el caso [16.3.3].
+      if (!['portada', 'instrucciones', 'resultado', 'ya-jugado'].includes(pantalla)) return estado;
+      if (!retoValido(evento.reto)) return estado;
       if (evento.n !== null && !(Number.isInteger(evento.n) && evento.n >= 1)) return estado;
-      return { ...estado, ...LIMPIO, pantalla: 'iniciando', indice: 0, resultados: '-----', fecha: null };
+      return { ...estado, ...LIMPIO, reto: evento.reto, caja: null, bloque: null, pantalla: 'iniciando', indice: 0, resultados: '-----', fecha: null };
     case 'MEDIANOCHE':
       if (!['portada', 'instrucciones', 'ya-jugado', 'sin-casos'].includes(pantalla)) return estado;
       return { ...estado, ...LIMPIO, pantalla: 'iniciando', indice: 0, resultados: '-----', fecha: null };

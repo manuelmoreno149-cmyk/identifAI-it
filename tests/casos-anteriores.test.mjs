@@ -126,17 +126,27 @@ test('361. archivo y ELEGIR_CASO', () => {
   const sin = transicion(base, { tipo: 'CARGADO', retos, reto: 'imagenes' });
   assert.equal(sin.archivo, false);
   const conArchivo = transicion(base, { tipo: 'CARGADO', retos, reto: 'imagenes', archivo: true });
-  const siguiente = transicion(conArchivo, { tipo: 'ELEGIR_CASO', n: 3 });
+  const siguiente = transicion(conArchivo, { tipo: 'ELEGIR_CASO', reto: 'imagenes', n: 3 });
   assert.equal(siguiente.pantalla, 'iniciando');
   assert.equal(siguiente.idioma, 'es');
   assert.equal(siguiente.modo, 'perro');
-  assert.equal(transicion(conArchivo, { tipo: 'ELEGIR_CASO', n: null }).pantalla, 'iniciando');
-  assert.equal(transicion(conArchivo, { tipo: 'ELEGIR_CASO', n: 0 }), conArchivo);
-  assert.equal(transicion(conArchivo, { tipo: 'ELEGIR_CASO', n: 'x' }), conArchivo);
-  for (const pantalla of ['instrucciones', 'caso', 'resultado', 'ya-jugado']) {
+  assert.equal(transicion(conArchivo, { tipo: 'ELEGIR_CASO', reto: 'imagenes', n: null }).pantalla, 'iniciando');
+  assert.equal(transicion(conArchivo, { tipo: 'ELEGIR_CASO', reto: 'imagenes', n: 0 }), conArchivo);
+  assert.equal(transicion(conArchivo, { tipo: 'ELEGIR_CASO', reto: 'imagenes', n: 'x' }), conArchivo);
+  for (const pantalla of ['instrucciones', 'resultado', 'ya-jugado']) {
     const e = { ...conArchivo, pantalla };
-    assert.equal(transicion(e, { tipo: 'ELEGIR_CASO', n: 2 }), e, pantalla);
+    const r = transicion(e, { tipo: 'ELEGIR_CASO', reto: 'caja', n: 2 });
+    assert.equal(r.pantalla, 'iniciando', pantalla);
+    assert.equal(r.reto, 'caja');
+    assert.equal(r.caja, null);
+    assert.equal(r.bloque, null);
   }
+  for (const pantalla of ['caso', 'caja', 'cuenta-atras']) {
+    const e = { ...conArchivo, pantalla };
+    assert.equal(transicion(e, { tipo: 'ELEGIR_CASO', reto: 'caja', n: 2 }), e, pantalla);
+  }
+  const inst = { ...conArchivo, pantalla: 'instrucciones' };
+  assert.equal(transicion(inst, { tipo: 'ELEGIR_CASO', reto: 'mensaje', n: 2 }), inst);
   const idioma = transicion(conArchivo, { tipo: 'CAMBIAR_IDIOMA', idioma: 'en' });
   assert.equal(idioma.archivo, true);
   assert.equal(idioma.n, 3);
@@ -279,8 +289,10 @@ test('364. con localStorage roto, el archivo va a sessionStorage', () => {
 
 // ---- 365. compartir ----
 test('365. urlDeCaso y plantillas de archivo', () => {
-  assert.equal(urlDeCaso('https://identifaiit.com/es/', 1), 'https://identifaiit.com/es/?caso=1');
-  for (const n of [0, '1', null, 1.5, -2]) assert.equal(urlDeCaso('https://identifaiit.com/es/', n), 'https://identifaiit.com/es/');
+  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'caja'), 'https://identifaiit.com/es/?reto=caja&caso=3');
+  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'mensaje'), 'https://identifaiit.com/es/');
+  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3), 'https://identifaiit.com/es/');
+  for (const n of [0, '1', null, 1.5, -2]) assert.equal(urlDeCaso('https://identifaiit.com/es/', n, 'imagenes'), 'https://identifaiit.com/es/');
 
   const imagenesEn = textoCompartir({
     plantilla: TEXTOS.en.compartir.plantilla_archivo,
@@ -288,34 +300,34 @@ test('365. urlDeCaso y plantillas de archivo', () => {
     nombreModo: 'Extreme',
     resultados: 'AAFAF',
     racha: 0,
-    url: urlDeCaso('https://identifaiit.com/en/', 1)
+    url: urlDeCaso('https://identifaiit.com/en/', 1, 'imagenes')
   });
-  assert.equal(imagenesEn, 'identifAI-it Images #1 (archive)\nMode: Extreme\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/en/?caso=1');
+  assert.equal(imagenesEn, 'identifAI-it Images #1 (archive)\nMode: Extreme\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/en/?reto=imagenes&caso=1');
   const factEs = textoCompartir({
     plantilla: TEXTOS.es.compartir.plantilla_afirmaciones_archivo,
     n: 1,
     resultados: 'AAFAF',
     racha: 0,
-    url: urlDeCaso('https://identifaiit.com/es/', 1)
+    url: urlDeCaso('https://identifaiit.com/es/', 1, 'afirmaciones')
   });
-  assert.equal(factEs, 'identifAI-it ¿Dato o Bulo? #1 (archivo)\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/es/?caso=1');
+  assert.equal(factEs, 'identifAI-it ¿Dato o Bulo? #1 (archivo)\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/es/?reto=afirmaciones&caso=1');
   const imagenesEs = textoCompartir({
     plantilla: TEXTOS.es.compartir.plantilla_archivo,
     n: 1,
     nombreModo: 'Extremo',
     resultados: 'AAFAF',
     racha: 0,
-    url: urlDeCaso('https://identifaiit.com/es/', 1)
+    url: urlDeCaso('https://identifaiit.com/es/', 1, 'imagenes')
   });
-  assert.equal(imagenesEs, 'identifAI-it Imágenes #1 (archivo)\nModo: Extremo\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/es/?caso=1');
+  assert.equal(imagenesEs, 'identifAI-it Imágenes #1 (archivo)\nModo: Extremo\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/es/?reto=imagenes&caso=1');
   const factEn = textoCompartir({
     plantilla: TEXTOS.en.compartir.plantilla_afirmaciones_archivo,
     n: 1,
     resultados: 'AAFAF',
     racha: 0,
-    url: urlDeCaso('https://identifaiit.com/en/', 1)
+    url: urlDeCaso('https://identifaiit.com/en/', 1, 'afirmaciones')
   });
-  assert.equal(factEn, 'identifAI-it Fact or Fake #1 (archive)\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/en/?caso=1');
+  assert.equal(factEn, 'identifAI-it Fact or Fake #1 (archive)\n3/5 🟩🟩🟥🟩🟥\nhttps://identifaiit.com/en/?reto=afirmaciones&caso=1');
   for (const texto of [imagenesEn, imagenesEs, factEn, factEs]) {
     assert.doesNotMatch(texto, /Streak|Racha|\{racha\}/);
     assert.equal(texto, texto.trimEnd());

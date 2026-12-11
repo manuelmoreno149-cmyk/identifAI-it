@@ -1,6 +1,7 @@
 // Texto para compartir y envío (share, portapapeles o manual); imagen PNG para compartir [14.3, 15.8].
 // Solo importa funciones puras de la caja: las funciones puras no tocan DOM, navigator, document ni Date.now().
 import { fraseCaja, esPlenoCaja, filaEmoji } from './caja.js';
+import { retoValido } from './juego.js';
 
 export const CUADROS = { A: '🟩', F: '🟥' };
 
@@ -27,9 +28,9 @@ export function urlDelJuego(ubicacion = location) {
   return ubicacion.origin + ubicacion.pathname.replace(/index\.html$/, '');
 }
 
-// Dirección de un caso anterior para compartir [12.6.4].
-export function urlDeCaso(base, n) {
-  return Number.isInteger(n) && n >= 1 ? `${base}?caso=${n}` : base;
+// Dirección de un caso anterior para compartir: ?reto=R&caso=N [16.7, D-313].
+export function urlDeCaso(base, n, reto) {
+  return retoValido(reto) && Number.isInteger(n) && n >= 1 ? `${base}?reto=${reto}&caso=${n}` : base;
 }
 
 export async function compartir(texto, nav = globalThis.navigator) {
@@ -231,7 +232,7 @@ function datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, loc
     pleno,
     paleta: pleno ? 'pleno' : 'normal',
     logo: 'identifAI-it',
-    caso: rellenar(enArchivo ? textos.caso_archivo : textos.caso, { n, fecha: may(fechaTexto) }),
+    caso: rellenar(enArchivo ? textos.caja_archivo : textos.caja, { n, fecha: may(fechaTexto) }),
     pestana: rellenar(textos.pestana_caja, { modo: may(nombreModo ?? '') }),
     tema: null,
     sello: {

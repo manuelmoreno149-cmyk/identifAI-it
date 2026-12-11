@@ -36,7 +36,7 @@ const ABIERTA_4 = { final: 'abierta', usados: 4, max: 8, pistas: pistasDe('9081'
 
 test('446. datosTarjeta de la caja (es y en)', () => {
   const es = datosTarjeta(base('es', ABIERTA_4));
-  assert.equal(es.pestana, 'EXP. 03 · LA CAJA FUERTE · MODO NORMAL');
+  assert.equal(es.pestana, 'LA CAJA FUERTE · MODO NORMAL');
   assert.deepEqual(es.sello, { titulo: 'CAJA ABIERTA', estrellas: false, nota: '4/8', color: 'verde' });
   assert.equal(es.frase, 'TRABAJO COMPLETADO CON ÉXITO');
   assert.equal(es.tema, null);
@@ -46,7 +46,7 @@ test('446. datosTarjeta de la caja (es y en)', () => {
   assert.equal(es.paleta, 'normal');
   assert.equal(es.pie.izquierda, 'RACHA · 3 DÍAS');
   const en = datosTarjeta(base('en', ABIERTA_4, { nombreModo: TEXTOS.en.caja.modo_normal }));
-  assert.equal(en.pestana, 'FILE 03 · THE SAFE · NORMAL MODE');
+  assert.equal(en.pestana, 'THE SAFE · NORMAL MODE');
   assert.equal(en.sello.titulo, 'SAFE CRACKED');
   const bloqueada = { final: 'bloqueada', usados: 8, max: 8, pistas: pistasDe('9081', Array(8).fill('1234')) };
   const b = datosTarjeta(base('es', bloqueada));
@@ -292,7 +292,7 @@ test('449. textoCompartirCaja: ejemplo exacto de 15.8.3, archivo y nombre del PN
     racha: 2,
     url: 'https://identifaiit.com/es/'
   });
-  assert.equal(es, 'identifAI-it La caja fuerte #41\nModo: Normal\nAbierta 3/8\n🟡⚪⚪⚪\n🟢🟡🟡⚪\n🟢🟢🟢🟢\nRacha: 2\nhttps://identifaiit.com/es/');
+  assert.equal(es, 'identifAI-it Caja n.º 41\nModo: Normal\nAbierta 3/8\n🟡⚪⚪⚪\n🟢🟡🟡⚪\n🟢🟢🟢🟢\nRacha: 2\nhttps://identifaiit.com/es/');
   const archivo = textoCompartirCaja({
     plantilla: TEXTOS.en.compartir.plantilla_caja_archivo,
     caso: 2,
@@ -302,9 +302,9 @@ test('449. textoCompartirCaja: ejemplo exacto de 15.8.3, archivo y nombre del PN
     max: 6,
     filas: [[1, 1, 3]],
     racha: 9,
-    url: 'https://identifaiit.com/en/?caso=2'
+    url: 'https://identifaiit.com/en/?reto=caja&caso=2'
   });
-  assert.equal(archivo, 'identifAI-it The Safe #2 (archive)\nMode: Extreme\nLocked 1/6\n🟢🟡⚪⚪⚪\nhttps://identifaiit.com/en/?caso=2');
+  assert.equal(archivo, 'identifAI-it Safe No. 2 (archive)\nMode: Extreme\nLocked 1/6\n🟢🟡⚪⚪⚪\nhttps://identifaiit.com/en/?reto=caja&caso=2');
   assert.ok(!archivo.includes('Streak'));
   assert.equal(nombrePng({ reto: 'caja', n: 41, archivo: false }), 'identifaiit-caja-41.png');
   assert.equal(nombrePng({ reto: 'caja', n: 2, archivo: true }), 'identifaiit-caja-2-archivo.png');
