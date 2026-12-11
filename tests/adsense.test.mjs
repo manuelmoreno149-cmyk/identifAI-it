@@ -1,11 +1,6 @@
 // Preparación de AdSense (spec 13, criterios 387 a 396): configuración, cabecera, ads.txt, aviso legal y pie.
 // Todo en memoria o en carpetas temporales; nunca se escribe en el repositorio.
-import { test as testNode } from 'node:test';
-// [3.4b] Provisional (tarea 179): leerEntradas lee data/caja del repositorio, que sigue en la versión 1.
-// js/caja.js ya solo acepta data/caja v2 (dos bloques, cifras distintas). El archivero los reactiva
-// en las tareas 180 y 186 quitando PENDIENTE_CAJA_V2.
-const PENDIENTE_CAJA_V2 = true;
-const test = PENDIENTE_CAJA_V2 ? testNode.skip : testNode;
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,11 +34,11 @@ import { generarCreditosHtml } from '../herramientas/creditos.mjs';
 const REPO = path.resolve(import.meta.dirname, '..');
 const EDITOR = 'ca-pub-1234567890123456';
 const AHORA = Date.parse('2026-11-09T12:00:00Z');
-const ENTRADAS = PENDIENTE_CAJA_V2 ? null : leerEntradas(REPO);
+const ENTRADAS = leerEntradas(REPO);
 const sitio = (extra = {}) => generarSitio({ entradas: { ...ENTRADAS, adsense: { editor: null }, ...extra }, ahoraMs: AHORA });
 const paginasHtml = (mapa) => [...mapa].filter(([r]) => r.endsWith('.html'));
 const sinHuecos = (t) => t.replace(/\[[A-ZÁÉÍÓÚÜÑ][^\]\n]*\]/g, 'X');
-const CONTENIDO_SIN_HUECOS = PENDIENTE_CAJA_V2 ? null : {
+const CONTENIDO_SIN_HUECOS = {
   ...ENTRADAS.contenido,
   en: { ...ENTRADAS.contenido.en, aviso_legal: sinHuecos(ENTRADAS.contenido.en.aviso_legal) },
   es: { ...ENTRADAS.contenido.es, aviso_legal: sinHuecos(ENTRADAS.contenido.es.aviso_legal) }

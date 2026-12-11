@@ -1,6 +1,4 @@
 import { test } from 'node:test';
-// [3.4b] Provisional (tarea 179): los test.skip de este archivo fallan porque el proyecto mínimo de prueba y validar.mjs usan data/caja v1
-// y js/caja.js ya solo acepta la v2. El archivero los reactiva en las tareas 180 y 186.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,7 +11,7 @@ import { generarSitio, leerEntradas } from '../herramientas/paginas.mjs';
 import { repartirPorMes } from '../herramientas/afirmaciones.mjs';
 import { FUENTES } from '../herramientas/temas.mjs';
 import { completarCajas, escribirCajas } from '../herramientas/caja.mjs';
-import { desofuscarCodigo } from '../js/caja.js';
+import { desofuscarCodigo, ofuscarCodigo } from '../js/caja.js';
 import { TEXTOS } from '../js/textos.js';
 import { IDIOMAS, ofuscar, ofuscarFicha, ofuscarAfirmacion, ofuscarAclaracion, ofuscarBloque, sumarDias } from '../js/diario.js';
 
@@ -97,7 +95,7 @@ async function proyecto(fn, o = {}) {
     // Cajas de La caja fuerte para todos los días, como las dejaría npm run caja (salvo con caja: false).
     if (o.caja !== false) {
       try {
-        escribirCajas(completarCajas({ calendario, mesesFacts: facts }).meses, raiz);
+        escribirCajas(completarCajas({ calendario, mesesFacts: facts, azar: azarFijo() }).meses, raiz);
       } catch {
         /* datos rotos a propósito: sin cajas */
       }
@@ -135,7 +133,16 @@ async function proyecto(fn, o = {}) {
 
 const hay = (lista, re) => lista.some((x) => re.test(x));
 
-test.skip('proyecto mínimo válido sin lanzamiento: código 0, avisos de calendario corto y modo prueba cerrado', async () => {
+// Azar determinista para las cajas del proyecto de prueba: códigos fijos (y elegidos sin coincidencias con números de las páginas).
+function azarFijo(semilla = 12345) {
+  let s = semilla;
+  return (max) => {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    return Math.floor((s / 2147483648) * max);
+  };
+}
+
+test('proyecto mínimo válido sin lanzamiento: código 0, avisos de calendario corto y modo prueba cerrado', async () => {
   await proyecto(async (p) => {
     const r = await p.ejecutar();
     assert.deepEqual(r.errores, []);
@@ -146,7 +153,7 @@ test.skip('proyecto mínimo válido sin lanzamiento: código 0, avisos de calend
   });
 });
 
-test.skip('67 sin bancos: avisos y código 0; con --estricto, código 1', async () => {
+test('67 sin bancos: avisos y código 0; con --estricto, código 1', async () => {
   await proyecto(async (p) => {
     assert.equal((await p.ejecutar()).codigo, 0);
     const e = await p.ejecutar({ estricto: true });
@@ -230,7 +237,7 @@ test('imagen ausente, de otro tamaño o con metadatos', async () => {
   });
 });
 
-test.skip('154 PRUEBAS_ABIERTAS: sin lanzamiento, aviso; con --estricto, error', async () => {
+test('154 PRUEBAS_ABIERTAS: sin lanzamiento, aviso; con --estricto, error', async () => {
   await proyecto(async (p) => {
     const r = await p.ejecutar();
     assert.equal(r.codigo, 0);
@@ -241,7 +248,7 @@ test.skip('154 PRUEBAS_ABIERTAS: sin lanzamiento, aviso; con --estricto, error',
   }, { main: MAIN('true') });
 });
 
-test.skip('154 PRUEBAS_ABIERTAS: lanzamiento de ayer o de hoy es error; futuro es aviso que cita la fecha', async () => {
+test('154 PRUEBAS_ABIERTAS: lanzamiento de ayer o de hoy es error; futuro es aviso que cita la fecha', async () => {
   for (const f of [sumarDias(HOY, -1), HOY]) {
     await proyecto(async (p) => {
       const r = await p.ejecutar();
@@ -306,7 +313,7 @@ test('aviso si los retos tienen distinto número de días', async () => {
   }, { nImagenes: 1, nFacts: 2 });
 });
 
-test.skip('Fact or Fake: sin carpeta data/facts o vacía pasa con aviso de calendario corto', async () => {
+test('Fact or Fake: sin carpeta data/facts o vacía pasa con aviso de calendario corto', async () => {
   await proyecto(async (p) => {
     const r = await p.ejecutar();
     assert.equal(r.codigo, 0);
@@ -397,7 +404,7 @@ test('202 afirmaciones repetidas, también entre dos meses, son errores que no m
   }, { facts: [mesFacts('2000-01', [e1, e2])] });
 });
 
-test.skip('202 tema de Fact or Fake distinto del de Images, o con palabra prohibida, es error', async () => {
+test('202 tema de Fact or Fake distinto del de Images, o con palabra prohibida, es error', async () => {
   await proyecto(async (p) => {
     const r = await p.ejecutar();
     assert.ok(r.errores.includes('El tema en inglés del día 2 no coincide entre Images y Fact or Fake.'));
@@ -448,7 +455,7 @@ test('Fact or Fake: afirmación de más de 140 caracteres y aclaración o detall
   }, { facts: [mesFacts('2000-01', [d, diaFacts(2)])] });
 });
 
-test.skip('240 longitudes: aviso, nunca error, tampoco con --estricto', async () => {
+test('240 longitudes: aviso, nunca error, tampoco con --estricto', async () => {
   const dia = (n) => {
     const fakes = [1, 0, 0, 1, 0];
     return {
@@ -500,7 +507,7 @@ test('validar no lee entrada/: un entrada/ ilegible o con datos.txt no cambia el
   });
 });
 
-test.skip('banco: versión 2 con su mensaje, versión 3 válida pasa y sin comprobar fecha', async () => {
+test('banco: versión 2 con su mensaje, versión 3 válida pasa y sin comprobar fecha', async () => {
   const banco3 = (dias) => ({
     version: 3,
     imagenes: dias.flatMap((d) =>
@@ -588,7 +595,7 @@ test('.gitignore sin los archivos privados es error', async () => {
   });
 });
 
-test.skip('aviso (no error) si una imagen pesa más de 1,5 veces la mediana de su día', async () => {
+test('aviso (no error) si una imagen pesa más de 1,5 veces la mediana de su día', async () => {
   const pesada = await sharp({ create: { width: 1080, height: 1350, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 60 } } })
     .webp({ quality: 95 })
     .toBuffer();
@@ -730,7 +737,7 @@ test('4.22 archivos de Fact or Fake de la versión 1 son un error con el mensaje
 const cambiar = (p, rel, de, a) => p.escribe(rel, fs.readFileSync(p.ruta(rel), 'utf8').replace(de, () => a));
 const escapar = (f) => f.replace(/[./]/g, '\\$&');
 
-test.skip('324 páginas generadas al día: pasan; modificadas a mano o con un enlace roto fallan', async () => {
+test('324 páginas generadas al día: pasan; modificadas a mano o con un enlace roto fallan', async () => {
   await proyecto(async (p) => {
     const r = await p.ejecutar();
     assert.deepEqual(r.errores, []);
@@ -769,7 +776,7 @@ test.skip('324 páginas generadas al día: pasan; modificadas a mano o con un en
   });
 });
 
-test.skip('324 el archivo no puede tener días de hoy ni del futuro; y no falla porque hoy ya toque archivar uno que no está en disco', async () => {
+test('324 el archivo no puede tener días de hoy ni del futuro; y no falla porque hoy ya toque archivar uno que no está en disco', async () => {
   // Día 1 el 27 de octubre: aún no ha terminado en Madrid el 27 a las 10:00 UTC.
   await proyecto(async (p) => {
     p.escribe('en/archive/case-1/index.html', 'x');
@@ -815,7 +822,7 @@ test('ANUNCIOS_ACTIVOS: ausente, repetida o true es error', async () => {
 const EDITOR = 'ca-pub-1234567890123456';
 const SIN_HUECOS = (t) => t.replace(/\[[A-ZÁÉÍÓÚÜÑ][^\]\n]*\]/g, 'X');
 
-test.skip('397 adsense.json y ads.txt: el proyecto mínimo con null pasa; cada incoherencia es un error', async () => {
+test('397 adsense.json y ads.txt: el proyecto mínimo con null pasa; cada incoherencia es un error', async () => {
   await proyecto(async (p) => {
     const r = await p.ejecutar();
     assert.deepEqual(r.errores, []);
@@ -871,7 +878,7 @@ test.skip('397 adsense.json y ads.txt: el proyecto mínimo con null pasa; cada i
   }
 });
 
-test.skip('398 aviso legal: preparado, con anuncios y huecos, y página que no corresponde', async () => {
+test('398 aviso legal: preparado, con anuncios y huecos, y página que no corresponde', async () => {
   for (const dir of ['es/aviso-legal', 'en/legal-notice']) {
     await proyecto(async (p) => {
       p.escribe(`${dir}/index.html`, 'x');
@@ -900,7 +907,7 @@ test.skip('398 aviso legal: preparado, con anuncios y huecos, y página que no c
   }, { main: `${MAIN('false').replace('ANUNCIOS_ACTIVOS = false', 'ANUNCIOS_ACTIVOS = true')}` });
 });
 
-test.skip('399 un hueco sin rellenar en una página publicada es error; en la fuente del aviso legal, no', async () => {
+test('399 un hueco sin rellenar en una página publicada es error; en la fuente del aviso legal, no', async () => {
   for (const [rel, de] of [['es/privacidad/index.html', '<h1>'], ['404.html', '<main id="contenido">'], ['es/creditos/index.html', '<h1>']]) {
     await proyecto(async (p) => {
       p.escribe(rel, fs.readFileSync(p.ruta(rel), 'utf8').replace(de, `${de}[NIF]`));
@@ -915,7 +922,7 @@ test.skip('399 un hueco sin rellenar en una página publicada es error; en la fu
   });
 });
 
-test.skip('400 las subcadenas de Google son un error en lo publicado y en js/', async () => {
+test('400 las subcadenas de Google son un error en lo publicado y en js/', async () => {
   for (const s of ['adsbygoogle', 'googlesyndication', 'googletagservices', 'doubleclick', 'fundingchoices']) {
     await proyecto(async (p) => {
       p.escribe('js/otro.js', `export const X = '${s.toUpperCase()}';\n`);
@@ -945,7 +952,7 @@ test.skip('400 las subcadenas de Google son un error en lo publicado y en js/', 
   });
 });
 
-test.skip('332 validar: lista blanca de direcciones, rutas prohibidas y direcciones de las guías fuera del juego', async () => {
+test('332 validar: lista blanca de direcciones, rutas prohibidas y direcciones de las guías fuera del juego', async () => {
   await proyecto(async (p) => {
     p.escribe('es/guia-ia/index.html', fs.readFileSync(p.ruta('es/como-jugar/index.html'), 'utf8'));
     p.escribe('en/fake-news/index.html', 'x');
@@ -981,7 +988,7 @@ test.skip('332 validar: lista blanca de direcciones, rutas prohibidas y direccio
   });
 });
 
-test.skip('334 validar: una imagen de un día futuro idéntica (o casi) a una de un día ya llegado es error', async () => {
+test('334 validar: una imagen de un día futuro idéntica (o casi) a una de un día ya llegado es error', async () => {
   // Lanzamiento 26 de octubre y hoy 27: los días 1 y 2 han llegado, el 3 es futuro.
   const opciones = { lanzamiento: '2026-10-26', nImagenes: 3, nFacts: 3 };
   await proyecto(async (p) => {
@@ -1033,7 +1040,7 @@ test('el mensaje de reutilización no lleva el tipo, el tema ni palabras prohibi
 
 // ---------- La caja fuerte: datos de data/caja (15.10.2, puntos 1 y 2; parte de datos de 454) ----------
 
-test.skip('454 caja: sin data/caja, cada día es un error "Día N sin caja"; con todas, sin errores de caja', async () => {
+test('454 caja: sin data/caja, cada día es un error "Día N sin caja"; con todas, sin errores de caja', async () => {
   await proyecto(async (p) => {
     const r = await p.ejecutar();
     assert.ok(r.errores.includes('Día 1 sin caja: ejecuta npm run caja.'));
@@ -1046,7 +1053,7 @@ test.skip('454 caja: sin data/caja, cada día es un error "Día N sin caja"; con
   });
 });
 
-test.skip('454 caja: falta un día, caja sin caso, bloque que no se descifra, estructura y mes erróneos', async () => {
+test('454 caja: falta un día, caja sin caso, bloque que no se descifra, estructura y mes erróneos', async () => {
   const leerCaja = (p, mes) => JSON.parse(fs.readFileSync(p.ruta('data', 'caja', `${mes}.json`), 'utf8'));
   // Falta la caja del último día.
   await proyecto(async (p) => {
@@ -1058,21 +1065,36 @@ test.skip('454 caja: falta un día, caja sin caso, bloque que no se descifra, es
   // Caja de un día sin caso.
   await proyecto(async (p) => {
     const c = leerCaja(p, '2026-11');
-    const extra = { n: 3, clave: 'AAAAAAAA', bloque: c.dias[0].bloque };
+    const extra = { n: 3, clave: 'AAAAAAAA', bloque4: c.dias[0].bloque4, bloque5: c.dias[0].bloque5 };
     p.escribe('data/caja/2026-11.json', json({ ...c, dias: [...c.dias, extra] }));
     const r = await p.ejecutar();
     assert.ok(r.errores.includes('La caja del día 3 no tiene caso (ni imágenes ni afirmaciones).'));
   }, { lanzamiento: '2026-11-01' });
-  // Bloque con el formato correcto que no se descifra a 5 cifras.
+  // [3.4b] Bloques con el formato correcto que no se descifran: cifras repetidas, letras, semilla del otro bloque.
   await proyecto(async (p) => {
     const c = leerCaja(p, '2026-11');
-    const d = c.dias[1];
-    const malo = ofuscarBloque(Uint8Array.from('abcde', (x) => x.charCodeAt(0)), `${d.clave}|${d.n}|caja`, 64, CERO);
-    c.dias[1] = { ...d, bloque: malo };
+    const [d1, d2] = c.dias;
+    const bytes = (s) => Uint8Array.from(s, (x) => x.charCodeAt(0));
+    const repetidas = ofuscarBloque(bytes('11234'), `${d2.clave}|${d2.n}|caja5`, 64, CERO);
+    const letras = ofuscarBloque(bytes('abcd'), `${d2.clave}|${d2.n}|caja4`, 64, CERO);
+    c.dias[1] = { ...d2, bloque4: letras, bloque5: repetidas };
+    // Día 1: los bloques intercambiados (cada uno con la semilla del otro) no se descifran.
+    c.dias[0] = { ...d1, bloque4: d1.bloque5, bloque5: d1.bloque4 };
     p.escribe('data/caja/2026-11.json', json(c));
     const r = await p.ejecutar();
-    assert.ok(hay(r.errores, /^La caja del día 2 \(data\/caja\/2026-11\.json\) no se descifra a un código de 5 cifras\.$/));
-    assert.ok(!r.errores.some((e) => e.includes(malo)), 'no imprime el bloque');
+    assert.ok(r.errores.includes('Día 2: el código de 4 cifras no es válido o repite cifras (data/caja/2026-11.json).'), r.errores.join('\n'));
+    assert.ok(r.errores.includes('Día 2: el código de 5 cifras no es válido o repite cifras (data/caja/2026-11.json).'));
+    assert.ok(r.errores.includes('Día 1: el código de 4 cifras no es válido o repite cifras (data/caja/2026-11.json).'));
+    assert.ok(r.errores.includes('Día 1: el código de 5 cifras no es válido o repite cifras (data/caja/2026-11.json).'));
+    assert.ok(!r.errores.some((e) => e.includes(repetidas) || e.includes(letras)), 'no imprime el bloque');
+  }, { lanzamiento: '2026-11-01' });
+  // [3.4b] Un archivo de la versión 1 es un error con su mensaje.
+  await proyecto(async (p) => {
+    const c = leerCaja(p, '2026-11');
+    const v1 = { version: 1, mes: '2026-11', dias: c.dias.map((d) => ({ n: d.n, clave: d.clave, bloque: d.bloque5 })) };
+    p.escribe('data/caja/2026-11.json', json(v1));
+    const r = await p.ejecutar();
+    assert.ok(r.errores.includes('data/caja/2026-11.json es de la versión 1: ejecuta npm run caja -- --regenerar'), r.errores.join('\n'));
   }, { lanzamiento: '2026-11-01' });
   // Campo extra (p. ej. el código en claro) o archivo con nombre o mes erróneo.
   await proyecto(async (p) => {
@@ -1081,31 +1103,56 @@ test.skip('454 caja: falta un día, caja sin caso, bloque que no se descifra, es
     p.escribe('data/caja/caja.json', json(c));
     p.escribe('data/caja/2026-10.json', json({ ...c, mes: '2026-10' }));
     const r = await p.ejecutar();
-    assert.ok(hay(r.errores, /^data\/caja\/2026-11\.json: no tiene la estructura de la versión 1/));
+    assert.ok(hay(r.errores, /^data\/caja\/2026-11\.json: no tiene la estructura de la versión 2/));
     assert.ok(hay(r.errores, /^data\/caja\/caja\.json: el nombre debe ser AAAA-MM\.json\.$/));
     assert.ok(hay(r.errores, /^data\/caja\/2026-10\.json: el día 1 no pertenece a ese mes\.$/));
   }, { lanzamiento: '2026-11-01' });
+});
+
+test('454 caja: aviso (nunca error) si 2 días o más tienen el código de 4 igual al principio del de 5', async () => {
+  const conPrefijo = (p, ns) => {
+    const c = JSON.parse(fs.readFileSync(p.ruta('data', 'caja', '2026-11.json'), 'utf8'));
+    c.dias = c.dias.map((d) => (ns.includes(d.n) ? { ...d, bloque4: ofuscarCodigo('3184', d.clave, d.n, CERO), bloque5: ofuscarCodigo('31840', d.clave, d.n, CERO) } : d));
+    p.escribe('data/caja/2026-11.json', json(c));
+  };
+  await proyecto(async (p) => {
+    conPrefijo(p, [1]);
+    const r = await p.ejecutar({ estricto: true });
+    assert.ok(!hay(r.avisos, /igual al principio/));
+  }, { lanzamiento: '2026-11-01', nImagenes: 3, nFacts: 3 });
+  await proyecto(async (p) => {
+    conPrefijo(p, [1, 3]);
+    const r = await p.ejecutar({ estricto: true });
+    assert.ok(r.avisos.includes('2 días con el código de 4 igual al principio del de 5: comprueba que se generan por separado.'), r.avisos.join('\n'));
+    assert.ok(!hay(r.errores, /igual al principio/));
+  }, { lanzamiento: '2026-11-01', nImagenes: 3, nFacts: 3 });
 });
 
 // ---------- La caja fuerte en lo publicado (15.10.2, puntos 3 a 5 y avisos; resto de 454) ----------
 
 // Lanzamiento 2026-10-20 y hoy 2026-10-27 en Madrid: días 1 a 7 terminados, el 8 es hoy y el 9 es futuro.
 const CAJA_PUBLICADA = { lanzamiento: '2026-10-20', nImagenes: 9, nFacts: 9 };
-// Códigos del proyecto de prueba (aleatorios, como los de npm run caja). Nunca se imprimen.
-const codigosDe = (p) => {
+// Códigos del proyecto de prueba (fijos con azarFijo). Nunca se imprimen.
+// Provisional hasta la tarea 186: las páginas llevan un solo p.archivo-codigo, con el código de 5 cifras (codigos), y
+// cuatros guarda los de 4 cifras.
+const leerCodigos = (p, longitud) => {
   const c = new Map();
   for (const f of fs.readdirSync(p.ruta('data', 'caja'))) {
-    for (const d of JSON.parse(fs.readFileSync(p.ruta('data', 'caja', f), 'utf8')).dias) c.set(d.n, desofuscarCodigo(d.bloque, d.clave, d.n));
+    for (const d of JSON.parse(fs.readFileSync(p.ruta('data', 'caja', f), 'utf8')).dias) {
+      c.set(d.n, desofuscarCodigo(longitud === 4 ? d.bloque4 : d.bloque5, d.clave, d.n, longitud));
+    }
   }
   return c;
 };
-const sinCodigos = (r, codigos) => {
+const codigosDe = (p) => leerCodigos(p, 5);
+const cuatrosDe = (p) => leerCodigos(p, 4);
+const sinCodigos = (r, codigos, cuatros = new Map()) => {
   const todo = [...r.errores, ...r.avisos, ...r.informe].join('\n');
-  for (const c of codigos.values()) assert.ok(!todo.includes(c), 'un mensaje de validar lleva un código de la caja');
+  for (const c of [...codigos.values(), ...cuatros.values()]) assert.ok(!new RegExp(`(?<![0-9])${c}(?![0-9])`).test(todo), 'un mensaje de validar lleva un código de la caja');
 };
 const parrafoCodigo = (idioma, codigo) => `<p class="archivo-codigo"><strong>${TEXTOS[idioma].archivo.codigo_caja.replace('{codigo}', codigo)}</strong></p>`;
 
-test.skip('454 caja publicada: las páginas de los días terminados llevan su código; sin errores ni avisos de la caja', async () => {
+test('454 caja publicada: las páginas de los días terminados llevan su código; sin errores ni avisos de la caja', async () => {
   await proyecto(async (p) => {
     const codigos = codigosDe(p);
     assert.equal(codigos.size, 9);
@@ -1121,7 +1168,7 @@ test.skip('454 caja publicada: las páginas de los días terminados llevan su c�
   }, CAJA_PUBLICADA);
 });
 
-test.skip('454 caja publicada: p.archivo-codigo en el juego, en otra página o en un día no terminado es error', async () => {
+test('454 caja publicada: p.archivo-codigo en el juego, en otra página o en un día no terminado es error', async () => {
   await proyecto(async (p) => {
     const codigos = codigosDe(p);
     cambiar(p, 'en/index.html', '</body>', `${parrafoCodigo('en', codigos.get(8))}</body>`);
@@ -1137,7 +1184,7 @@ test.skip('454 caja publicada: p.archivo-codigo en el juego, en otra página o e
   }, CAJA_PUBLICADA);
 });
 
-test.skip('454 caja publicada: el código de otro día, dos p.archivo-codigo o ninguno en un día terminado son errores', async () => {
+test('454 caja publicada: el código de otro día, dos p.archivo-codigo o ninguno en un día terminado son errores', async () => {
   await proyecto(async (p) => {
     const codigos = codigosDe(p);
     cambiar(p, 'en/archive/case-2/index.html', parrafoCodigo('en', codigos.get(2)), parrafoCodigo('en', codigos.get(3)));
@@ -1151,25 +1198,27 @@ test.skip('454 caja publicada: el código de otro día, dos p.archivo-codigo o n
   }, CAJA_PUBLICADA);
 });
 
-test.skip('454 caja: un código entre comillas en js/ o en una plantilla es error; como número suelto en js/, no', async () => {
+test('454 caja: un código entre comillas en js/ o en una plantilla es error; como número suelto en js/, no', async () => {
   await proyecto(async (p) => {
     const codigos = codigosDe(p);
     p.escribe('js/uno.js', `export const a = '${codigos.get(1)}';\n`);
     p.escribe('js/dos.js', `export const b = "${codigos.get(9)}";\n`);
     p.escribe('js/tres.js', `export const c = \`${codigos.get(5)}\`;\n`);
     p.escribe('js/cuatro.js', `export const d = ${codigos.get(6)};\n`);
+    p.escribe('js/cinco.js', `export const e = '${cuatrosDe(p).get(4)}';\n`);
     cambiar(p, 'herramientas/plantillas/juego.html', '<body data-pagina="juego">', `<body data-pagina="juego"><span data-x="${codigos.get(8)}"></span>`);
     const r = await p.ejecutar();
     assert.ok(r.errores.includes('js/uno.js: contiene entre comillas el código de La caja fuerte del día 1 (15.10.2).'), r.errores.join('\n'));
     assert.ok(r.errores.includes('js/dos.js: contiene entre comillas el código de La caja fuerte del día 9 (15.10.2).'));
     assert.ok(r.errores.includes('js/tres.js: contiene entre comillas el código de La caja fuerte del día 5 (15.10.2).'));
     assert.ok(!hay(r.errores, /^js\/cuatro\.js/));
+    assert.ok(r.errores.includes('js/cinco.js: contiene entre comillas el código de La caja fuerte del día 4 (15.10.2).'));
     assert.ok(r.errores.includes('herramientas/plantillas/juego.html: contiene entre comillas el código de La caja fuerte del día 8 (15.10.2).'));
     sinCodigos(r, codigos);
   }, CAJA_PUBLICADA);
 });
 
-test.skip('454 caja: el código de hoy o de un día futuro como palabra en una página es solo un aviso, también con --estricto; el de un día terminado, nada', async () => {
+test('454 caja: el código de hoy o de un día futuro como palabra en una página es solo un aviso, también con --estricto; el de un día terminado, nada', async () => {
   await proyecto(async (p) => {
     const codigos = codigosDe(p);
     const anadir = (rel, texto) => cambiar(p, rel, '</main>', `<p>${texto}</p></main>`);
@@ -1177,16 +1226,21 @@ test.skip('454 caja: el código de hoy o de un día futuro como palabra en una p
     anadir('en/about/index.html', `x${codigos.get(9)}y`);
     anadir('en/faq/index.html', `1${codigos.get(9)}`); // dentro de un número más largo: no cuenta
     anadir('en/how-to-play/index.html', `${codigos.get(2)}`); // día terminado: no cuenta
+    // [3.4b] El de 4 cifras de un día futuro: aviso en el juego, nada en una guía o norma (años de 4 cifras).
+    cambiar(p, 'es/index.html', '</body>', `<p>${cuatrosDe(p).get(9)}</p></body>`);
+    anadir('es/preguntas-frecuentes/index.html', `${cuatrosDe(p).get(9)}`);
     const r = await p.ejecutar({ estricto: true });
     assert.ok(hay(r.avisos, /^es\/sobre-el-juego\/index\.html: aparece como número el código de La caja fuerte del día 8 \(hoy o futuro\); revisa a mano/));
     assert.ok(hay(r.avisos, /^en\/about\/index\.html: aparece como número el código de La caja fuerte del día 9/));
     assert.ok(!hay(r.avisos, /^en\/faq\/index\.html: aparece/) && !hay(r.avisos, /^en\/how-to-play\/index\.html: aparece/));
+    assert.ok(hay(r.avisos, /^es\/index\.html: aparece como número el código de La caja fuerte del día 9/));
+    assert.ok(!hay(r.avisos, /^es\/preguntas-frecuentes\/index\.html: aparece/));
     assert.ok(!hay(r.errores, /aparece como número/));
-    sinCodigos(r, codigos);
+    sinCodigos(r, codigos, cuatrosDe(p));
   }, CAJA_PUBLICADA);
 });
 
-test.skip('454 caja: el sitemap no enlaza días no terminados; una caja terminada sin página es solo un aviso', async () => {
+test('454 caja: el sitemap no enlaza días no terminados; una caja terminada sin página es solo un aviso', async () => {
   await proyecto(async (p) => {
     cambiar(p, 'sitemap.xml', '</urlset>', '  <url><loc>https://identifaiit.com/en/archive/case-8/</loc></url>\n</urlset>');
     const r = await p.ejecutar();

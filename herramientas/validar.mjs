@@ -321,7 +321,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
 
   const nsCaja = new Set();
   const mesesCaja = [];
-  const codigosCaja = new Map(); // n → código de 5 cifras: solo para comparar, nunca para mostrar
+  const codigosCaja = new Map(); // n → {c4, c5} (los dos se descifran bien): solo para comparar, nunca para mostrar
   for (const nombre of listar('data/caja').filter((f) => !f.startsWith('.')).sort()) {
     const ruta = `data/caja/${nombre}`;
     const m = /^(\d{4}-(?:0[1-9]|1[0-2]))\.json$/.exec(nombre);
@@ -336,8 +336,12 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       error(`${ruta}: no es JSON válido.`);
       continue;
     }
+    if (obj !== null && typeof obj === 'object' && obj.version === 1) {
+      error(`${ruta} es de la versión 1: ejecuta npm run caja -- --regenerar`);
+      continue;
+    }
     if (!validarCaja(obj, m[1])) {
-      error(`${ruta}: no tiene la estructura de la versión 1 de La caja fuerte o su mes no coincide con el nombre.`);
+      error(`${ruta}: no tiene la estructura de la versión 2 de La caja fuerte o su mes no coincide con el nombre.`);
       continue;
     }
     mesesCaja.push(m[1]);
@@ -345,11 +349,17 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       if (mesDeNumero(lanzamiento, d.n) !== m[1]) error(`${ruta}: el día ${d.n} no pertenece a ese mes.`);
       if (nsCaja.has(d.n)) error(`El día ${d.n} tiene caja en más de un archivo de data/caja/.`);
       nsCaja.add(d.n);
-      const codigo = desofuscarCodigo(d.bloque, d.clave, d.n);
-      if (codigo === null) error(`La caja del día ${d.n} (${ruta}) no se descifra a un código de 5 cifras.`);
-      else codigosCaja.set(d.n, codigo);
+      // [3.4b] Cada bloque se descifra a su longitud con todas las cifras distintas (desofuscarCodigo da null si no).
+      const c4 = desofuscarCodigo(d.bloque4, d.clave, d.n, 4);
+      const c5 = desofuscarCodigo(d.bloque5, d.clave, d.n, 5);
+      if (c4 === null) error(`Día ${d.n}: el código de 4 cifras no es válido o repite cifras (${ruta}).`);
+      if (c5 === null) error(`Día ${d.n}: el código de 5 cifras no es válido o repite cifras (${ruta}).`);
+      if (c4 !== null && c5 !== null) codigosCaja.set(d.n, { c4, c5 });
     }
   }
+  // [3.4b] Aviso: dos sorteos independientes casi nunca dan el de 4 igual al principio del de 5 (1 de cada 5 040 días).
+  const prefijos = [...codigosCaja.values()].filter(({ c4, c5 }) => c5.startsWith(c4)).length;
+  if (prefijos >= 2) aviso(`${prefijos} días con el código de 4 igual al principio del de 5: comprueba que se generan por separado.`);
   for (let k = 1; k < mesesCaja.length; k++) {
     const siguiente = sumarDias(`${mesesCaja[k - 1]}-01`, 31).slice(0, 7);
     if (mesesCaja[k] !== siguiente) error(`data/caja/: los meses no son consecutivos (${mesesCaja[k - 1]} y ${mesesCaja[k]}).`);
@@ -561,6 +571,8 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       (f) => /\.(html|xml)$/.test(f) && existsSync(p(f))
     );
     const futuros = [...codigosCaja].filter(([n]) => !archivables.has(n));
+    // [3.4b] El de 4 cifras solo se busca en el juego, el archivo y el sitemap (en guías y normas salen años de 4 cifras).
+    const buscaCuatro = (f) => /^(?:en|es)\/index\.html$|^(?:en\/archive|es\/archivo)\/|^sitemap\.xml$/.test(f);
     const conClase = (clases) => clases.split(/\s+/).includes('archivo-codigo');
     for (const f of publicadosCaja) {
       const t = leer(f);
@@ -570,7 +582,8 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       if (n === null || !archivables.has(n)) {
         if (marcas.length > 0) error(`${f}: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).`);
       } else {
-        const codigo = codigosCaja.get(n);
+        // Provisional hasta la tarea 186: un solo p.archivo-codigo, con el código de 5 cifras.
+        const codigo = codigosCaja.get(n)?.c5;
         const parrafos = [...t.matchAll(/<p\b[^>]*\bclass="([^"]*)"[^>]*>([\s\S]*?)<\/p>/gi)].filter((m) => conClase(m[1]));
         if (codigo === undefined) {
           if (marcas.length > 0) error(`${f}: lleva un código de La caja fuerte pero el día ${n} no tiene caja.`);
@@ -584,8 +597,9 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
         }
       }
       // Aviso, nunca error: el código de hoy o de un día futuro aparece como número (puede ser una coincidencia).
-      for (const [nf, codigo] of futuros) {
-        if (new RegExp(`(?<![0-9])${codigo}(?![0-9])`).test(t)) {
+      for (const [nf, { c4, c5 }] of futuros) {
+        const comoPalabra = (c) => new RegExp(`(?<![0-9])${c}(?![0-9])`).test(t);
+        if (comoPalabra(c5) || (buscaCuatro(f) && comoPalabra(c4))) {
           aviso(`${f}: aparece como número el código de La caja fuerte del día ${nf} (hoy o futuro); revisa a mano, puede ser una coincidencia.`);
         }
       }
@@ -606,8 +620,8 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
   // Ningún código de La caja fuerte como literal entre comillas en js/ ni en las plantillas [15.10.2, punto 5].
   for (const f of [...recorrer('js'), ...recorrer('herramientas/plantillas')].filter((x) => /\.(m?js|html)$/.test(x))) {
     const t = leer(f);
-    for (const [n, codigo] of codigosCaja) {
-      if (new RegExp(`(['"\`])${codigo}\\1`).test(t)) error(`${f}: contiene entre comillas el código de La caja fuerte del día ${n} (15.10.2).`);
+    for (const [n, { c4, c5 }] of codigosCaja) {
+      if ([c4, c5].some((codigo) => new RegExp(`(['"\`])${codigo}\\1`).test(t))) error(`${f}: contiene entre comillas el código de La caja fuerte del día ${n} (15.10.2).`);
     }
   }
 

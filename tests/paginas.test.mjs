@@ -1,9 +1,9 @@
 // Pruebas del generador de páginas (spec 10, criterios 303-318, 322, 331, 332 y 336). Con datos de prueba ofuscados con diario.js;
 // las plantillas y los contenidos son los del repositorio. Nada se escribe en el repositorio: todo va a carpetas temporales.
 import { test as testNode } from 'node:test';
-// [3.4b] Provisional (tarea 179): leerEntradas lee data/caja del repositorio (versión 1) y los datos de prueba son de la versión 1.
-// js/caja.js ya solo acepta data/caja v2 (dos bloques, cifras distintas). El archivero los reactiva
-// en las tareas 180 y 186 quitando PENDIENTE_CAJA_V2.
+// [3.4b] Provisional hasta la tarea 186: los datos de prueba de la caja son de la versión 1 (un bloque) y las pruebas 453
+// esperan los textos archivo.codigo_caja_4/_5 de la tarea 181 y los dos p.archivo-codigo; el archivero los reactiva en la 186
+// quitando PENDIENTE_CAJA_V2 (data/caja del repositorio ya es v2 desde la tarea 180).
 const PENDIENTE_CAJA_V2 = true;
 const test = PENDIENTE_CAJA_V2 ? testNode.skip : testNode;
 import assert from 'node:assert/strict';

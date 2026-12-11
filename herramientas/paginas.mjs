@@ -19,8 +19,6 @@ import {
 } from '../js/diario.js';
 import { desofuscarCodigo } from '../js/caja.js';
 
-// Provisional hasta la tarea 186 (3.4b): js/caja.js ya no exporta codigoDeModo.
-const codigoDeModo = (codigo) => (typeof codigo === 'string' ? codigo.slice(0, 4) : null);
 import { contienePalabraProhibida, analizarAnunciosActivos } from './temas.mjs';
 import { leerCajas } from './caja.mjs';
 
@@ -506,9 +504,10 @@ export function datosDelDia({ calendario, meses, cajas = [], n, desofuscadores =
   const dCaja = diasDeMeses(cajas).find((d) => d.n === n) ?? null;
   let caja = null;
   if (dCaja) {
-    const codigo = desofuscadores.codigo(dCaja.bloque, dCaja.clave, n);
-    if (codigo === null) falla('el código de la caja fuerte');
-    caja = { codigo };
+    const codigo4 = desofuscadores.codigo(dCaja.bloque4, dCaja.clave, n, 4);
+    const codigo5 = desofuscadores.codigo(dCaja.bloque5, dCaja.clave, n, 5);
+    if (codigo4 === null || codigo5 === null) falla('el código de la caja fuerte');
+    caja = { codigo4, codigo5 };
   }
   const tema = (dImg ?? dFact)?.tema ?? null;
   if (tema === null) throw new Error(`El día ${n} no tiene imágenes ni afirmaciones (sin tema): no se puede archivar.`);
@@ -819,17 +818,17 @@ function seccionAfirmaciones(datos, idioma) {
   return `<section>\n<h2>${e(T.portada.reto_afirmaciones)}</h2>\n<ol class="archivo-pruebas">\n${items}\n</ol>\n</section>`;
 }
 
-// La caja fuerte del día [15.10.1]: el código entero y las cifras de Fácil y Normal.
+// La caja fuerte del día [15.10.1].
+// Provisional hasta la tarea 186 (3.4b, textos archivo.codigo_caja_4/_5 de la 181): solo el código de 5 cifras
+// con el texto antiguo; la 186 pone los dos p.archivo-codigo con data-longitud 4 y 5.
 function seccionCaja(datos, idioma) {
   const T = TEXTOS[idioma];
   const e = escaparHtml;
   if (!datos.caja) {
     return `<section>\n<h2>${e(T.portada.reto_caja)}</h2>\n<p>${e(rellenar(T.archivo.sin_reto, { reto: T.portada.reto_caja }))}</p>\n</section>`;
   }
-  const { codigo } = datos.caja;
-  const linea = `<p class="archivo-codigo"><strong>${e(rellenar(T.archivo.codigo_caja, { codigo }))}</strong></p>`;
-  const modos = `<p>${e(rellenar(T.archivo.codigo_modos, { codigo4: codigoDeModo(codigo, 'normal') }))}</p>`;
-  return `<section>\n<h2>${e(T.portada.reto_caja)}</h2>\n${linea}\n${modos}\n</section>`;
+  const linea = `<p class="archivo-codigo"><strong>${e(rellenar(T.archivo.codigo_caja, { codigo: datos.caja.codigo5 }))}</strong></p>`;
+  return `<section>\n<h2>${e(T.portada.reto_caja)}</h2>\n${linea}\n</section>`;
 }
 
 // Introducción propia de cada día: tema, fecha, cuántas fueron IA y falsas, un bulo puesto en su sitio y enlaces a las guías.
@@ -841,7 +840,7 @@ function introduccionDia({ datos, idioma, carpeta }) {
   const resumen = [];
   if (datos.imagenes) resumen.push(rellenar(T.resumen_ia, { k: datos.imagenes.filter((p) => p.verdad === 'generada').length }));
   if (datos.afirmaciones) resumen.push(rellenar(T.resumen_falsas, { k: datos.afirmaciones.filter((a) => a.verdad === 'generada').length }));
-  if (datos.caja) resumen.push(rellenar(T.resumen_caja, { codigo: datos.caja.codigo }));
+  if (datos.caja) resumen.push(rellenar(T.resumen_caja, { codigo: datos.caja.codigo5 }));
   if (resumen.length > 0) partes.push(`<ul class="archivo-resumen">\n${resumen.map((r) => `<li>${e(r)}</li>`).join('\n')}\n</ul>`);
   partes.push(`<p>${e(T.intro_2)}</p>`);
   const falsa = datos.afirmaciones?.find((a) => a.verdad === 'generada');
