@@ -14,7 +14,8 @@ const CLAVES = {
     'desc_reto_caja', 'desc_reto_mensaje', 'desc_corta_imagenes',
     'desc_corta_afirmaciones', 'desc_corta_caja', 'desc_corta_mensaje', 'proximamente',
     // 16.8 (numeración por juego): tarjetas con su número
-    'tarjeta_caso', 'tarjeta_caja', 'tarjeta_caja_proxima'
+    'tarjeta_caso', 'tarjeta_caja', 'tarjeta_caja_proxima',
+    'caja_proxima_aria'
   ],
   instrucciones: [
     'volver', 'membrete', 'frase_imagenes', 'frase_afirmaciones', 'pasos_imagenes', 'pasos_afirmaciones', 'firma',
@@ -615,6 +616,8 @@ test('487 [3.5]. numeración por juego: valores exactos de 16.8, pestañas sin e
   assert.equal(es.portada.tarjeta_caja, 'Caja n.º {n}');
   assert.equal(en.portada.tarjeta_caja_proxima, 'Safe No. 1 · {fecha}');
   assert.equal(es.portada.tarjeta_caja_proxima, 'Caja n.º 1 · {fecha}');
+  assert.equal(en.portada.caja_proxima_aria, 'Opens at midnight, Spanish time.');
+  assert.equal(es.portada.caja_proxima_aria, 'Se activa a medianoche, hora de España.');
   assert.equal(en.casos.boton_caso, 'Case No. {n}');
   assert.equal(es.casos.boton_caso, 'Caso n.º {n}');
   assert.equal(en.casos.jugar_anterior, 'Play a past case');

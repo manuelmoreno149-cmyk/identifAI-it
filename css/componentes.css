@@ -310,13 +310,13 @@
 }
 
 @media (hover: hover) {
-  .reto:not(:disabled):hover {
+  .reto:not(:disabled):not([aria-disabled="true"]):hover {
     transform: translateY(-3px);
     box-shadow: var(--sombra-papel), 0 0 0 2px var(--color-ambar), 0 0 24px rgba(242, 169, 59, 0.35);
   }
 }
 
-.reto:not(:disabled):active {
+.reto:not(:disabled):not([aria-disabled="true"]):active {
   transform: translateY(1px);
 }
 
@@ -325,7 +325,8 @@
   outline-offset: 4px;
 }
 
-.reto:disabled {
+.reto:disabled,
+.reto[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
   filter: grayscale(0.7);
@@ -473,7 +474,8 @@
 
 /* Expediente 04, desactivado (DP-145): papel algo mas oscuro y sin gris del navegador; el texto mantiene AA
    (tinta sobre el papel al 88 %: 8:1; tinta suave: 5:1). La ilustracion, apagada, y el sello encima */
-.reto[data-reto-boton="mensaje"]:disabled {
+.reto[data-reto-boton="mensaje"]:disabled,
+.reto[data-reto-boton="mensaje"][aria-disabled="true"] {
   opacity: 0.88;
   filter: none;
   background-color: var(--color-papel-2);
@@ -550,7 +552,8 @@
 
 /* Caja antes de su numero 1 (D-310): como la tarjeta 04, desactivada y sin foco */
 .reto[data-proxima="si"],
-.reto[data-proxima="si"]:disabled {
+.reto[data-proxima="si"]:disabled,
+.reto[data-proxima="si"][aria-disabled="true"] {
   cursor: default;
   opacity: 0.88;
   filter: none;

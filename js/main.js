@@ -1218,9 +1218,12 @@ function renderPortada(e) {
     const proxima = reto === 'caja' && cajaProxima();
     poner(`reto-${reto}-numero`, numeroDeTarjeta(e, reto));
     poner(`reto-${reto}-estado`, proxima ? t().portada.proximamente : reto === 'caja' ? estadoDeCaja(e) : estadoDeReto(e, reto));
+    if (reto === 'caja') poner('reto-caja-aviso', proxima ? t().portada.caja_proxima_aria : '');
     const tarjeta = app.querySelector(`#pantalla-portada [data-reto-boton="${reto}"]`);
     if (tarjeta) {
-      tarjeta.disabled = !e.retos[reto].caso || proxima;
+      // aria-disabled, nunca disabled: la tarjeta conserva el foco y el lector la anuncia desactivada.
+      if (!e.retos[reto].caso || proxima) tarjeta.setAttribute('aria-disabled', 'true');
+      else tarjeta.removeAttribute('aria-disabled');
       if (reto === 'caja') tarjeta.dataset.proxima = proxima ? 'si' : 'no';
     }
   }
@@ -2061,6 +2064,7 @@ app.addEventListener('click', (e) => {
   if (!boton || !app.contains(boton)) return;
   const accion = boton.dataset.accion;
   if (accion === 'abrir-reto') {
+    if (boton.getAttribute('aria-disabled') === 'true') return;
     despachar({ tipo: 'ABRIR_RETO', reto: boton.dataset.retoBoton });
     return;
   }
