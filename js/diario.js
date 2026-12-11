@@ -668,12 +668,13 @@ export function casoPedido(search, nHoy) {
 }
 
 // Filas de la lista de casos, de nHoy a 1. Solo temas en claro: no descifra nada ni incluye claves, fichas o textos.
-export function listaDeCasos({ calendario, afirmaciones, nHoy } = {}) {
+export function listaDeCasos({ calendario, afirmaciones, caja, nHoy } = {}) {
   const lanzamiento = calendario?.lanzamiento;
   if (!Number.isInteger(nHoy) || nHoy < 1 || lanzamiento === null || lanzamiento === undefined) return [];
   if (fechaDelDia(lanzamiento, 1) === null) return [];
   const diasCal = Array.isArray(calendario.dias) ? calendario.dias : [];
   const diasMes = Array.isArray(afirmaciones?.dias) ? afirmaciones.dias : [];
+  const diasCaja = Array.isArray(caja?.dias) ? caja.dias : [];
   const filas = [];
   for (let n = nHoy; n >= 1; n--) {
     const dCal = diasCal.find((d) => d?.n === n);
@@ -683,13 +684,19 @@ export function listaDeCasos({ calendario, afirmaciones, nHoy } = {}) {
     if (afirmaciones && typeof afirmaciones.mes === 'string') {
       hayAfirmaciones = afirmaciones.mes === mesDeNumero(lanzamiento, n) ? Boolean(dMes) : null;
     }
+    // La caja, con la misma lógica que las afirmaciones: solo se sabe en el mes cargado [15.7.5].
+    let hayCaja = null;
+    if (caja && typeof caja.mes === 'string') {
+      hayCaja = caja.mes === mesDeNumero(lanzamiento, n) ? diasCaja.some((d) => d?.n === n) : null;
+    }
     filas.push({
       n,
       fecha: fechaDelDia(lanzamiento, n),
       hoy: n === nHoy,
       tema: tema ? { en: tema.en, es: tema.es } : null,
       imagenes: Boolean(dCal),
-      afirmaciones: hayAfirmaciones
+      afirmaciones: hayAfirmaciones,
+      caja: hayCaja
     });
   }
   return filas;

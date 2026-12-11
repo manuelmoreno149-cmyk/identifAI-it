@@ -36,14 +36,26 @@ import {
   casoPedido,
   listaDeCasos,
   urlConCaso,
+  mesDeFecha,
   LOCALES
 } from './diario.js';
+import {
+  CAJA_MODOS,
+  ANIMACION_MS,
+  cargarCaja,
+  cajaDeNumero,
+  intentoVisible,
+  fraseCaja,
+  filaEmoji,
+  estadisticasCaja
+} from './caja.js';
 import {
   MODOS,
   RETOS,
   estadoInicial,
   transicion,
   estadoEnLista,
+  estadoEnListaCaja,
   contarAciertos,
   estadoDeCodigo,
   votoDicho,
@@ -76,7 +88,20 @@ import {
   terminarSinRacha,
   cerrarAbandonadaArchivo,
   partidaDeCaso,
-  CLAVE_ARCHIVO
+  CLAVE_ARCHIVO,
+  CLAVE_CAJA,
+  CLAVE_CAJA_ARCHIVO,
+  leerCajaConRespaldo,
+  actualizarCaja,
+  leerCajaArchivoConRespaldo,
+  actualizarCajaArchivo,
+  conAjustesCaja,
+  registrarInicioCaja,
+  tomarCaja,
+  registrarIntentoCaja,
+  registrarNotasCaja,
+  cerrarCajaPasada,
+  partidaCajaDeCaso
 } from './almacen.js';
 import {
   crearTemporizador,
@@ -148,6 +173,17 @@ let cargaId = 0; // descarta cargas antiguas si se pide otro caso mientras se ca
 let historialListo = false;
 let pngPreparado = null; // {clave, promesa}: PNG para compartir, preparado al entrar en resultado o ya-jugado [14.3.2]
 let compartiendo = false; // evita dos hojas de compartir a la vez
+// La caja fuerte [15.5.5]: almacenes propios; nunca identifaiit.v3.
+let datosCaja = null; // identifaiit.caja.v1 (el día, con racha)
+let datosCajaArchivo = null; // identifaiit.caja.archivo.v1 (casos anteriores)
+let cajaMesCargado = null; // data/caja/{mes}.json del caso abierto (para la lista)
+let sesionCaja = null; // sesión de esta pestaña para la caja (tomarCaja la hace suya al reanudar)
+let terminadaCajaAqui = false;
+let relojAnimacion = null; // FIN_ANIMACION tras ANIMACION_MS[tipo]
+let falloFijo = false; // movimiento reducido: "Clic · clic · cerrada" se queda hasta la siguiente tecla
+
+// Retos de cinco pruebas (Images y Fact or Fake); la caja va aparte.
+const RETOS_PRUEBAS = ['imagenes', 'afirmaciones'];
 
 // Para el foco al cambiar de pantalla, fase o prueba.
 let ultima = { pantalla: null, fase: null, indice: -1 };
@@ -226,6 +262,34 @@ function aplicar(cambio) {
   marcarAlmacen(r.guardado);
 }
 
+// ---- Almacenes de la caja [15.6] ----
+function aplicarCaja(archivo, cambio) {
+  if (archivo) {
+    const r = actualizarCajaArchivo(cambio, datosCajaArchivo, almacenLocal, almacenSesion);
+    datosCajaArchivo = r.datos;
+    marcarAlmacen(r.guardado);
+  } else {
+    const r = actualizarCaja(cambio, datosCaja, almacenLocal, almacenSesion);
+    datosCaja = r.datos;
+    marcarAlmacen(r.guardado);
+  }
+}
+
+// La partida de la caja de una fecha: en modo archivo, la del día o la del archivo.
+function partidaCajaGuardada(archivo, fecha) {
+  if (archivo) return partidaCajaDeCaso(datosCaja, datosCajaArchivo, fecha)?.partida ?? null;
+  return datosCaja?.partidas?.[fecha] ?? null;
+}
+
+// Lo que se reanuda de una partida guardada (nunca lleva el código).
+function resumenPartidaCaja(p) {
+  return p && p.estado === 'en_curso' ? { modo: p.modo, intentos: p.intentos, pistas: p.pistas, notas: p.notas } : null;
+}
+
+function nombreModoCaja(modo) {
+  return t().caja[`modo_${modo}`] ?? '';
+}
+
 function nombreReto(reto) {
   return t().portada[`reto_${reto}`];
 }
@@ -257,11 +321,14 @@ function despachar(evento) {
 // Efectos que deben ocurrir antes de pintar nada (guardar la partida, elegir textos).
 function antesDeRender(previo, nuevo, evento) {
   if (evento.tipo === 'ELEGIR_MODO') {
-    aplicar((d) => conAjustes(d, { modo: nuevo.modo }));
+    if (nuevo.reto === 'caja') aplicarCaja(false, (d) => conAjustesCaja(d, { modo: nuevo.modoCaja }));
+    else aplicar((d) => conAjustes(d, { modo: nuevo.modo }));
   }
-  if (evento.tipo === 'ABRIR_RETO') {
+  // La caja no se apunta en identifaiit.v3: jugarla no cambia ese almacén ni un byte [D-284].
+  if (evento.tipo === 'ABRIR_RETO' && nuevo.reto !== 'caja') {
     aplicar((d) => conAjustes(d, { reto: nuevo.reto }));
   }
+  antesDeRenderCaja(previo, nuevo, evento);
   if (evento.tipo === 'CAMBIAR_IDIOMA') {
     // Solo cambia lo que se muestra: no toca el progreso ni las partidas [D-154].
     guardarIdioma(almacenIdioma(), nuevo.idioma);
@@ -308,6 +375,8 @@ function despuesDeRender(previo, nuevo) {
     restablecerTemporizadorVisual();
   }
 
+  despuesDeRenderCaja(previo, nuevo);
+
   if (nuevo.pantalla === 'caso' && nuevo.fase === 'pregunta') {
     const nuevaPrueba =
       previo.pantalla !== 'caso' || previo.fase !== 'pregunta' || previo.indice !== nuevo.indice;
@@ -316,6 +385,270 @@ function despuesDeRender(previo, nuevo) {
       else iniciarPrueba();
     }
   }
+}
+
+// ---- La caja fuerte: guardado, animaciones y entrada [15.5.5, 15.6.3] ----
+function antesDeRenderCaja(previo, nuevo, evento) {
+  if (typeof evento.tipo === 'string' && evento.tipo.startsWith('CAJA_')) falloFijo = false;
+  if (nuevo.reto !== 'caja' || nuevo.pantalla !== 'caja' || !nuevo.caja) return;
+  const fecha = nuevo.fecha;
+  // Reanudar desde la portada: la partida pasa a esta pestaña.
+  if (previo.pantalla !== 'caja') {
+    terminadaCajaAqui = false;
+    falloFijo = false;
+    aplicarCaja(nuevo.archivo, (d) => tomarCaja(d, fecha, sesionCaja));
+    return;
+  }
+  const antes = previo.caja;
+  const ahora = nuevo.caja;
+  if (!antes) return;
+  // Cada intento se guarda antes de pintar su animación: recargar no lo pierde ni lo repite.
+  if (ahora.intentos.length > antes.intentos.length) {
+    const intento = ahora.intentos.at(-1);
+    const pistasIntento = ahora.pistas.at(-1);
+    aplicarCaja(nuevo.archivo, (d) =>
+      registrarIntentoCaja(d, fecha, { intento, pistas: pistasIntento, final: ahora.final, codigo: ahora.codigo }, sesionCaja)
+    );
+    if (ahora.final !== null) terminadaCajaAqui = true;
+  }
+  if (ahora.notas !== antes.notas) {
+    aplicarCaja(nuevo.archivo, (d) => registrarNotasCaja(d, fecha, ahora.notas, sesionCaja));
+  }
+  if (evento.tipo === 'FIN_ANIMACION' && antes.animacion === 'fallo' && movimientoReducido()) falloFijo = true;
+}
+
+function movimientoReducido() {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+function pararAnimacion() {
+  if (relojAnimacion !== null) {
+    clearTimeout(relojAnimacion);
+    relojAnimacion = null;
+  }
+}
+
+function despuesDeRenderCaja(previo, nuevo) {
+  const enCaja = nuevo.pantalla === 'caja' && nuevo.caja;
+  if (!enCaja) {
+    pararAnimacion();
+    falloFijo = false;
+    return;
+  }
+  const antes = previo.pantalla === 'caja' ? previo.caja : null;
+  if (!antes) {
+    // Recién abierta o reanudada: si otra pestaña la terminó o no se pudo tomar, no se juega aquí.
+    const registro = partidaCajaGuardada(nuevo.archivo, nuevo.fecha);
+    if (registro && (registro.estado === 'terminada' || registro.sesion !== sesionCaja)) {
+      despachar({ tipo: 'OTRA_PESTANA', reto: 'caja', enCurso: resumenPartidaCaja(registro) });
+      return;
+    }
+  }
+  const tipo = nuevo.caja.animacion;
+  const empieza = tipo !== null && (antes?.animacion !== tipo || antes?.intentos.length !== nuevo.caja.intentos.length);
+  if (empieza) {
+    pararAnimacion();
+    const intentos = nuevo.caja.intentos.length;
+    // Con movimiento reducido, 0 ms: se pinta el fotograma final al instante [15.7.3.4].
+    relojAnimacion = setTimeout(() => {
+      relojAnimacion = null;
+      if (estado.pantalla === 'caja' && estado.caja?.animacion === tipo && estado.caja.intentos.length === intentos) {
+        despachar({ tipo: 'FIN_ANIMACION' });
+      }
+    }, movimientoReducido() ? 0 : ANIMACION_MS[tipo]);
+  }
+  if (tipo === null && antes && antes.animacion !== null) {
+    pararAnimacion();
+    anunciarIntento(nuevo.caja);
+    if (nuevo.caja.final !== null) ponerFoco($('pantalla-caja').querySelector('[data-accion="siguiente"]'));
+  }
+}
+
+// Anuncio accesible del último intento al acabar su animación.
+function anunciarIntento(caja) {
+  const g = t().caja;
+  let mensaje;
+  if (caja.final === 'abierta') mensaje = g.anim_abierta;
+  else if (caja.final === 'bloqueada') mensaje = rellenar(g.anim_codigo, { codigo: caja.codigo ?? '' });
+  else {
+    const [exactas, desplazadas, ausentes] = caja.pistas.at(-1) ?? [0, 0, 0];
+    mensaje = rellenar(g.anuncio_intento, { k: caja.intentos.length, exactas, desplazadas, ausentes });
+  }
+  $('caja-anuncio').textContent = mensaje;
+}
+
+// Empezar la caja desde las instrucciones: el intento se gasta ya [15.4.3].
+function empezarCaja(caso) {
+  const archivo = estado.archivo;
+  const fecha = caso.fecha;
+  aplicarCaja(archivo, (d) => registrarInicioCaja(d, { fecha, n: caso.n, modo: estado.modoCaja, sesion: sesionCaja }));
+  let guardada = partidaCajaGuardada(archivo, fecha);
+  if (guardada?.estado === 'terminada') {
+    despachar({ tipo: 'OTRA_PESTANA', reto: 'caja' });
+    return;
+  }
+  if (guardada && guardada.sesion !== sesionCaja) {
+    // Otra pestaña la empezó mientras se leían las instrucciones: se reanuda aquí [D-283].
+    aplicarCaja(archivo, (d) => tomarCaja(d, fecha, sesionCaja));
+    guardada = partidaCajaGuardada(archivo, fecha);
+    despachar({ tipo: 'OTRA_PESTANA', reto: 'caja', enCurso: resumenPartidaCaja(guardada) });
+  }
+  terminadaCajaAqui = false;
+  despachar({ tipo: 'EMPEZAR', fecha });
+}
+
+// Cifras del LCD: "4 7 · ·" (huecos con ·).
+function cifrasLcd(cifras, longitud) {
+  return [...cifras.padEnd(longitud, '·')].join(' ');
+}
+
+function crearFilaCaja() {
+  const li = document.createElement('li');
+  li.className = 'caja-fila';
+  const pistasFila = crearSpan('caja-fila-pistas', undefined, false);
+  for (const tipo of ['exacta', 'desplazada', 'ausente']) {
+    const span = crearSpan('pista', undefined, false);
+    span.dataset.pista = tipo;
+    span.append(crearSpan('pista-icono'), document.createTextNode(''));
+    pistasFila.append(span);
+  }
+  li.append(
+    crearSpan('caja-fila-numero', '', false),
+    crearSpan('caja-fila-cifras', '', false),
+    pistasFila,
+    crearSpan('solo-lectores', '', false)
+  );
+  return li;
+}
+
+// Pinta una fila: hecha (con pistas), actual (lo tecleado) o vacía.
+function pintarFilaCaja(li, k, { tipo, cifras, pistasFila, longitud, pendiente }) {
+  li.dataset.fila = tipo;
+  if (pendiente !== undefined) li.dataset.pendiente = pendiente ? 'si' : 'no';
+  const [numero, textoCifras, pistasEl, lector] = li.children;
+  numero.textContent = String(k);
+  textoCifras.textContent = tipo === 'hecha' ? cifras : cifras.padEnd(longitud, '·');
+  const valores = tipo === 'hecha' ? pistasFila : null;
+  [...pistasEl.children].forEach((span, i) => {
+    span.lastChild.textContent = valores ? String(valores[i]) : '';
+    span.hidden = !valores;
+  });
+  // Lectores: las filas hechas se leen enteras; la actual y las vacías aparte (aria-hidden).
+  if (valores) {
+    li.removeAttribute('aria-hidden');
+    lector.textContent = rellenar(t().caja.fila_lector, {
+      k,
+      cifras,
+      exactas: valores[0],
+      desplazadas: valores[1],
+      ausentes: valores[2]
+    });
+    for (const hijo of [numero, textoCifras, pistasEl]) hijo.setAttribute('aria-hidden', 'true');
+  } else {
+    lector.textContent = '';
+    li.setAttribute('aria-hidden', 'true');
+  }
+}
+
+function pintarRegistroCaja(lista, caja, { soloHechas = false } = {}) {
+  const total = soloHechas ? caja.intentos.length : caja.max;
+  while (lista.children.length > total) lista.lastElementChild.remove();
+  while (lista.children.length < total) lista.append(crearFilaCaja());
+  const pendiente = caja.animacion === 'fallo';
+  [...lista.children].forEach((li, i) => {
+    let tipo = 'vacia';
+    if (i < caja.intentos.length) tipo = 'hecha';
+    else if (i === caja.intentos.length && caja.final === null) tipo = 'actual';
+    pintarFilaCaja(li, i + 1, {
+      tipo,
+      cifras: tipo === 'hecha' ? caja.intentos[i] : tipo === 'actual' ? caja.entrada : '',
+      pistasFila: caja.pistas[i],
+      longitud: caja.longitud,
+      pendiente: soloHechas ? undefined : pendiente && i === caja.intentos.length - 1
+    });
+  });
+}
+
+function renderPantallaCaja(e) {
+  const caja = e.caja;
+  const seccion = $('pantalla-caja');
+  const g = t().caja;
+  seccion.dataset.animacion = caja.animacion ?? 'no';
+  seccion.dataset.final = caja.final ?? 'no';
+  seccion.dataset.notas = caja.notasActivas ? 'si' : 'no';
+  poner('caja-titulo-caso', rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n }));
+  poner('caja-chip', rellenar(g.chip, { modo: nombreModoCaja(caja.modo), k: intentoVisible(caja), max: caja.max }));
+  // LCD: lo tecleado; durante el fallo, el intento probado; con final, el código revelado.
+  let cifras;
+  if (caja.final !== null) cifras = caja.codigo ?? '';
+  else if (caja.animacion === 'fallo') cifras = caja.intentos.at(-1) ?? '';
+  else cifras = caja.entrada;
+  const lcd = cifrasLcd(cifras, caja.longitud);
+  poner('caja-lcd', lcd);
+  $('caja-lcd').setAttribute('aria-label', rellenar(g.lcd_etiqueta, { cifras: cifras || '-' }));
+  const dibujo = seccion.querySelector('.caja-lcd-dibujo');
+  if (dibujo) dibujo.textContent = lcd;
+  let textoAnim = '';
+  if (caja.final === 'abierta') textoAnim = g.anim_abierta;
+  else if (caja.final === 'bloqueada') textoAnim = rellenar(g.anim_codigo, { codigo: caja.codigo ?? '' });
+  else if (caja.animacion === 'fallo' || falloFijo) textoAnim = g.anim_fallo;
+  poner('caja-texto-animacion', textoAnim);
+  pintarRegistroCaja($('caja-registro'), caja);
+  for (const tecla of seccion.querySelectorAll('.caja-tecla')) {
+    const cifra = tecla.dataset.cifra;
+    const nota = caja.notas[Number(cifra)];
+    tecla.dataset.nota = nota === '1' ? 'tachada' : nota === '2' ? 'marcada' : 'no';
+    const etiqueta = nota === '1' ? g.tecla_tachada : nota === '2' ? g.tecla_marcada : '{cifra}';
+    tecla.setAttribute('aria-label', rellenar(etiqueta, { cifra }));
+  }
+  const terminada = caja.final !== null;
+  $('caja-teclado').hidden = terminada;
+  const boton = (accion) => seccion.querySelector(`[data-accion="${accion}"]`);
+  boton('caja-notas').setAttribute('aria-pressed', caja.notasActivas ? 'true' : 'false');
+  for (const accion of ['caja-notas', 'caja-borrar', 'caja-probar']) boton(accion).hidden = terminada;
+  boton('caja-probar').disabled = caja.entrada.length < caja.longitud;
+  boton('siguiente').hidden = !terminada;
+}
+
+// Fuera de su pantalla no queda nada de la partida de la caja en el DOM.
+function limpiarCaja() {
+  const seccion = $('pantalla-caja');
+  if (!seccion) return;
+  seccion.dataset.animacion = 'no';
+  seccion.dataset.final = 'no';
+  seccion.dataset.notas = 'no';
+  for (const id of ['caja-lcd', 'caja-texto-animacion', 'caja-anuncio', 'caja-chip', 'caja-titulo-caso']) poner(id, '');
+  const dibujo = seccion.querySelector('.caja-lcd-dibujo');
+  if (dibujo) dibujo.textContent = '';
+  $('caja-registro').replaceChildren();
+}
+
+// Ejemplo de las instrucciones: ●◐○ dibujados con CSS y su nombre para lectores [15.7.2, D-282].
+function pintarEjemploCaja() {
+  const p = $('instrucciones-ejemplo-caja');
+  if (!p) return;
+  const g = t().caja;
+  const iconos = { '●': ['exacta', g.leyenda_exacta], '◐': ['desplazada', g.leyenda_desplazada], '○': ['ausente', g.leyenda_ausente] };
+  const nodos = [];
+  let tramo = '';
+  for (const letra of t().instrucciones.ejemplo_caja) {
+    if (Object.hasOwn(iconos, letra)) {
+      if (tramo) nodos.push(document.createTextNode(tramo));
+      tramo = '';
+      const [tipo, nombre] = iconos[letra];
+      const icono = crearSpan('pista-icono');
+      icono.dataset.pista = tipo;
+      nodos.push(icono, crearSpan('solo-lectores', `${nombre} `, false));
+    } else {
+      tramo += letra;
+    }
+  }
+  if (tramo) nodos.push(document.createTextNode(tramo));
+  p.replaceChildren(...nodos);
 }
 
 // ---- Carga del día ----
@@ -329,9 +662,16 @@ async function cargarDia() {
     marcarAlmacen(lectura.disponible);
     const lecturaArchivo = leerArchivoConRespaldo(almacenLocal, almacenSesion);
     datosArchivo = lecturaArchivo.disponible || lecturaArchivo.respaldo ? lecturaArchivo.datos : (datosArchivo ?? lecturaArchivo.datos);
+    const lecturaCaja = leerCajaConRespaldo(almacenLocal, almacenSesion);
+    datosCaja = lecturaCaja.disponible || lecturaCaja.respaldo ? lecturaCaja.datos : (datosCaja ?? lecturaCaja.datos);
+    const lecturaCajaArchivo = leerCajaArchivoConRespaldo(almacenLocal, almacenSesion);
+    datosCajaArchivo =
+      lecturaCajaArchivo.disponible || lecturaCajaArchivo.respaldo ? lecturaCajaArchivo.datos : (datosCajaArchivo ?? lecturaCajaArchivo.datos);
 
     let casoImagenes = null;
     let casoAfirmaciones = null;
+    let mesCaja = null; // data/caja/{mes}.json del caso abierto
+    let nCaso = null; // número del caso abierto (hoy o anterior)
     let dia = null;
     let n = null; // caso anterior que se juega (null = hoy)
     if (modoPrueba) {
@@ -346,6 +686,8 @@ async function cargarDia() {
         casoImagenes = casoDeNumero(calendario, elegido.n);
         const mes = afirmacionesDelMes(meses, mesDeNumero(calendario.lanzamiento, elegido.n));
         casoAfirmaciones = afirmacionesDeNumero(mes, calendario.lanzamiento, elegido.n);
+        mesCaja = await cargarCaja(mesDeNumero(calendario.lanzamiento, elegido.n), undefined, RAIZ);
+        nCaso = elegido.n;
       }
       nHoy = null;
       mesCargado = null;
@@ -355,9 +697,10 @@ async function cargarDia() {
       // Hoy: calendario y mes en paralelo. Caso anterior: primero el calendario, después el mes de ese caso [12.2.2].
       const peticionCal = cargarCalendario(deRaiz('data/calendario.json'));
       const peticionMes = nPedido === null ? cargarAfirmaciones(dia, undefined, RAIZ) : null;
+      const peticionCaja = nPedido === null ? cargarCaja(mesDeFecha(dia), undefined, RAIZ) : null;
       let cal;
       let mes = null;
-      if (peticionMes) [cal, mes] = await Promise.all([peticionCal, peticionMes]);
+      if (peticionMes) [cal, mes, mesCaja] = await Promise.all([peticionCal, peticionMes, peticionCaja]);
       else cal = await peticionCal;
       if (mio !== cargaId) return;
       calendario = cal;
@@ -365,24 +708,32 @@ async function cargarDia() {
       // Solo se puede abrir un día ya terminado (n < nHoy); si no vale, se juega hoy [12.3].
       n = nPedido !== null && nHoy !== null && nPedido < nHoy ? nPedido : null;
       if (n !== null) {
-        mes = await cargarAfirmaciones(fechaDelDia(cal.lanzamiento, n), undefined, RAIZ);
+        [mes, mesCaja] = await Promise.all([
+          cargarAfirmaciones(fechaDelDia(cal.lanzamiento, n), undefined, RAIZ),
+          cargarCaja(mesDeNumero(cal.lanzamiento, n), undefined, RAIZ)
+        ]);
         if (mio !== cargaId) return;
         casoImagenes = casoDeNumero(cal, n);
         casoAfirmaciones = afirmacionesDeNumero(mes, cal.lanzamiento, n);
-        if (!casoImagenes && !casoAfirmaciones) {
+        if (!casoImagenes && !casoAfirmaciones && !cajaDeNumero(mesCaja, cal.lanzamiento, n)) {
           n = null;
           casoImagenes = null;
           casoAfirmaciones = null;
           mes = null;
+          mesCaja = null;
         }
       }
       if (n === null) {
-        if (!mes) mes = await cargarAfirmaciones(dia, undefined, RAIZ);
+        if (!mes) {
+          [mes, mesCaja] = await Promise.all([cargarAfirmaciones(dia, undefined, RAIZ), cargarCaja(mesDeFecha(dia), undefined, RAIZ)]);
+        }
         if (mio !== cargaId) return;
         casoImagenes = casoDelDia(cal, dia);
         casoAfirmaciones = afirmacionesDelDia(mes, cal.lanzamiento, dia);
       }
+      nCaso = n ?? nHoy;
       mesCargado = mes;
+      cajaMesCargado = mesCaja;
       nPedido = n;
       prepararHistorial();
     }
@@ -391,7 +742,7 @@ async function cargarDia() {
     const archivo = n !== null;
     const casos = { imagenes: casoImagenes, afirmaciones: casoAfirmaciones };
     const retos = {};
-    for (const reto of RETOS) {
+    for (const reto of RETOS_PRUEBAS) {
       const caso = casos[reto];
       if (caso) {
         // Partida abandonada: las pruebas pendientes cuentan como fallo [D-79].
@@ -417,6 +768,7 @@ async function cargarDia() {
             : partidaDe(datos, reto, caso.fecha)?.estado === 'terminada'
       };
     }
+    retos.caja = retoCajaCargado({ mesCaja, nCaso, archivo, casos });
     despachar({ tipo: 'CARGADO', retos, reto: estado.reto, archivo });
   } catch (e) {
     if (mio !== cargaId) return;
@@ -424,6 +776,23 @@ async function cargarDia() {
     calendario = null;
     despachar({ tipo: 'ERROR_CALENDARIO' });
   }
+}
+
+// La caja del caso abierto: su bloque ofuscado (nunca se descifra aquí), el tema y si está jugada o en curso.
+function retoCajaCargado({ mesCaja, nCaso, archivo, casos }) {
+  const lanzamiento = calendario?.lanzamiento ?? null;
+  const base = Number.isInteger(nCaso) && mesCaja ? cajaDeNumero(mesCaja, lanzamiento, nCaso) : null;
+  // Al cargar, la partida en curso de un día ya pasado se cierra como bloqueada [15.6.3].
+  aplicarCaja(false, (d) => cerrarCajaPasada(d, hoy()));
+  if (!base) return { caso: null, jugado: false, enCurso: null };
+  const tema = casos.imagenes?.tema ?? casos.afirmaciones?.tema ?? null;
+  const caso = { ...base, tema };
+  const partida = partidaCajaGuardada(archivo, caso.fecha);
+  return {
+    caso,
+    jugado: partida?.estado === 'terminada',
+    enCurso: resumenPartidaCaja(partida)
+  };
 }
 
 // ---- Historial y dirección de los casos anteriores [12.9, D-232] ----
@@ -571,6 +940,10 @@ function empezar() {
   if (estado.pantalla !== 'instrucciones') return;
   const { caso, jugado } = estado.retos[estado.reto];
   if (!caso) return;
+  if (estado.reto === 'caja' && !jugado) {
+    empezarCaja(caso);
+    return;
+  }
   if (estado.reto === 'afirmaciones' && !jugado) {
     // Fact or Fake: el intento se gasta ya, antes de pintar la primera afirmación [D-100].
     const fecha = caso.fecha;
@@ -698,7 +1071,8 @@ function renderCuadros(elemento, resultados, aciertos) {
 function ponerPasos(reto) {
   const lista = $('instrucciones-pasos');
   if (!lista) return;
-  const pasos = reto === 'afirmaciones' ? t().instrucciones.pasos_afirmaciones : t().instrucciones.pasos_imagenes;
+  const g = t().instrucciones;
+  const pasos = reto === 'caja' ? g.pasos_caja : reto === 'afirmaciones' ? g.pasos_afirmaciones : g.pasos_imagenes;
   lista.replaceChildren(
     ...pasos.map((paso) => {
       const li = document.createElement('li');
@@ -746,12 +1120,26 @@ function pintarEtiquetaPortada(e) {
   if (tema) tema.hidden = modoPrueba || !e.n || temaActual(e) === '';
 }
 
+// Estado de la tarjeta de la caja [15.7.1]: abierta, bloqueada, en curso o nada.
+function estadoDeCaja(e) {
+  const { caso } = e.retos.caja;
+  if (!caso) return e.archivo ? t().portada.estado_sin_caso_archivo : t().portada.estado_sin_caso;
+  const p = partidaCajaGuardada(e.archivo, caso.fecha);
+  if (!p) return '';
+  const max = CAJA_MODOS[p.modo].intentos;
+  if (p.estado === 'terminada') {
+    const plantilla = p.final === 'abierta' ? t().portada.estado_caja_abierta : t().portada.estado_caja_bloqueada;
+    return rellenar(plantilla, { usados: p.intentos.length, max });
+  }
+  return rellenar(t().portada.estado_caja_en_curso, { k: Math.min(p.intentos.length + 1, max), max });
+}
+
 function renderPortada(e) {
   pintarEtiquetaPortada(e);
   $('portada-dia-boton').hidden = modoPrueba;
   pintarAvisoArchivo(e);
   for (const reto of RETOS) {
-    poner(`reto-${reto}-estado`, estadoDeReto(e, reto));
+    poner(`reto-${reto}-estado`, reto === 'caja' ? estadoDeCaja(e) : estadoDeReto(e, reto));
     const tarjeta = app.querySelector(`#pantalla-portada [data-reto-boton="${reto}"]`);
     if (tarjeta) tarjeta.disabled = !e.retos[reto].caso;
   }
@@ -760,14 +1148,28 @@ function renderPortada(e) {
 
 function renderInstrucciones(e) {
   const imagenes = e.reto === 'imagenes';
-  const membrete = e.archivo ? t().instrucciones.membrete_archivo : t().instrucciones.membrete;
+  const caja = e.reto === 'caja';
+  const g = t().instrucciones;
+  // La caja no usa el tema del día [DP-135].
+  const membrete = caja
+    ? (e.archivo ? g.membrete_archivo_caja : g.membrete_caja)
+    : (e.archivo ? g.membrete_archivo : g.membrete);
   poner('instrucciones-membrete', rellenar(membrete, { n: e.n ?? '', tema: temaActual(e) }));
   ponerPasos(e.reto);
   const modos = $('instrucciones-modos');
   if (modos) modos.hidden = !imagenes;
+  const modosCaja = $('instrucciones-modos-caja');
+  if (modosCaja) modosCaja.hidden = !caja;
   const reglas = $('instrucciones-reglas');
-  if (reglas) reglas.hidden = imagenes;
+  if (reglas) reglas.hidden = imagenes || caja;
+  const ejemplo = $('instrucciones-ejemplo-caja');
+  if (ejemplo) {
+    ejemplo.hidden = !caja;
+    if (caja) pintarEjemploCaja();
+    else ejemplo.replaceChildren();
+  }
   for (const radio of app.querySelectorAll('input[name="modo"]')) radio.checked = radio.value === e.modo;
+  for (const radio of app.querySelectorAll('input[name="modo-caja"]')) radio.checked = radio.value === e.modoCaja;
 }
 
 // Detalles de una aclaración como <li> sin atributos; sin detalles, la lista queda vacía y oculta.
@@ -983,7 +1385,51 @@ function crearMiniaturas(e) {
   }
 }
 
+// Resultado de la caja [15.7.4]: código revelado, intentos, registro, racha y estadísticas (sin tema).
+function renderResultadoCaja(e) {
+  const caja = e.caja;
+  const usados = caja.intentos.length;
+  const g = t().caja;
+  $('resultado-reto').textContent = etiquetaResultado([
+    nombreReto('caja'),
+    rellenar(e.archivo ? t().casos.etiqueta_archivo : t().portada.etiqueta_caso, { n: e.n }),
+    nombreModoCaja(caja.modo)
+  ]);
+  $('resultado-aciertos').textContent = `${usados}/${caja.max}`;
+  $('resultado-mensaje').textContent = g.frases[fraseCaja({ final: caja.final, usados, max: caja.max })];
+  $('resultado-sello').textContent = caja.final === 'abierta' ? g.sello_abierta : g.sello_bloqueada;
+  $('resultado-revision').replaceChildren();
+  $('resultado-caja').hidden = false;
+  $('resultado-codigo').textContent = caja.codigo ? rellenar(g.codigo_revelado, { codigo: caja.codigo }) : '';
+  pintarRegistroCaja($('resultado-registro'), caja, { soloHechas: true });
+  $('resultado-racha').textContent = String(datosCaja.racha);
+  $('resultado-mejor-racha').textContent = String(datosCaja.mejorRacha);
+  $('resultado-racha').closest('.cifra').hidden = e.archivo;
+  $('resultado-mejor-racha').closest('.cifra').hidden = e.archivo;
+  // Estadísticas solo con la caja de hoy [DP-138].
+  const { jugadas, abiertas, porcentaje } = estadisticasCaja(datosCaja.partidas);
+  $('resultado-abiertas').hidden = e.archivo;
+  $('resultado-abiertas-valor').textContent = `${abiertas}/${jugadas} · ${porcentaje} %`;
+  $('resultado-archivo').hidden = !e.archivo;
+  $('resultado-proximo').hidden = e.archivo;
+  $('resultado-nuevo-caso').hidden = true;
+}
+
+function vaciarResultadoCaja() {
+  $('resultado-caja').hidden = true;
+  $('resultado-codigo').textContent = '';
+  $('resultado-registro').replaceChildren();
+  $('resultado-abiertas').hidden = true;
+  $('resultado-abiertas-valor').textContent = '';
+}
+
 function renderResultado(e) {
+  if (e.reto === 'caja') {
+    if (e.caja) renderResultadoCaja(e);
+    return;
+  }
+  vaciarResultadoCaja();
+  $('resultado-sello').textContent = t().resultado.sello_cerrado;
   const aciertos = contarAciertos(e.resultados);
   const retoDatos = datos.retos[e.reto];
   const afirmaciones = e.reto === 'afirmaciones';
@@ -1006,8 +1452,51 @@ function renderResultado(e) {
   crearMiniaturas(e);
 }
 
+// Ya jugado de la caja [15.7.4]: filas de 🟢🟡⚪ y el código revelado.
+function renderYaJugadoCaja() {
+  const fecha = estado.retos.caja.caso?.fecha ?? fechaCarga;
+  const partida = partidaCajaGuardada(estado.archivo, fecha);
+  if (!partida) return;
+  const archivo = estado.archivo;
+  const enCurso = partida.estado !== 'terminada';
+  const g = t().caja;
+  $('ya-jugado-reto').textContent = archivo
+    ? etiquetaResultado([nombreReto('caja'), rellenar(t().casos.etiqueta_archivo, { n: partida.n })])
+    : rellenar(t().final.reto, { reto: nombreReto('caja'), n: partida.n });
+  $('ya-jugado-texto').textContent = enCurso ? t().avisos.otra_pestana : archivo ? t().ya_jugado.texto_archivo : t().ya_jugado.texto;
+  for (const id of ['ya-jugado-aciertos', 'ya-jugado-modo', 'ya-jugado-cuadros', 'ya-jugado-racha']) {
+    $(id).hidden = enCurso || (archivo && id === 'ya-jugado-racha');
+  }
+  $('ya-jugado-codigo').hidden = enCurso || !partida.codigo;
+  $('ya-jugado-codigo').textContent = !enCurso && partida.codigo ? rellenar(g.codigo_revelado, { codigo: partida.codigo }) : '';
+  $('ya-jugado-archivo').hidden = !archivo || enCurso;
+  $('ya-jugado-cuenta-atras').hidden = archivo;
+  for (const b of $('pantalla-ya-jugado').querySelectorAll('[data-accion="compartir"]')) b.hidden = enCurso;
+  if (enCurso) return;
+  const usados = partida.intentos.length;
+  const max = CAJA_MODOS[partida.modo].intentos;
+  const plantilla = partida.final === 'abierta' ? t().portada.estado_caja_abierta : t().portada.estado_caja_bloqueada;
+  $('ya-jugado-aciertos').textContent = rellenar(plantilla, { usados, max });
+  $('ya-jugado-modo').textContent = rellenar(t().ya_jugado.modo, { modo: nombreModoCaja(partida.modo) });
+  const cuadrosEl = $('ya-jugado-cuadros');
+  cuadrosEl.textContent = partida.pistas.map(filaEmoji).join('\n');
+  cuadrosEl.setAttribute(
+    'aria-label',
+    partida.final === 'abierta' ? rellenar(g.cuadros_etiqueta, { usados, max }) : rellenar(g.cuadros_etiqueta_bloqueada, { max })
+  );
+  if (!archivo) {
+    $('ya-jugado-racha').textContent = rellenar(t().final.racha, { racha: calcularRacha(datosCaja.partidas, fecha) });
+  }
+}
+
 function renderYaJugado() {
   const reto = estado.reto;
+  if (reto === 'caja') {
+    renderYaJugadoCaja();
+    return;
+  }
+  $('ya-jugado-codigo').hidden = true;
+  $('ya-jugado-codigo').textContent = '';
   const fecha = estado.retos[reto].caso?.fecha ?? fechaCarga;
   const partida = partidaVista(reto, fecha);
   if (!partida) return;
@@ -1043,12 +1532,21 @@ function render(e) {
   mostrarPantalla(e.pantalla);
   app.dataset.pantalla = e.pantalla;
   app.dataset.reto = e.reto;
-  app.dataset.modo = e.modo;
+  app.dataset.modo = e.reto === 'caja' ? e.modoCaja : e.modo;
   app.dataset.archivo = e.archivo ? 'si' : 'no';
   actualizarSelectorIdioma(e.idioma);
 
   if (e.pantalla !== 'caso') limpiarCaso();
-  if (e.pantalla !== 'resultado') $('resultado-revision').replaceChildren();
+  if (e.pantalla !== 'caja') limpiarCaja();
+  if (e.pantalla !== 'resultado') {
+    $('resultado-revision').replaceChildren();
+    vaciarResultadoCaja();
+  }
+  if (e.pantalla !== 'ya-jugado') {
+    $('ya-jugado-codigo').textContent = '';
+    $('ya-jugado-codigo').hidden = true;
+  }
+  if (e.pantalla === 'caja' && e.caja) renderPantallaCaja(e);
   if (e.pantalla === 'portada') renderPortada(e);
   if (e.pantalla === 'instrucciones') renderInstrucciones(e);
   if (e.pantalla === 'caso') renderCaso(e);
@@ -1364,10 +1862,31 @@ async function accionCompartir(boton) {
 const EVENTOS_ACCION = {
   siguiente: 'SIGUIENTE',
   reintentar: 'REINTENTAR',
-  'volver-portada': 'VOLVER_PORTADA'
+  'volver-portada': 'VOLVER_PORTADA',
+  'caja-notas': 'CAJA_NOTAS',
+  'caja-borrar': 'CAJA_BORRAR',
+  'caja-probar': 'CAJA_PROBAR'
 };
 
+// Durante una animación de la caja, un toque en la escena o el panel la salta y no hace nada más [15.7.3.4].
+app.addEventListener(
+  'click',
+  (e) => {
+    if (estado.pantalla !== 'caja' || !estado.caja || estado.caja.animacion === null) return;
+    if (!e.target.closest('#caja-escena, #caja-panel')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    despachar({ tipo: 'FIN_ANIMACION' });
+  },
+  true
+);
+
 app.addEventListener('click', (e) => {
+  const tecla = e.target.closest('.caja-tecla[data-cifra]');
+  if (tecla && app.contains(tecla)) {
+    despachar({ tipo: 'CAJA_CIFRA', cifra: tecla.dataset.cifra });
+    return;
+  }
   const boton = e.target.closest('[data-voto], [data-accion]');
   if (!boton || !app.contains(boton)) return;
   const accion = boton.dataset.accion;
@@ -1420,14 +1939,14 @@ app.addEventListener('click', (e) => {
     const desde = estado.pantalla;
     despachar({ tipo });
     // Pasada la medianoche con el resultado o las instrucciones abiertos, la portada recarga el día nuevo [D-145].
-    if (tipo === 'VOLVER_PORTADA' && (desde === 'resultado' || desde === 'instrucciones') && hoy() !== fechaCarga) {
+    if (tipo === 'VOLVER_PORTADA' && ['resultado', 'instrucciones', 'caja'].includes(desde) && hoy() !== fechaCarga) {
       despachar({ tipo: 'MEDIANOCHE' });
     }
   }
 });
 
 app.addEventListener('change', (e) => {
-  if (e.target.matches('input[name="modo"]')) {
+  if (e.target.matches('input[name="modo"], input[name="modo-caja"]')) {
     despachar({ tipo: 'ELEGIR_MODO', modo: e.target.value });
   } else if (modoPrueba && e.target.id === 'selector-prueba-dia') {
     location.assign('?prueba=1&dia=' + e.target.value);
@@ -1438,6 +1957,10 @@ document.addEventListener('keydown', (e) => {
   // Con Ctrl, Alt o Meta no se trata ninguna tecla del juego (Ctrl+F y Ctrl+K son del navegador).
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   if (fichaAbierta() || casosAbiertos()) return; // con un diálogo abierto no hay atajos (Escape lo cierra de forma nativa)
+  if (estado.pantalla === 'caja') {
+    teclaCaja(e);
+    return;
+  }
   if (estado.pantalla === 'caso' && estado.fase === 'pregunta') {
     const voto = votoDeTecla(estado.reto, e.key, estado.idioma);
     if (voto !== null) despachar({ tipo: 'VOTO', voto });
@@ -1449,6 +1972,63 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// Teclado físico de la caja [15.5.5, DP-136]: cifras (fila y numérico), Retroceso, Enter y N.
+const TECLAS_NEUTRAS = new Set(['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'Escape']);
+
+function teclaCaja(e) {
+  const caja = estado.caja;
+  if (!caja) return;
+  if (caja.animacion !== null) {
+    // Cualquier tecla salta la animación y se consume (no teclea).
+    if (TECLAS_NEUTRAS.has(e.key)) return;
+    e.preventDefault();
+    despachar({ tipo: 'FIN_ANIMACION' });
+    return;
+  }
+  if (/^[0-9]$/.test(e.key)) {
+    e.preventDefault();
+    despachar({ tipo: 'CAJA_CIFRA', cifra: e.key });
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    despachar({ tipo: 'CAJA_BORRAR' });
+  } else if (e.key === 'Enter') {
+    // Sobre "volver" (o un enlace), Enter hace lo suyo; en el resto de la pantalla, prueba o sigue.
+    const foco = document.activeElement;
+    if (foco && foco.closest('[data-accion="volver-portada"], a')) return;
+    e.preventDefault();
+    despachar({ tipo: caja.final !== null ? 'SIGUIENTE' : 'CAJA_PROBAR' });
+  } else if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    despachar({ tipo: 'CAJA_NOTAS' });
+  }
+}
+
+// La caja ante cambios de otra pestaña [15.6.3]: si toma mi partida o la termina, paso a ya-jugado;
+// fuera de la partida, solo se actualiza si está jugada o en curso.
+function sincronizarCaja() {
+  const lc = leerCajaConRespaldo(almacenLocal, almacenSesion);
+  if (lc.disponible) datosCaja = lc.datos;
+  const la = leerCajaArchivoConRespaldo(almacenLocal, almacenSesion);
+  if (la.disponible) datosCajaArchivo = la.datos;
+  const p = estado.pantalla;
+  const { caso, jugado, enCurso } = estado.retos.caja;
+  if (!caso || !['caja', 'portada', 'instrucciones'].includes(p)) return;
+  const registro = partidaCajaGuardada(estado.archivo, caso.fecha);
+  if (!registro) return;
+  if (p === 'caja' && estado.reto === 'caja') {
+    const ajena = registro.sesion !== sesionCaja;
+    if (ajena || (registro.estado === 'terminada' && !terminadaCajaAqui)) {
+      despachar({ tipo: 'OTRA_PESTANA', reto: 'caja', enCurso: resumenPartidaCaja(registro) });
+    }
+    return;
+  }
+  if (registro.estado === 'terminada') {
+    if (!jugado) despachar({ tipo: 'OTRA_PESTANA', reto: 'caja' });
+  } else if (JSON.stringify(resumenPartidaCaja(registro)) !== JSON.stringify(enCurso)) {
+    despachar({ tipo: 'OTRA_PESTANA', reto: 'caja', enCurso: resumenPartidaCaja(registro) });
+  }
+}
+
 // Relee el almacén y reacciona, por reto, a lo que haya hecho otra pestaña [D-51, D-99].
 function sincronizar() {
   const lectura = leer(almacenLocal);
@@ -1456,13 +2036,14 @@ function sincronizar() {
   datos = lectura.datos;
   const lecturaArchivo = leerArchivo(almacenLocal);
   if (lecturaArchivo.disponible) datosArchivo = lecturaArchivo.datos;
+  sincronizarCaja();
   const p = estado.pantalla;
   if (p === 'ya-jugado') {
     renderYaJugado();
     return;
   }
-  if (!['cuenta-atras', 'caso', 'portada', 'instrucciones'].includes(p)) return;
-  for (const reto of RETOS) {
+  if (!['cuenta-atras', 'caso', 'caja', 'portada', 'instrucciones'].includes(p)) return;
+  for (const reto of RETOS_PRUEBAS) {
     const actual = estado.retos[reto];
     if (!actual.caso) continue;
     const registro = partidaGuardada(estado.archivo, reto, actual.caso.fecha);
@@ -1516,7 +2097,7 @@ document.addEventListener('visibilitychange', () => {
 
 if (!enMemoria) {
   window.addEventListener('storage', (e) => {
-    if (e.key !== null && e.key !== CLAVE && e.key !== CLAVE_ARCHIVO) return;
+    if (e.key !== null && ![CLAVE, CLAVE_ARCHIVO, CLAVE_CAJA, CLAVE_CAJA_ARCHIVO].includes(e.key)) return;
     sincronizar();
   });
 }
@@ -1549,6 +2130,23 @@ function situacionDeFila(fila, reto) {
   return { situacion, aciertos: lista.aciertos };
 }
 
+// Estado de la caja en una fila [15.7.5]: lo guardado manda; sin partida, si ese día tiene caja.
+function textoCajaFila(fila) {
+  const dia = datosCaja?.partidas?.[fila.fecha] ?? null;
+  const archivo = datosCajaArchivo?.partidas?.[fila.fecha] ?? null;
+  const lista = estadoEnListaCaja(dia, archivo);
+  let situacion = lista.situacion;
+  if (situacion === 'pendiente' && fila.caja === false) situacion = 'sin-caso';
+  const c = t().casos;
+  let texto;
+  if (situacion === 'jugado') {
+    texto = rellenar(lista.final === 'abierta' ? c.estado_caja_abierta : c.estado_caja_bloqueada, { usados: lista.usados, max: lista.max });
+  } else {
+    texto = textoEstadoLista(situacion, null);
+  }
+  return { situacion, texto };
+}
+
 function crearFila(fila) {
   const li = document.createElement('li');
   const boton = document.createElement('button');
@@ -1565,10 +2163,18 @@ function crearFila(fila) {
   if (!fila.tema) tema.hidden = true;
   const estados = crearSpan('caso-fila-estados', undefined, false);
   for (const reto of RETOS) {
-    const { situacion, aciertos } = situacionDeFila(fila, reto);
+    let situacion;
+    let textoEstado;
+    if (reto === 'caja') {
+      ({ situacion, texto: textoEstado } = textoCajaFila(fila));
+    } else {
+      const s = situacionDeFila(fila, reto);
+      situacion = s.situacion;
+      textoEstado = textoEstadoLista(s.situacion, s.aciertos);
+    }
     const span = crearSpan(
       'caso-fila-estado',
-      rellenar(t().casos.estado_reto, { reto: nombreReto(reto), estado: textoEstadoLista(situacion, aciertos) }),
+      rellenar(t().casos.estado_reto, { reto: nombreReto(reto), estado: textoEstado }),
       false
     );
     span.dataset.retoFila = reto;
@@ -1598,7 +2204,7 @@ function posicionarCasos() {
 
 function abrirCasos() {
   if (estado.pantalla !== 'portada' || modoPrueba || casosAbiertos() || !calendario) return;
-  const filas = listaDeCasos({ calendario, afirmaciones: mesCargado, nHoy });
+  const filas = listaDeCasos({ calendario, afirmaciones: mesCargado, caja: cajaMesCargado, nHoy });
   $('casos-lista').replaceChildren(...filas.map(crearFila));
   $('casos-vacia').hidden = filas.length > 1;
   $('casos').showModal();
@@ -1669,7 +2275,7 @@ function elegirCaso(n) {
 window.addEventListener('popstate', (ev) => {
   if (modoPrueba) return;
   const p = estado.pantalla;
-  const enPartida = ['cuenta-atras', 'caso', 'cargando'].includes(p) || (p === 'error' && estado.error === 'imagenes');
+  const enPartida = ['cuenta-atras', 'caso', 'caja', 'cargando'].includes(p) || (p === 'error' && estado.error === 'imagenes');
   if (enPartida) {
     // La partida en curso no se abandona: se restaura la dirección del caso cargado.
     historia('pushState', nPedido);
@@ -1771,6 +2377,9 @@ function arrancar() {
   datos = lectura.datos;
   marcarAlmacen(lectura.disponible);
   datosArchivo = leerArchivoConRespaldo(almacenLocal, almacenSesion).datos;
+  datosCaja = leerCajaConRespaldo(almacenLocal, almacenSesion).datos;
+  datosCajaArchivo = leerCajaArchivoConRespaldo(almacenLocal, almacenSesion).datos;
+  sesionCaja = sesionAleatoria();
   // Manda la dirección (<html lang> lo pone el generador) [10.3, 10.4.4]. Visitar una dirección no cambia la preferencia.
   const idiomaPagina = idiomaValido(document.documentElement.lang) ? document.documentElement.lang : 'en';
   const lang = decidirLangEnPagina({ idiomaPagina, search: location.search, href: location.href });
@@ -1791,7 +2400,7 @@ function arrancar() {
   const pedido = new URLSearchParams(location.search).get('caso');
   nPedido = !modoPrueba && pedido !== null && /^[1-9]\d{0,5}$/.test(pedido) ? Number(pedido) : null;
   // estadoInicial valida modo, reto e idioma y usa los de por defecto si no valen.
-  estado = estadoInicial({ modo: datos.ajustes.modo, reto: datos.ajustes.reto, idioma });
+  estado = estadoInicial({ modo: datos.ajustes.modo, modoCaja: datosCaja.ajustes.modo, reto: datos.ajustes.reto, idioma });
   // Los textos se pintan antes de mostrar ninguna pantalla: nunca se ven los del otro idioma.
   aplicarIdioma();
   app.dataset.modo = estado.modo;

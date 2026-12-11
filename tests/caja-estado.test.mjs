@@ -429,3 +429,27 @@ test('461 (almacén). el código solo llega al almacén al terminar', () => {
   assert.ok(local.getItem(CLAVE_CAJA).includes('"codigo":"9081"'));
   assert.ok(!local.getItem(CLAVE_CAJA).includes('90817'));
 });
+
+test('465. listaDeCasos lleva la caja del mes cargado (sin descifrar nada)', async () => {
+  const { listaDeCasos } = await import('../js/diario.js');
+  const calendario = { lanzamiento: '2026-11-01', dias: [{ n: 1, tema: { en: 'A', es: 'A' } }, { n: 2, tema: { en: 'B', es: 'B' } }] };
+  const caja = { version: 1, mes: '2026-11', dias: [{ n: 1, clave: CLAVE_K, bloque: BLOQUE }] };
+  const filas = listaDeCasos({ calendario, afirmaciones: null, caja, nHoy: 3 });
+  assert.deepEqual(filas.map((f) => f.caja), [false, false, true]);
+  const otroMes = listaDeCasos({ calendario, caja: { ...caja, mes: '2026-12' }, nHoy: 2 });
+  assert.deepEqual(otroMes.map((f) => f.caja), [null, null]);
+  assert.deepEqual(listaDeCasos({ calendario, nHoy: 1 }).map((f) => f.caja), [null]);
+  assert.ok(!JSON.stringify(filas).includes(BLOQUE));
+});
+
+test('465. caso anterior de la caja: va al archivo y no toca la racha del día', () => {
+  let dia = cajaInicial();
+  let archivo = cajaArchivoInicial();
+  archivo = registrarInicioCaja(archivo, { fecha: '2026-11-02', n: 2, modo: 'facil', sesion: SES });
+  archivo = registrarIntentoCaja(archivo, '2026-11-02', { intento: '1234', pistas: [4, 0, 0], final: 'abierta', codigo: '1234' }, SES);
+  const pc = partidaCajaDeCaso(dia, archivo, '2026-11-02');
+  assert.equal(pc.origen, 'archivo');
+  assert.equal(pc.partida.estado, 'terminada');
+  assert.deepEqual(estadoEnListaCaja(null, pc.partida), { situacion: 'jugado', final: 'abierta', usados: 1, max: 10 });
+  assert.deepEqual(dia, cajaInicial());
+});
