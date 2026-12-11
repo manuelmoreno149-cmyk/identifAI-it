@@ -119,7 +119,8 @@ import {
   datosTarjeta,
   crearPng,
   compartirPng,
-  nombrePng
+  nombrePng,
+  textoCompartirCaja
 } from './compartir.js';
 
 const PRUEBAS_ABIERTAS = false; // Modo prueba [D-71]: poner false antes de la fecha de lanzamiento.
@@ -1727,6 +1728,14 @@ function detenerBucleMedianoche() {
 function partidaActual() {
   const reto = estado.reto;
   const fecha = estado.pantalla === 'resultado' ? estado.fecha : (estado.retos[reto].caso?.fecha ?? fechaCarga);
+  if (reto === 'caja') {
+    // La caja: la partida de sus almacenes (nunca identifaiit.v3); solo números al compartir.
+    const pc = estado.archivo
+      ? partidaCajaDeCaso(datosCaja, datosCajaArchivo, fecha)
+      : (datosCaja?.partidas?.[fecha] ? { partida: datosCaja.partidas[fecha], origen: 'dia' } : null);
+    if (!pc) return null;
+    return { ...pc.partida, reto, fechaISO: fecha, origen: estado.archivo ? pc.origen : 'dia' };
+  }
   const partida = partidaVista(reto, fecha);
   if (!partida) return null;
   const origen = estado.archivo ? (partidaDeCaso(datos, datosArchivo, reto, fecha)?.origen ?? 'archivo') : 'dia';
@@ -1743,14 +1752,22 @@ function datosCompartidos(partida) {
   const deArchivo = partida.origen === 'archivo';
   return {
     deArchivo,
-    racha: deArchivo ? 0 : calcularRacha(datos.retos[partida.reto].partidas, partida.fechaISO),
+    racha: deArchivo
+      ? 0
+      : calcularRacha(partida.reto === 'caja' ? datosCaja.partidas : datos.retos[partida.reto].partidas, partida.fechaISO),
     // desde /es/ o /en/ da la dirección del idioma, sin ?lang= ni ?prueba= [DP-81]
     url: deArchivo ? urlDeCaso(urlDelJuego(), partida.n) : urlDelJuego()
   };
 }
 
 function clavePng(partida) {
-  return [partida.reto, partida.n, estado.idioma, partida.resultados].join('|');
+  const huella = partida.reto === 'caja' ? JSON.stringify([partida.final, partida.pistas]) : partida.resultados;
+  return [partida.reto, partida.n, estado.idioma, huella].join('|');
+}
+
+// Lo que la tarjeta y el texto de la caja necesitan: pistas por intento, nunca cifras [15.8.1].
+function cajaCompartida(partida) {
+  return { final: partida.final, usados: partida.intentos.length, max: CAJA_MODOS[partida.modo].intentos, pistas: partida.pistas };
 }
 
 // Prepara el PNG al entrar en resultado o ya-jugado, para que share vaya pegado al clic [14.3.2].
@@ -1762,7 +1779,20 @@ function prepararPng() {
   try {
     const { deArchivo, racha } = datosCompartidos(partida);
     const imagenes = partida.reto === 'imagenes';
-    datosPng = datosTarjeta({
+    datosPng = partida.reto === 'caja'
+      ? datosTarjeta({
+          reto: 'caja',
+          n: partida.n,
+          fechaTexto: formatearFecha(partida.fechaISO, estado.idioma),
+          nombreModo: nombreModoCaja(partida.modo),
+          caja: cajaCompartida(partida),
+          frases: t().caja.frases,
+          racha,
+          archivo: deArchivo,
+          locale: LOCALES[estado.idioma],
+          textos: t().tarjeta
+        })
+      : datosTarjeta({
       reto: partida.reto,
       n: partida.n,
       fechaTexto: formatearFecha(partida.fechaISO, estado.idioma),
@@ -1804,6 +1834,24 @@ async function compartirTexto(partida) {
   const afirmaciones = partida.reto === 'afirmaciones';
   const { deArchivo, racha, url } = datosCompartidos(partida);
   const g = t().compartir;
+  if (partida.reto === 'caja') {
+    const c = cajaCompartida(partida);
+    const mensajeCaja = textoCompartirCaja({
+      plantilla: deArchivo ? g.plantilla_caja_archivo : g.plantilla_caja,
+      caso: partida.n,
+      modo: nombreModoCaja(partida.modo),
+      estado: c.final === 'abierta' ? t().caja.estado_abierta_texto : t().caja.estado_bloqueada_texto,
+      usados: c.usados,
+      max: c.max,
+      filas: c.pistas,
+      racha,
+      url
+    });
+    const r = await compartir(mensajeCaja);
+    if (r === 'copiado') mostrarAvisoCompartir(t().compartir.copiado);
+    else if (r === 'manual') mostrarCompartirManual(mensajeCaja);
+    return;
+  }
   const plantilla = deArchivo
     ? afirmaciones
       ? g.plantilla_afirmaciones_archivo
@@ -1838,7 +1886,7 @@ async function accionCompartir(boton) {
       return;
     }
     const { deArchivo, url } = datosCompartidos(partida);
-    const texto = rellenar(t().compartir.texto_png, { url });
+    const texto = rellenar(partida.reto === 'caja' ? t().compartir.texto_png_caja : t().compartir.texto_png, { url });
     const resultado = await compartirPng({
       blob,
       nombre: nombrePng({ reto: partida.reto, n: partida.n, archivo: deArchivo }),

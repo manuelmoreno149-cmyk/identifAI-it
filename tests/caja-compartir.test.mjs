@@ -1,0 +1,250 @@
+// Compartir La caja fuerte (criterios 446 a 449 de 15.12).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DISENO, datosTarjeta, dibujarTarjeta, nombrePng, textoCompartirCaja, arribaRegistro } from '../js/compartir.js';
+import { TEXTOS } from '../js/textos.js';
+import { LOCALES, formatearFecha } from '../js/diario.js';
+import { pistas } from '../js/caja.js';
+
+const CODIGO = '90817';
+
+// Pistas de una partida real (código del modo frente a cada intento).
+function pistasDe(codigo, intentos) {
+  return intentos.map((i) => {
+    const p = pistas(codigo, i);
+    return [p.exactas, p.desplazadas, p.ausentes];
+  });
+}
+
+function base(idioma, caja, extra = {}) {
+  return {
+    reto: 'caja',
+    n: 41,
+    fechaTexto: formatearFecha('2026-12-11', idioma),
+    nombreModo: TEXTOS[idioma].caja.modo_normal,
+    caja,
+    frases: TEXTOS[idioma].caja.frases,
+    racha: 3,
+    archivo: false,
+    locale: LOCALES[idioma],
+    textos: TEXTOS[idioma].tarjeta,
+    ...extra
+  };
+}
+
+const ABIERTA_4 = { final: 'abierta', usados: 4, max: 8, pistas: pistasDe('9081', ['5678', '1234', '9018', '9081']) };
+
+test('446. datosTarjeta de la caja (es y en)', () => {
+  const es = datosTarjeta(base('es', ABIERTA_4));
+  assert.equal(es.pestana, 'EXP. 03 · LA CAJA FUERTE · MODO NORMAL');
+  assert.deepEqual(es.sello, { titulo: 'CAJA ABIERTA', estrellas: false, nota: '4/8', color: 'verde' });
+  assert.equal(es.frase, 'TRABAJO COMPLETADO CON ÉXITO');
+  assert.equal(es.tema, null);
+  assert.equal(es.polaroids, null);
+  assert.deepEqual(es.registro, ABIERTA_4.pistas);
+  assert.equal(es.pleno, false);
+  assert.equal(es.paleta, 'normal');
+  assert.equal(es.pie.izquierda, 'RACHA · 3 DÍAS');
+  const en = datosTarjeta(base('en', ABIERTA_4, { nombreModo: TEXTOS.en.caja.modo_normal }));
+  assert.equal(en.pestana, 'FILE 03 · THE SAFE · NORMAL MODE');
+  assert.equal(en.sello.titulo, 'SAFE OPEN');
+  const bloqueada = { final: 'bloqueada', usados: 8, max: 8, pistas: pistasDe('9081', Array(8).fill('1234')) };
+  const b = datosTarjeta(base('es', bloqueada));
+  assert.equal(b.sello.titulo, 'CAJA BLOQUEADA');
+  assert.equal(b.sello.color, 'rojo');
+  assert.equal(b.sello.nota, '8/8');
+  assert.equal(b.frase, 'HA SALTADO LA ALARMA');
+  const dos = datosTarjeta(base('es', { final: 'abierta', usados: 2, max: 8, pistas: pistasDe('9081', ['1234', '9081']) }));
+  assert.equal(dos.pleno, true);
+  assert.equal(dos.paleta, 'pleno');
+  assert.equal(dos.sello.color, 'dorado');
+  assert.equal(dos.sello.estrellas, true);
+  assert.equal(dos.sello.titulo, 'CAJA ABIERTA');
+  // Frases por número de intentos (mismas que en pantalla, D-273)
+  const frase = (usados, max, final = 'abierta') => {
+    const longitud = max === 6 ? 5 : 4;
+    const fila = [0, 0, longitud];
+    const ultima = final === 'abierta' ? [longitud, 0, 0] : fila;
+    const p = [...Array(Math.max(usados - 1, 0)).fill(fila), ultima].slice(0, usados);
+    return datosTarjeta(base('es', { final, usados, max, pistas: p })).frase;
+  };
+  const F = TEXTOS.es.caja.frases.map((x) => x.toLocaleUpperCase('es-ES'));
+  assert.equal(frase(1, 8), F[0]);
+  assert.equal(frase(3, 8), F[1]);
+  assert.equal(frase(5, 8), F[2]);
+  assert.equal(frase(7, 8), F[3]);
+  assert.equal(frase(8, 8), F[4]);
+  assert.equal(frase(6, 6), F[4]);
+  assert.equal(frase(9, 10), F[3]);
+  assert.equal(frase(10, 10), F[4]);
+  // archivo: pie de archivo
+  assert.equal(datosTarjeta(base('es', ABIERTA_4, { archivo: true })).pie.izquierda, TEXTOS.es.tarjeta.archivo);
+});
+
+test('446. datosTarjeta de la caja rechaza datos que no cuadran', () => {
+  const malos = [
+    undefined,
+    { final: 'x', usados: 1, max: 8, pistas: [[4, 0, 0]] },
+    { final: 'abierta', usados: 2, max: 8, pistas: [[4, 0, 0]] },
+    { final: 'abierta', usados: 1, max: 7, pistas: [[4, 0, 0]] },
+    { final: 'abierta', usados: 1, max: 8, pistas: [[3, 0, 0]] },
+    { final: 'abierta', usados: 1, max: 6, pistas: [[4, 0, 0]] },
+    { final: 'abierta', usados: 1, max: 8, pistas: ['9081'] }
+  ];
+  for (const caja of malos) assert.throws(() => datosTarjeta(base('es', caja)), TypeError);
+  assert.throws(() => datosTarjeta(base('es', ABIERTA_4, { frases: undefined })), TypeError);
+});
+
+test('447. la tarjeta no lleva ninguna cifra de los intentos ni del código', () => {
+  const intentos = ['5678', '1234', '9018', '9081'];
+  const caja = { final: 'abierta', usados: 4, max: 8, pistas: pistasDe('9081', intentos) };
+  for (const idioma of ['es', 'en']) {
+    const texto = JSON.stringify(datosTarjeta(base(idioma, caja)));
+    for (const prohibido of ['5678', '9081', '90817', '1234', '9018']) assert.ok(!texto.includes(prohibido), prohibido);
+  }
+  const extremo = { final: 'abierta', usados: 1, max: 6, pistas: pistasDe(CODIGO, [CODIGO]) };
+  assert.ok(!JSON.stringify(datosTarjeta(base('es', extremo))).includes(CODIGO));
+});
+
+// Contexto 2D falso que registra textos, rectángulos y arcos.
+function contextoFalso() {
+  const textos = [];
+  const arcos = [];
+  const llamadas = [];
+  let traslado = { x: 0, y: 0 };
+  const pila = [];
+  const ctx = {
+    font: '',
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    textAlign: 'start',
+    textBaseline: 'alphabetic',
+    measureText: (s) => ({ width: String(s).length * 20 }),
+    fillText: (s) => textos.push(String(s)),
+    fillRect() {},
+    strokeRect() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    closePath() {},
+    arcTo() {},
+    arc: (x, y, r) => arcos.push({ x: x + traslado.x, y: y + traslado.y, r, color: ctx.fillStyle, trazo: ctx.strokeStyle }),
+    fill() {},
+    stroke() {},
+    save: () => pila.push({ ...traslado }),
+    restore: () => {
+      traslado = pila.pop() ?? { x: 0, y: 0 };
+    },
+    translate: (x, y) => {
+      traslado = { x: traslado.x + x, y: traslado.y + y };
+    },
+    rotate() {}
+  };
+  const proxy = new Proxy(ctx, {
+    get(obj, prop) {
+      if (prop in obj) {
+        const v = obj[prop];
+        if (typeof v === 'function' && prop !== 'measureText') {
+          return (...a) => {
+            llamadas.push(prop);
+            return v(...a);
+          };
+        }
+        return v;
+      }
+      if (typeof prop === 'string') {
+        return () => {
+          throw new Error(`método no permitido: ${prop}`);
+        };
+      }
+      return undefined;
+    },
+    set(obj, prop, valor) {
+      obj[prop] = valor;
+      return true;
+    }
+  });
+  return { ctx: proxy, textos, arcos, llamadas };
+}
+
+function dibujar(caja, extra = {}) {
+  const f = contextoFalso();
+  const datos = datosTarjeta(base('es', caja, extra));
+  dibujarTarjeta(f.ctx, datos);
+  return { ...f, datos };
+}
+
+test('448. dibujarTarjeta de la caja: pastillas, columnas y sin cifras de más', () => {
+  // Pastillas: cada una dibuja un arco (● relleno o anillo); ◐ dibuja dos (mitad y anillo).
+  const cuatro = dibujar(ABIERTA_4);
+  const pastillasDe = (arcos) => arcos.filter((a) => a.r === DISENO.registro.pastilla / 2 || a.r === DISENO.registro.pastilla / 2 - DISENO.registro.anillo / 2);
+  const centros = (arcos) => new Set(pastillasDe(arcos).map((a) => `${a.x},${a.y}`));
+  assert.equal(centros(cuatro.arcos).size, 4 * 4);
+  const xs = new Set(pastillasDe(cuatro.arcos).map((a) => a.x));
+  // una columna centrada en 540: 4 pastillas por fila
+  assert.equal(xs.size, 4);
+  assert.ok(Math.abs([...xs].reduce((s, x) => s + x, 0) / xs.size - 540) < 0.001);
+  // al menos una pastilla verde (●)
+  assert.ok(cuatro.arcos.some((a) => a.color === '#4fa173' && a.r === 12));
+  // 7 intentos en Normal: dos columnas (410 y 670)
+  const siete = dibujar({ final: 'abierta', usados: 7, max: 8, pistas: pistasDe('9081', ['1111', '2222', '3333', '4444', '5555', '6666', '9081']) });
+  assert.equal(centros(siete.arcos).size, 7 * 4);
+  const columnas = new Set(pastillasDe(siete.arcos).map((a) => (a.x < 540 ? 'izq' : 'der')));
+  assert.deepEqual([...columnas].sort(), ['der', 'izq']);
+  const izq = pastillasDe(siete.arcos).filter((a) => a.x < 540).map((a) => a.x);
+  assert.ok(Math.abs((Math.min(...izq) + Math.max(...izq)) / 2 - 410) < 0.001);
+  // Extremo: 5 pastillas por fila
+  const extremo = dibujar({ final: 'bloqueada', usados: 6, max: 6, pistas: pistasDe(CODIGO, ['12345', '23456', '34567', '45678', '56789', '67890']) }, { nombreModo: TEXTOS.es.caja.modo_extremo });
+  assert.equal(centros(extremo.arcos).size, 6 * 5);
+  // Ninguna cadena con cifras salvo caso y fecha, nota y racha
+  for (const { textos, datos } of [cuatro, siete, extremo]) {
+    for (const s of textos) {
+      if (!/\d/.test(s)) continue;
+      const permitido = [datos.caso, datos.pestana, datos.sello.nota, datos.pie.izquierda]; // la pestaña lleva el «03» fijo del expediente
+      assert.ok(permitido.includes(s), `cifras en "${s}"`);
+    }
+    assert.ok(!textos.some((s) => s.includes('9081') || s.includes(CODIGO)));
+  }
+  // sin polaroids ni imágenes
+  for (const { llamadas } of [cuatro, siete, extremo]) {
+    for (const prohibida of ['drawImage', 'putImageData', 'createPattern']) assert.ok(!llamadas.includes(prohibida));
+  }
+  assert.equal(arribaRegistro(4), 876 - (4 * 28 + 3 * 6));
+  assert.equal(arribaRegistro(9), 876 - (5 * 28 + 4 * 6));
+});
+
+test('449. textoCompartirCaja: ejemplo exacto de 15.8.3, archivo y nombre del PNG', () => {
+  const filas = [[0, 1, 3], [1, 2, 1], [4, 0, 0]];
+  const es = textoCompartirCaja({
+    plantilla: TEXTOS.es.compartir.plantilla_caja,
+    caso: 41,
+    modo: 'Normal',
+    estado: TEXTOS.es.caja.estado_abierta_texto,
+    usados: 3,
+    max: 8,
+    filas,
+    racha: 2,
+    url: 'https://identifaiit.com/es/'
+  });
+  assert.equal(es, 'identifAI-it La caja fuerte #41\nModo: Normal\nAbierta 3/8\n🟡⚪⚪⚪\n🟢🟡🟡⚪\n🟢🟢🟢🟢\nRacha: 2\nhttps://identifaiit.com/es/');
+  const archivo = textoCompartirCaja({
+    plantilla: TEXTOS.en.compartir.plantilla_caja_archivo,
+    caso: 2,
+    modo: 'Extreme',
+    estado: TEXTOS.en.caja.estado_bloqueada_texto,
+    usados: 1,
+    max: 6,
+    filas: [[1, 1, 3]],
+    racha: 9,
+    url: 'https://identifaiit.com/en/?caso=2'
+  });
+  assert.equal(archivo, 'identifAI-it The Safe #2 (archive)\nMode: Extreme\nLocked 1/6\n🟢🟡⚪⚪⚪\nhttps://identifaiit.com/en/?caso=2');
+  assert.ok(!archivo.includes('Streak'));
+  assert.equal(nombrePng({ reto: 'caja', n: 41, archivo: false }), 'identifaiit-caja-41.png');
+  assert.equal(nombrePng({ reto: 'caja', n: 2, archivo: true }), 'identifaiit-caja-2-archivo.png');
+  assert.equal(TEXTOS.es.compartir.texto_png_caja, '¿Puedes abrirla? {url}');
+  assert.equal(TEXTOS.en.compartir.texto_png_caja, 'Can you crack it? {url}');
+});
