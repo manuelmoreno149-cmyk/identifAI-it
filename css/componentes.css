@@ -5348,6 +5348,16 @@
   font-size: clamp(0.8125rem, calc(var(--alto-fila) * 0.5), 1rem);
 }
 
+/* Movil (< 600 px): dos columnas no dejan sitio a las cifras; una sola columna */
+@media (max-width: 599px) {
+  #resultado-registro {
+    --alto-fila: clamp(20px, 3.2dvh, 28px);
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 15rem);
+    grid-auto-flow: row;
+  }
+}
+
 /* Con las estadisticas de la caja (solo hoy), cuatro columnas de cifras */
 #app[data-reto="caja"] #resultado-rachas:has(#resultado-abiertas:not([hidden])) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
