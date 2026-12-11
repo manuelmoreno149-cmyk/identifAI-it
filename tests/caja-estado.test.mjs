@@ -33,11 +33,14 @@ import {
   conAjustesCaja
 } from '../js/almacen.js';
 
-const CODIGO = '90817';
+// Códigos de prueba (3.4b): 4 cifras para Fácil y Normal, 5 para Extremo, sin relación entre ellos.
+const CODIGO4 = '9081';
+const CODIGO = '52907';
 const CLAVE_K = 'q7Zr0xKc';
 const N = 41;
+const BLOQUE4 = ofuscarCodigo(CODIGO4, CLAVE_K, N, () => 0.37);
 const BLOQUE = ofuscarCodigo(CODIGO, CLAVE_K, N, () => 0.37);
-const CASO_CAJA = { n: N, fecha: '2026-12-11', tema: { en: 'Dogs', es: 'Perros' }, clave: CLAVE_K, bloque: BLOQUE };
+const CASO_CAJA = { n: N, fecha: '2026-12-11', tema: { en: 'Dogs', es: 'Perros' }, clave: CLAVE_K, bloque4: BLOQUE4, bloque5: BLOQUE };
 
 function ir(estado, ...eventos) {
   return eventos.reduce((e, ev) => transicion(e, typeof ev === 'string' ? { tipo: ev } : ev), estado);
@@ -89,7 +92,11 @@ test('442. CARGADO: solo caja → portada con reto caja; ninguno → sin-casos',
   const solo = ir(estadoInicial({ reto: 'imagenes' }), cargado());
   assert.equal(solo.pantalla, 'portada');
   assert.equal(solo.reto, 'caja');
-  assert.equal(solo.bloque, BLOQUE);
+  assert.equal(solo.bloque, null); // [3.4b] el bloque lo pone EMPEZAR o la reanudación
+  assert.equal(enCaja('extremo').bloque, BLOQUE);
+  assert.equal(enCaja('normal').bloque, BLOQUE4);
+  assert.equal(enCaja('facil').bloque, BLOQUE4);
+  assert.equal(ir(enCaja('normal'), 'VOLVER_PORTADA').bloque, null);
   assert.equal(solo.pruebas, null);
   const nada = ir(estadoInicial({}), cargado({ caja: null }));
   assert.equal(nada.pantalla, 'sin-casos');
@@ -115,6 +122,7 @@ test('442. ABRIR_RETO caja: instrucciones, ya-jugado o caja reanudada; mensaje n
   assert.equal(reanudada.caja.entrada, '');
   assert.equal(reanudada.caja.notasActivas, false);
   assert.equal(reanudada.caja.animacion, null);
+  assert.equal(reanudada.bloque, BLOQUE);
 });
 
 test('442. ELEGIR_MODO y EMPEZAR en la caja', () => {
@@ -152,18 +160,18 @@ test('437/442. eventos CAJA_* sobre el estado', () => {
 
 test('438. sin fuga en el estado: 7 fallos en Normal y bloqueo con 4 cifras', () => {
   let e = enCaja('normal');
-  const fallos = ['1111', '2222', '3333', '4444', '5555', '6666', '7777'];
+  const fallos = ['0123', '1234', '2345', '3456', '4567', '5678', '6789'];
   for (const intento of fallos) {
     e = ir(teclear(e, intento), 'CAJA_PROBAR');
     assert.equal(e.caja.animacion, 'fallo');
     assert.equal(e.caja.codigo, null);
-    for (const fuga of ['9081', '90817']) assert.ok(!sinOfuscado(e).includes(fuga), `fuga tras ${intento}`);
+    for (const fuga of [CODIGO4, CODIGO]) assert.ok(!sinOfuscado(e).includes(fuga), `fuga tras ${intento}`);
     e = ir(e, 'FIN_ANIMACION');
     assert.equal(e.caja.animacion, null);
-    for (const fuga of ['9081', '90817']) assert.ok(!sinOfuscado(e).includes(fuga));
+    for (const fuga of [CODIGO4, CODIGO]) assert.ok(!sinOfuscado(e).includes(fuga));
   }
   // Durante la animación, las teclas no hacen nada
-  const animando = ir(teclear(e, '000'), { tipo: 'CAJA_CIFRA', cifra: '0' }, 'CAJA_PROBAR');
+  const animando = ir(teclear(e, '135'), { tipo: 'CAJA_CIFRA', cifra: '7' }, 'CAJA_PROBAR');
   assert.equal(animando.caja.final, 'bloqueada');
   assert.equal(animando.caja.codigo, '9081');
   assert.equal(ir(animando, { tipo: 'CAJA_CIFRA', cifra: '1' }), animando);
@@ -185,7 +193,7 @@ test('438. Extremo: al abrir, código de 5 cifras', () => {
 });
 
 test('442. bloque que no se descifra → error de calendario', () => {
-  let e = ir(estadoInicial({}), cargado({ caja: { ...CASO_CAJA, bloque: 'A'.repeat(86) + '==' } }), { tipo: 'ABRIR_RETO', reto: 'caja' }, { tipo: 'EMPEZAR', fecha: '2026-12-11' });
+  let e = ir(estadoInicial({}), cargado({ caja: { ...CASO_CAJA, bloque4: 'A'.repeat(86) + '==' } }), { tipo: 'ABRIR_RETO', reto: 'caja' }, { tipo: 'EMPEZAR', fecha: '2026-12-11' });
   e = ir(teclear(e, '1234'), 'CAJA_PROBAR');
   assert.equal(e.pantalla, 'error');
   assert.equal(e.error, 'calendario');
@@ -194,16 +202,16 @@ test('442. bloque que no se descifra → error de calendario', () => {
 
 test('442. VOLVER_PORTADA desde la caja conserva la partida en curso', () => {
   let e = enCaja();
-  e = ir(teclear(e, '1122'), 'CAJA_PROBAR', 'FIN_ANIMACION', 'CAJA_NOTAS', { tipo: 'CAJA_CIFRA', cifra: '3' });
+  e = ir(teclear(e, '1352'), 'CAJA_PROBAR', 'FIN_ANIMACION', 'CAJA_NOTAS', { tipo: 'CAJA_CIFRA', cifra: '3' });
   e = teclear(ir(e, 'CAJA_NOTAS'), '56');
   const p = ir(e, 'VOLVER_PORTADA');
   assert.equal(p.pantalla, 'portada');
   assert.equal(p.caja, null);
-  assert.deepEqual(p.retos.caja.enCurso, { modo: 'normal', intentos: ['1122'], pistas: [e.caja.pistas[0]], notas: '0001000000' });
+  assert.deepEqual(p.retos.caja.enCurso, { modo: 'normal', intentos: ['1352'], pistas: [e.caja.pistas[0]], notas: '0001000000' });
   assert.equal(p.retos.caja.jugado, false);
   const r = ir(p, { tipo: 'ABRIR_RETO', reto: 'caja' });
   assert.equal(r.pantalla, 'caja');
-  assert.deepEqual(r.caja.intentos, ['1122']);
+  assert.deepEqual(r.caja.intentos, ['1352']);
   assert.equal(r.caja.entrada, '');
   assert.equal(r.caja.notas, '0001000000');
 });
@@ -416,7 +424,7 @@ test('461 (almacén). el código solo llega al almacén al terminar', () => {
   const sesion = almacenMemoria();
   let e = enCaja('normal');
   let mem = actualizarCaja((d) => conPartida(d), null, local, sesion).datos;
-  for (const intento of ['1111', '2222', '9080']) {
+  for (const intento of ['1234', '5678', '9083']) {
     e = ir(teclear(e, intento), 'CAJA_PROBAR');
     const [ex, de, au] = e.caja.pistas.at(-1);
     mem = actualizarCaja((d) => registrarIntentoCaja(d, FECHA, { intento, pistas: [ex, de, au], final: e.caja.final, codigo: e.caja.codigo }, SES), mem, local, sesion).datos;
@@ -427,19 +435,20 @@ test('461 (almacén). el código solo llega al almacén al terminar', () => {
   assert.deepEqual(pistas('9081', '9081'), { exactas: 4, desplazadas: 0, ausentes: 0 });
   actualizarCaja((d) => registrarIntentoCaja(d, FECHA, { intento: '9081', pistas: e.caja.pistas.at(-1), final: e.caja.final, codigo: e.caja.codigo }, SES), mem, local, sesion);
   assert.ok(local.getItem(CLAVE_CAJA).includes('"codigo":"9081"'));
-  assert.ok(!local.getItem(CLAVE_CAJA).includes('90817'));
+  assert.ok(!local.getItem(CLAVE_CAJA).includes(CODIGO));
 });
 
 test('465. listaDeCasos lleva la caja del mes cargado (sin descifrar nada)', async () => {
   const { listaDeCasos } = await import('../js/diario.js');
   const calendario = { lanzamiento: '2026-11-01', dias: [{ n: 1, tema: { en: 'A', es: 'A' } }, { n: 2, tema: { en: 'B', es: 'B' } }] };
-  const caja = { version: 1, mes: '2026-11', dias: [{ n: 1, clave: CLAVE_K, bloque: BLOQUE }] };
+  const caja = { version: 2, mes: '2026-11', dias: [{ n: 1, clave: CLAVE_K, bloque4: BLOQUE4, bloque5: BLOQUE }] };
   const filas = listaDeCasos({ calendario, afirmaciones: null, caja, nHoy: 3 });
   assert.deepEqual(filas.map((f) => f.caja), [false, false, true]);
   const otroMes = listaDeCasos({ calendario, caja: { ...caja, mes: '2026-12' }, nHoy: 2 });
   assert.deepEqual(otroMes.map((f) => f.caja), [null, null]);
   assert.deepEqual(listaDeCasos({ calendario, nHoy: 1 }).map((f) => f.caja), [null]);
   assert.ok(!JSON.stringify(filas).includes(BLOQUE));
+  assert.ok(!JSON.stringify(filas).includes(BLOQUE4));
 });
 
 test('465. caso anterior de la caja: va al archivo y no toca la racha del día', () => {
@@ -450,6 +459,6 @@ test('465. caso anterior de la caja: va al archivo y no toca la racha del día',
   const pc = partidaCajaDeCaso(dia, archivo, '2026-11-02');
   assert.equal(pc.origen, 'archivo');
   assert.equal(pc.partida.estado, 'terminada');
-  assert.deepEqual(estadoEnListaCaja(null, pc.partida), { situacion: 'jugado', final: 'abierta', usados: 1, max: 10 });
+  assert.deepEqual(estadoEnListaCaja(null, pc.partida), { situacion: 'jugado', final: 'abierta', usados: 1, max: 12 });
   assert.deepEqual(dia, cajaInicial());
 });

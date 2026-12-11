@@ -17,7 +17,10 @@ import {
   desofuscarAfirmacion,
   desofuscarAclaracion
 } from '../js/diario.js';
-import { desofuscarCodigo, codigoDeModo } from '../js/caja.js';
+import { desofuscarCodigo } from '../js/caja.js';
+
+// Provisional hasta la tarea 186 (3.4b): js/caja.js ya no exporta codigoDeModo.
+const codigoDeModo = (codigo) => (typeof codigo === 'string' ? codigo.slice(0, 4) : null);
 import { contienePalabraProhibida, analizarAnunciosActivos } from './temas.mjs';
 import { leerCajas } from './caja.mjs';
 

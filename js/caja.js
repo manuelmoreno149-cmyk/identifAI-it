@@ -1,6 +1,8 @@
-// La caja fuerte: lógica pura del tercer reto [spec 15.5.1, D-264 a D-268].
+// La caja fuerte: lógica pura del tercer reto [spec 15.5.1, D-264 a D-268; 3.4b, D-290 a D-298].
 // Todas las funciones son puras salvo cargarCaja. El código en claro solo vive en
 // variables locales de aplicarIntento y solo sale de ella con la partida terminada.
+// Cada día tiene dos códigos con todas las cifras distintas (4 cifras: Fácil y Normal;
+// 5 cifras: Extremo); el juego solo descifra el del modo de la partida (bloqueDeModo).
 import {
   ofuscarBloque,
   desofuscarBloque,
@@ -12,17 +14,16 @@ import {
 } from './diario.js';
 
 export const CAJA_MODOS = Object.freeze({
-  facil: Object.freeze({ longitud: 4, intentos: 10 }),
+  facil: Object.freeze({ longitud: 4, intentos: 12 }),
   normal: Object.freeze({ longitud: 4, intentos: 8 }),
   extremo: Object.freeze({ longitud: 5, intentos: 6 }),
 });
 export const MODO_CAJA_POR_DEFECTO = 'normal';
-export const CODIGO_LARGO = 5;
 export const CAJA_BLOQUE = 64;
 export const CAJA_CARPETA = 'data/caja/';
+export const VERSION_DATOS_CAJA = 2;
 export const ANIMACION_MS = Object.freeze({ fallo: 1200, abierta: 2000, bloqueada: 2000 });
 
-const RE_CODIGO = /^\d{5}$/;
 const RE_CLAVE_CAJA = /^[A-Za-z0-9+/]{8}$/;
 const RE_BLOQUE_CAJA = /^[A-Za-z0-9+/]{86}==$/;
 const RE_NOTAS = /^[012]{10}$/;
@@ -41,7 +42,23 @@ export function modoCajaValido(modo) {
   return typeof modo === 'string' && Object.hasOwn(CAJA_MODOS, modo);
 }
 
-// ---- Pistas [15.3] ----
+// true si `cadena` son exactamente `longitud` cifras sin repetir [D-290].
+export function cifrasDistintas(cadena, longitud) {
+  return (
+    typeof cadena === 'string' &&
+    Number.isInteger(longitud) &&
+    longitud >= 1 &&
+    cadena.length === longitud &&
+    /^\d+$/.test(cadena) &&
+    new Set(cadena).size === longitud
+  );
+}
+
+function longitudValida(longitud) {
+  return longitud === 4 || longitud === 5;
+}
+
+// ---- Pistas [15.3] (sin cambios en la 3.4b: admite cifras repetidas) ----
 export function pistas(codigo, intento) {
   if (
     typeof codigo !== 'string' ||
@@ -68,48 +85,54 @@ export function pistas(codigo, intento) {
   return { exactas, desplazadas, ausentes: largo - exactas - desplazadas };
 }
 
-export function codigoDeModo(codigo, modo) {
-  if (typeof codigo !== 'string' || !RE_CODIGO.test(codigo) || !modoCajaValido(modo)) return null;
-  return codigo.slice(0, CAJA_MODOS[modo].longitud);
+// Bloque ofuscado del modo: bloque4 en Fácil y Normal, bloque5 en Extremo [D-294].
+// Sustituye a codigoDeModo: el bloque del otro modo nunca llega a aplicarIntento.
+export function bloqueDeModo(caso, modo) {
+  if (!esObjeto(caso) || !modoCajaValido(modo)) return null;
+  const bloque = CAJA_MODOS[modo].longitud === 4 ? caso.bloque4 : caso.bloque5;
+  return typeof bloque === 'string' ? bloque : null;
 }
 
-// ---- Ofuscación [15.2.2]: bloques genéricos de diario.js ----
-function semillaCaja(clave, n) {
-  return `${clave}|${n}|caja`;
+// ---- Ofuscación [15.2.2]: bloques genéricos de diario.js, semillas caja4 y caja5 ----
+function semillaCaja(clave, n, longitud) {
+  return `${clave}|${n}|caja${longitud}`;
 }
 
 export function ofuscarCodigo(codigo, clave, n, aleatorio = Math.random) {
-  if (typeof codigo !== 'string' || !RE_CODIGO.test(codigo)) {
-    throw new TypeError('El código debe tener 5 cifras');
+  const longitud = typeof codigo === 'string' ? codigo.length : 0;
+  if (!longitudValida(longitud) || !cifrasDistintas(codigo, longitud)) {
+    throw new TypeError('El código debe tener 4 o 5 cifras distintas');
   }
   const bytes = Uint8Array.from(codigo, (c) => c.charCodeAt(0));
-  return ofuscarBloque(bytes, semillaCaja(clave, n), CAJA_BLOQUE, aleatorio);
+  return ofuscarBloque(bytes, semillaCaja(clave, n, longitud), CAJA_BLOQUE, aleatorio);
 }
 
-// Nunca lanza: null si el contenido no es exactamente /^\d{5}$/.
-export function desofuscarCodigo(bloque, clave, n) {
+// Nunca lanza: null si `longitud` no es 4 ni 5 o si el contenido no son exactamente
+// `longitud` cifras distintas.
+export function desofuscarCodigo(bloque, clave, n, longitud) {
+  if (!longitudValida(longitud)) return null;
   try {
-    const bytes = desofuscarBloque(bloque, semillaCaja(clave, n), CAJA_BLOQUE);
-    if (bytes === null || bytes.length !== CODIGO_LARGO) return null;
+    const bytes = desofuscarBloque(bloque, semillaCaja(clave, n, longitud), CAJA_BLOQUE);
+    if (bytes === null || bytes.length !== longitud) return null;
     const codigo = String.fromCharCode(...bytes);
-    return RE_CODIGO.test(codigo) ? codigo : null;
+    return cifrasDistintas(codigo, longitud) ? codigo : null;
   } catch {
     return null;
   }
 }
 
-// ---- Datos mensuales [15.2.1, 15.2.3] ----
+// ---- Datos mensuales [15.2.1, 15.2.3] (versión 2) ----
 export function rutaCaja(mes) {
   return typeof mes === 'string' && MES_PATRON.test(mes) ? `${CAJA_CARPETA}${mes}.json` : null;
 }
 
 export function cajaVacia(mes) {
-  return { version: 1, mes, dias: [] };
+  return { version: VERSION_DATOS_CAJA, mes, dias: [] };
 }
 
 export function validarCaja(obj, mes) {
   if (!esObjeto(obj) || !mismasClaves(obj, ['version', 'mes', 'dias'])) return false;
-  if (obj.version !== 1) return false;
+  if (obj.version !== VERSION_DATOS_CAJA) return false;
   if (typeof obj.mes !== 'string' || !MES_PATRON.test(obj.mes)) return false;
   if (mes !== undefined && obj.mes !== mes) return false;
   if (!Array.isArray(obj.dias) || obj.dias.length < 1) return false;
@@ -117,14 +140,16 @@ export function validarCaja(obj, mes) {
   return obj.dias.every(
     (dia, k) =>
       esObjeto(dia) &&
-      mismasClaves(dia, ['n', 'clave', 'bloque']) &&
+      mismasClaves(dia, ['n', 'clave', 'bloque4', 'bloque5']) &&
       Number.isInteger(dia.n) &&
       dia.n >= 1 &&
       dia.n === primero + k &&
       typeof dia.clave === 'string' &&
       RE_CLAVE_CAJA.test(dia.clave) &&
-      typeof dia.bloque === 'string' &&
-      RE_BLOQUE_CAJA.test(dia.bloque),
+      typeof dia.bloque4 === 'string' &&
+      RE_BLOQUE_CAJA.test(dia.bloque4) &&
+      typeof dia.bloque5 === 'string' &&
+      RE_BLOQUE_CAJA.test(dia.bloque5),
   );
 }
 
@@ -134,7 +159,13 @@ export function cajaDeNumero(datos, lanzamiento, n) {
   if (mes === null || datos.mes !== mes) return null;
   const dia = datos.dias.find((d) => d && d.n === n);
   if (!dia) return null;
-  return { n: dia.n, fecha: fechaDelDia(lanzamiento ?? FECHA_BASE_PRUEBA, n), clave: dia.clave, bloque: dia.bloque };
+  return {
+    n: dia.n,
+    fecha: fechaDelDia(lanzamiento ?? FECHA_BASE_PRUEBA, n),
+    clave: dia.clave,
+    bloque4: dia.bloque4,
+    bloque5: dia.bloque5,
+  };
 }
 
 export async function cargarCaja(mes, pedir = fetch, raiz = null) {
@@ -161,8 +192,10 @@ export function partidaCajaNueva(modo) {
     entrada: '',
     notas: NOTAS_VACIAS,
     notasActivas: false,
+    aviso: null,
     animacion: null,
     final: null,
+    cierre: null,
     codigo: null,
   };
 }
@@ -182,13 +215,13 @@ export function reanudarCaja({ modo, intentos, pistas: lista, notas } = {}) {
   const nueva = partidaCajaNueva(modo);
   if (!modoCajaValido(modo)) return nueva;
   const { longitud, max } = nueva;
-  const reCifras = new RegExp(`^\\d{${longitud}}$`);
   if (
     !Array.isArray(intentos) ||
     !Array.isArray(lista) ||
     intentos.length !== lista.length ||
     intentos.length >= max ||
-    !intentos.every((x) => typeof x === 'string' && reCifras.test(x)) ||
+    !intentos.every((x) => cifrasDistintas(x, longitud)) ||
+    new Set(intentos).size !== intentos.length ||
     !lista.every((p) => pistaValida(p, longitud)) ||
     typeof notas !== 'string' ||
     !RE_NOTAS.test(notas)
@@ -206,17 +239,24 @@ function enJuego(caja) {
   return esObjeto(caja) && caja.animacion === null && caja.final === null;
 }
 
-// Descifra, recorta al modo, calcula pistas y decide final y animación.
-// null si el bloque no se descifra. El código solo se devuelve con final.
+// `bloque` es SOLO el del modo de la partida (estado.bloque). Lo descifra, calcula las pistas
+// y decide final y animación. null si el bloque no se descifra. El código solo se devuelve
+// con final. Mismo objeto si la entrada no tiene `longitud` cifras distintas o ya se probó.
 export function aplicarIntento(caja, { clave, bloque, n } = {}) {
-  if (!enJuego(caja) || typeof caja.entrada !== 'string' || caja.entrada.length !== caja.longitud) return caja;
-  const completo = desofuscarCodigo(bloque, clave, n);
-  const codigo = codigoDeModo(completo, caja.modo);
-  if (codigo === null || codigo.length !== caja.longitud) return null;
+  if (
+    !enJuego(caja) ||
+    !Array.isArray(caja.intentos) ||
+    !cifrasDistintas(caja.entrada, caja.longitud) ||
+    caja.intentos.includes(caja.entrada)
+  ) {
+    return caja;
+  }
+  const codigo = desofuscarCodigo(bloque, clave, n, caja.longitud);
+  if (codigo === null) return null;
   const p = pistas(codigo, caja.entrada);
   const intentos = [...caja.intentos, caja.entrada];
   const lista = [...caja.pistas, [p.exactas, p.desplazadas, p.ausentes]];
-  const siguiente = { ...caja, intentos, pistas: lista, entrada: '' };
+  const siguiente = { ...caja, intentos, pistas: lista, entrada: '', aviso: null };
   if (p.exactas === caja.longitud) return { ...siguiente, final: 'abierta', animacion: 'abierta', codigo };
   if (intentos.length >= caja.max) return { ...siguiente, final: 'bloqueada', animacion: 'bloqueada', codigo };
   return { ...siguiente, animacion: 'fallo' };
@@ -232,23 +272,41 @@ export function transicionCaja(caja, evento, datos = {}) {
       const { cifra } = evento;
       if (!enJuego(caja) || typeof cifra !== 'string' || !/^\d$/.test(cifra)) return caja;
       if (caja.notasActivas) {
+        // Con notas, la cifra cicla su nota aunque esté en la entrada [D-296].
         const i = Number(cifra);
-        return { ...caja, notas: caja.notas.slice(0, i) + cicloNota(caja.notas[i]) + caja.notas.slice(i + 1) };
+        const notas = caja.notas.slice(0, i) + cicloNota(caja.notas[i]) + caja.notas.slice(i + 1);
+        return { ...caja, notas, aviso: null };
       }
-      return caja.entrada.length < caja.longitud ? { ...caja, entrada: caja.entrada + cifra } : caja;
+      // Cifra ya usada en el intento actual: tecla desactivada, mismo objeto [D-290, D-296].
+      if (caja.entrada.includes(cifra)) return caja;
+      if (caja.entrada.length >= caja.longitud) return caja;
+      return { ...caja, entrada: caja.entrada + cifra, aviso: null };
     }
     case 'CAJA_BORRAR':
       if (!enJuego(caja) || caja.entrada === '') return caja;
-      return { ...caja, entrada: caja.entrada.slice(0, -1) };
+      return { ...caja, entrada: caja.entrada.slice(0, -1), aviso: null };
     case 'CAJA_NOTAS':
       if (!enJuego(caja)) return caja;
-      return { ...caja, notasActivas: !caja.notasActivas };
+      return { ...caja, notasActivas: !caja.notasActivas, aviso: null };
     case 'CAJA_PROBAR':
       if (!enJuego(caja) || caja.entrada.length !== caja.longitud) return caja;
+      // Código ya probado: no gasta intento ni descifra nada; solo avisa [D-297].
+      if (Array.isArray(caja.intentos) && caja.intentos.includes(caja.entrada)) {
+        return caja.aviso === 'repetido' ? caja : { ...caja, aviso: 'repetido' };
+      }
       return aplicarIntento(caja, datos);
     default:
       return caja;
   }
+}
+
+// Teclas que main.js pinta con aria-disabled: '1' si la cifra está en la entrada, la
+// partida está en juego y las notas no están activas [D-296]. Índice = cifra.
+export function teclasUsadas(caja) {
+  if (!enJuego(caja) || caja.notasActivas || typeof caja.entrada !== 'string') return NOTAS_VACIAS;
+  let usadas = '';
+  for (let d = 0; d < 10; d++) usadas += caja.entrada.includes(String(d)) ? '1' : '0';
+  return usadas;
 }
 
 // ---- Resultado y estadísticas ----
@@ -257,7 +315,9 @@ export function intentoVisible(caja) {
   return Math.min(caja.intentos.length + 1, caja.max);
 }
 
-export function fraseCaja({ final, usados, max }) {
+// Índice 0..6 de caja.frases; 6 = cerrada a medianoche ("Se acabó el turno") [D-298].
+export function fraseCaja({ final, usados, max, cierre = null }) {
+  if (final === 'bloqueada' && cierre === 'medianoche') return 6;
   if (final !== 'abierta') return 5;
   if (usados === 1) return 0;
   if (usados === max) return 4;

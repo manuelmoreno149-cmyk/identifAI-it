@@ -10,6 +10,7 @@ import {
 import {
   CAJA_MODOS,
   MODO_CAJA_POR_DEFECTO,
+  bloqueDeModo,
   modoCajaValido,
   partidaCajaNueva,
   reanudarCaja,
@@ -163,7 +164,7 @@ export function estadoInicial({ modo, modoCaja, reto, idioma } = {}) {
     textos: null,
     clave: null,
     fichas: null,
-    bloque: null, // copia ofuscada del código de la caja (solo con reto 'caja')
+    bloque: null, // solo el bloque ofuscado del modo de la partida de la caja (bloqueDeModo) [D-294]
     caja: null, // partida de la caja (pantallas caja, resultado y ya-jugado de la caja) [15.4.2]
     indice: 0,
     resultados: '-----',
@@ -185,7 +186,7 @@ function copiarCaso(retos, reto) {
     return { n: null, tema: null, pruebas: imagenes ? [] : null, textos: null, clave: null, fichas: null, bloque: null };
   }
   if (reto === 'caja') {
-    return { n: caso.n, tema: caso.tema ?? null, pruebas: null, textos: null, clave: caso.clave, fichas: null, bloque: caso.bloque };
+    return { n: caso.n, tema: caso.tema ?? null, pruebas: null, textos: null, clave: caso.clave, fichas: null, bloque: null };
   }
   return {
     n: caso.n,
@@ -291,7 +292,8 @@ export function transicion(estado, evento) {
       if (evento.reto === 'caja' && estado.retos.caja.enCurso) {
         // Partida en curso: se reanuda sin pasar por las instrucciones [15.4.3, DP-132].
         const caja = reanudarCaja(estado.retos.caja.enCurso);
-        return { ...base, pantalla: 'caja', caja, fecha: estado.retos.caja.caso.fecha ?? null };
+        const bloque = bloqueDeModo(estado.retos.caja.caso, caja.modo);
+        return { ...base, pantalla: 'caja', caja, bloque, fecha: estado.retos.caja.caso.fecha ?? null };
       }
       return { ...base, pantalla: 'instrucciones', indice: 0, resultados: '-----' };
     }
@@ -318,7 +320,8 @@ export function transicion(estado, evento) {
         // la empezó mientras se leían las instrucciones, se reanuda esa [D-283].
         const enCurso = estado.retos.caja.enCurso;
         const caja = enCurso ? reanudarCaja(enCurso) : partidaCajaNueva(estado.modoCaja);
-        return { ...estado, ...LIMPIO, pantalla: 'caja', caja, fecha: evento.fecha ?? null };
+        const bloque = bloqueDeModo(caso, caja.modo);
+        return { ...estado, ...LIMPIO, pantalla: 'caja', caja, bloque, fecha: evento.fecha ?? null };
       }
       // Fact or Fake: sin modos ni cuenta atrás; main.js guarda la partida en_curso antes de pintar [D-100].
       return {

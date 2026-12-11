@@ -9,7 +9,10 @@ import path from 'node:path';
 import { randomInt, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MES_PATRON, mesDeNumero } from '../js/diario.js';
-import { ofuscarCodigo, validarCaja, CODIGO_LARGO, CAJA_CARPETA } from '../js/caja.js';
+import { ofuscarCodigo, validarCaja, CAJA_CARPETA } from '../js/caja.js';
+
+// Provisional hasta la tarea 180 (3.4b): js/caja.js ya no exporta CODIGO_LARGO.
+const CODIGO_LARGO = 5;
 import { leerAfirmacionesMensuales } from './afirmaciones.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
