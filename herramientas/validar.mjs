@@ -354,14 +354,12 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       if (mesDeReto('caja', d.n) !== m[1]) error(`${ruta}: la caja ${d.n} no pertenece a ese mes.`);
       if (nsCaja.has(d.n)) error(`La caja ${d.n} está en más de un archivo de data/caja/.`);
       nsCaja.add(d.n);
-      // Las comprobaciones del archivo público (tarea 197) siguen indexadas por el número de día de los casos.
-      const nDia = numeroDelDia(fechaDeReto('caja', d.n), lanzamiento);
       // [3.4b] Cada bloque se descifra a su longitud con todas las cifras distintas (desofuscarCodigo da null si no).
       const c4 = desofuscarCodigo(d.bloque4, d.clave, d.n, 4);
       const c5 = desofuscarCodigo(d.bloque5, d.clave, d.n, 5);
       if (c4 === null) error(`Día ${d.n}: el código de 4 cifras no es válido o repite cifras (${ruta}).`);
       if (c5 === null) error(`Día ${d.n}: el código de 5 cifras no es válido o repite cifras (${ruta}).`);
-      if (c4 !== null && c5 !== null) codigosCaja.set(nDia, { c4, c5 });
+      if (c4 !== null && c5 !== null) codigosCaja.set(d.n, { c4, c5 });
     }
   }
   // [3.4b] Aviso: dos sorteos independientes casi nunca dan el de 4 igual al principio del de 5 (1 de cada 5 040 días).
@@ -523,7 +521,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
   }
   if (mapa && entradas) {
     // Días de archivo que no deberían existir todavía (o sin lanzamiento) [324].
-    const archivables = new Set(diasArchivables({ calendario, meses: entradas.meses, cajas: entradas.cajas, ahoraMs }).map((d) => d.n));
+    const archivables = new Set(diasArchivables({ calendario, meses: entradas.meses, ahoraMs }).map((d) => d.n));
     const diasFuera = new Set(); // carpetas de día de más
     for (const [idioma, carpeta, patron] of DIRS_DIAS) {
       for (const nombre of listar(idioma + '/' + carpeta)) {
@@ -568,76 +566,63 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     }
     for (const a of avisosMeta(publicado)) aviso(a);
 
-    // ---------- La caja fuerte en lo publicado [15.10.2, puntos 3 y 4, y avisos; D-278] ----------
-    // Comprobaciones estructurales; una coincidencia de texto solo es un aviso. Nunca se escribe un código en los mensajes.
-    const archivadosEnDisco = new Set();
-    for (const [idioma, carpeta, patron] of DIRS_DIAS) {
-      for (const nombre of listar(idioma + '/' + carpeta)) {
-        const m = patron.exec(nombre);
-        if (m && archivables.has(Number(m[1])) && existsSync(p(idioma, carpeta, nombre, 'index.html'))) archivadosEnDisco.add(Number(m[1]));
-      }
-    }
+    // ---------- La caja fuerte en lo publicado [16.9.4, puntos 4 a 6] ----------
+    // Una sola página por idioma con una fila por caja terminada. Nunca se escribe un código en los mensajes.
+    const ultimoCaja = sumarDias(fechaMadrid(ahoraMs), -1);
+    const terminadasCaja = [...codigosCaja.keys()].filter((n) => { const fc = fechaDeReto('caja', n); return fc !== null && fc <= ultimoCaja; }).sort((x, y) => y - x);
+    const noTerminadas = [...codigosCaja].filter(([n]) => !terminadasCaja.includes(n));
     const publicadosCaja = ['index.html', '404.html', 'sitemap.xml', ...Object.values(ARCHIVOS_CREDITOS_REDIRECCION), ...recorrer('en'), ...recorrer('es')].filter(
       (f) => /\.(html|xml)$/.test(f) && existsSync(p(f))
     );
-    const futuros = [...codigosCaja].filter(([n]) => !archivables.has(n));
     // [3.4b] El de 4 cifras solo se busca en el juego, el archivo y el sitemap (en guías y normas salen años de 4 cifras).
     const buscaCuatro = (f) => /^(?:en|es)\/index\.html$|^(?:en\/archive|es\/archivo)\/|^sitemap\.xml$/.test(f);
     const conClase = (clases) => clases.split(/\s+/).includes('archivo-codigo');
+    const PAGINAS_CAJA = { en: 'en/archive/safe/index.html', es: 'es/archivo/caja/index.html' };
+    const sitemapCaja = existsSync(p('sitemap.xml')) ? leer('sitemap.xml') : '';
     for (const f of publicadosCaja) {
       const t = leer(f);
-      const dia = /^(?:en\/archive\/case|es\/archivo\/caso)-(\d+)\/index\.html$/.exec(f);
-      const n = dia ? Number(dia[1]) : null;
+      const idiomaCaja = Object.keys(PAGINAS_CAJA).find((i) => PAGINAS_CAJA[i] === f) ?? null;
       const marcas = [...t.matchAll(/<[a-z0-9]+\b[^>]*\bclass="([^"]*)"[^>]*>/gi)].filter((m) => conClase(m[1]));
-      if (n === null || !archivables.has(n)) {
-        if (marcas.length > 0) error(`${f}: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).`);
+      if (idiomaCaja === null) {
+        if (marcas.length > 0) error(`${f}: lleva el código de La caja fuerte (archivo-codigo) y no es la página de la caja (16.9.4).`);
       } else {
-        // [3.4b] Punto 4: exactamente dos p.archivo-codigo, data-longitud 4 y 5 en ese orden, con los códigos de ese día.
-        const codigos = codigosCaja.get(n);
-        const parrafos = [...t.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/gi)].filter((m) => {
-          const clase = /\bclass="([^"]*)"/.exec(m[1]);
-          return clase !== null && conClase(clase[1]);
-        });
-        if (codigos === undefined) {
-          if (marcas.length > 0) error(`${f}: lleva un código de La caja fuerte pero el día ${n} no tiene caja.`);
-        } else if (marcas.length !== 2 || parrafos.length !== 2) {
-          error(`${f}: debe llevar exactamente dos p.archivo-codigo (lleva ${marcas.length}): ejecuta npm run paginas.`);
-        } else {
-          const T = TEXTOS[f.slice(0, 2)].archivo;
-          const esperados = [
-            ['4', T.codigo_caja_4, codigos.c4],
-            ['5', T.codigo_caja_5, codigos.c5]
-          ];
-          esperados.forEach(([longitud, plantilla, codigo], i) => {
-            const [, atributos, contenido] = parrafos[i];
-            const dl = /\bdata-longitud="([^"]*)"/.exec(atributos);
-            const texto = contenido.replace(/<[^>]*>/g, '').trim();
-            if (dl === null || dl[1] !== longitud) {
-              error(`${f}: el p.archivo-codigo n.º ${i + 1} debe llevar data-longitud="${longitud}" (15.10.2).`);
-            } else if (texto !== escaparHtml(rellenar(plantilla, { codigo }))) {
-              error(`${f}: el p.archivo-codigo de ${longitud} cifras no lleva el código de La caja fuerte del día ${n} con el texto de archivo.codigo_caja_${longitud} (15.10.2).`);
-            }
+        // Punto 5: un tr[data-caja] por caja terminada, descendente, con dos td.archivo-codigo (data-longitud 4 y 5).
+        const filas = [...t.matchAll(/<tr\b[^>]*\bdata-caja="(\d+)"[^>]*>([\s\S]*?)<\/tr>/gi)];
+        const ns = filas.map((m) => Number(m[1]));
+        if (ns.length !== terminadasCaja.length || ns.some((n, i) => n !== terminadasCaja[i])) {
+          error(`${f}: las filas de la caja (${ns.join(', ') || 'ninguna'}) no son exactamente las cajas terminadas (${terminadasCaja.join(', ') || 'ninguna'}), de la más reciente a la más antigua: ejecuta npm run paginas.`);
+        }
+        if (marcas.length !== filas.length * 2) error(`${f}: debe haber exactamente dos td.archivo-codigo por fila (16.9.4).`);
+        for (const [, nf, cuerpo] of filas) {
+          const codigos = codigosCaja.get(Number(nf));
+          const tds = [...cuerpo.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)].filter((m) => /\bclass="[^"]*"/.test(m[1]) && conClase(/\bclass="([^"]*)"/.exec(m[1])[1]));
+          if (codigos === undefined || tds.length !== 2) {
+            error(`${f}: la fila de la caja ${nf} no tiene dos td.archivo-codigo con una caja existente.`);
+            continue;
+          }
+          [['4', codigos.c4], ['5', codigos.c5]].forEach(([longitud, codigo], i) => {
+            const dl = /\bdata-longitud="([^"]*)"/.exec(tds[i][1]);
+            if (dl === null || dl[1] !== longitud) error(`${f}: el código n.º ${i + 1} de la caja ${nf} debe llevar data-longitud="${longitud}".`);
+            else if (tds[i][2].replace(/<[^>]*>/g, '').trim() !== codigo) error(`${f}: el código de ${longitud} cifras de la caja ${nf} no es el de esa caja.`);
           });
         }
+        // Vacía ⇔ noindex ⇔ fuera del sitemap.
+        const vacia = filas.length === 0;
+        const noindex = /<meta name="robots" content="noindex">/.test(t);
+        const enSitemap = sitemapCaja.includes(`<loc>https://identifaiit.com/${f.replace(/index\.html$/, '')}</loc>`);
+        if (vacia !== noindex || vacia === enSitemap) error(`${f}: la página de la caja debe ser (vacía ⇔ noindex ⇔ fuera del sitemap) (16.9.2).`);
       }
       // Aviso, nunca error: el código de hoy o de un día futuro aparece como número (puede ser una coincidencia).
-      for (const [nf, { c4, c5 }] of futuros) {
+      for (const [nf, { c4, c5 }] of noTerminadas) {
         const comoPalabra = (c) => new RegExp(`(?<![0-9])${c}(?![0-9])`).test(t);
         if (comoPalabra(c5) || (buscaCuatro(f) && comoPalabra(c4))) {
-          aviso(`${f}: aparece como número el código de La caja fuerte del día ${nf} (hoy o futuro); revisa a mano, puede ser una coincidencia.`);
+          aviso(`${f}: aparece como número el código de la caja ${nf} (hoy o futuro); revisa a mano, puede ser una coincidencia.`);
         }
       }
     }
-    // El sitemap solo enlaza días terminados (la caja va dentro de cada caso, sin direcciones propias).
-    if (existsSync(p('sitemap.xml'))) {
-      for (const m of leer('sitemap.xml').matchAll(/\/(?:en\/archive\/case|es\/archivo\/caso)-(\d+)\//g)) {
-        if (!archivables.has(Number(m[1]))) error(`sitemap.xml: enlaza el caso n.º ${m[1]}, que no ha terminado según la hora de España.`);
-      }
-    }
-    // Aviso: cajas de días terminados sin página todavía (normal antes de la Action del archivo).
-    const sinPagina = [...codigosCaja.keys()].filter((n) => archivables.has(n) && !archivadosEnDisco.has(n)).sort((a, b) => a - b);
-    if (sinPagina.length > 0) {
-      aviso(`Días terminados con caja fuerte y aún sin página en el archivo: ${sinPagina.join(', ')} (normal antes de la Action; npm run paginas los archiva).`);
+    // El sitemap solo enlaza días terminados.
+    for (const m of sitemapCaja.matchAll(/\/(?:en\/archive\/case|es\/archivo\/caso)-(\d+)\//g)) {
+      if (!archivables.has(Number(m[1]))) error(`sitemap.xml: enlaza el caso n.º ${m[1]}, que no ha terminado según la hora de España.`);
     }
   }
 

@@ -15,7 +15,8 @@ import {
   desofuscar,
   desofuscarFicha,
   desofuscarAfirmacion,
-  desofuscarAclaracion
+  desofuscarAclaracion,
+  fechaDeReto
 } from '../js/diario.js';
 import { desofuscarCodigo } from '../js/caja.js';
 
@@ -74,7 +75,7 @@ export const PAGINAS = Object.freeze([
 // Páginas cuyo cuerpo sale de herramientas/contenido/{idioma}/{clave}.html (créditos las escribe creditos.mjs).
 export const CLAVES_CONTENIDO = Object.freeze(PAGINAS.filter((c) => c !== 'creditos'));
 const GUIAS = Object.freeze(['guia_imagenes', 'guia_desinformacion']);
-const PLANTILLAS = Object.freeze(['juego', 'raiz', 'pagina', 'archivo-dia', 'archivo-indice', '404']);
+const PLANTILLAS = Object.freeze(['juego', 'raiz', 'pagina', 'archivo-dia', 'archivo-indice', 'archivo-caja', '404']);
 const NOMBRE_IDIOMA = Object.freeze({ en: 'English', es: 'Español' });
 const LOCALE_OG = Object.freeze({ en: 'en_US', es: 'es_ES' });
 const SUFIJO_TITULO = ' · identifAI-it';
@@ -455,12 +456,12 @@ function diasDeMeses(meses) {
   return (meses ?? []).flatMap((m) => (Array.isArray(m?.dias) ? m.dias : []));
 }
 
-// Unión de los días de Images, Fact or Fake y La caja fuerte [15.10.1]; la regla de fecha no cambia.
-export function diasArchivables({ calendario, meses, cajas = [], ahoraMs }) {
+// Unión de los días de Images y Fact or Fake [16.9.1]; la caja tiene su propia página (cajasTerminadas).
+export function diasArchivables({ calendario, meses, ahoraMs }) {
   const lanzamiento = calendario?.lanzamiento ?? null;
   if (lanzamiento === null) return [];
   const ultimo = ultimoDiaArchivable(ahoraMs);
-  const ns = new Set([...(calendario?.dias ?? []).map((d) => d.n), ...diasDeMeses(meses).map((d) => d.n), ...diasDeMeses(cajas).map((d) => d.n)]);
+  const ns = new Set([...(calendario?.dias ?? []).map((d) => d.n), ...diasDeMeses(meses).map((d) => d.n)]);
   return [...ns]
     .sort((a, b) => a - b)
     .map((n) => ({ n, fecha: fechaDelDia(lanzamiento, n) }))
@@ -468,8 +469,7 @@ export function diasArchivables({ calendario, meses, cajas = [], ahoraMs }) {
 }
 
 // Solo se llama con días de diasArchivables: es lo único que se descifra [10.8.2].
-// La caja se descifra aquí y solo aquí: nunca se llama con hoy ni con días futuros [15.10.1, 15.11].
-export function datosDelDia({ calendario, meses, cajas = [], n, desofuscadores = DESOFUSCADORES }) {
+export function datosDelDia({ calendario, meses, n, desofuscadores = DESOFUSCADORES }) {
   const fecha = fechaDelDia(calendario?.lanzamiento ?? null, n);
   const dImg = (calendario?.dias ?? []).find((d) => d.n === n) ?? null;
   const dFact = diasDeMeses(meses).find((d) => d.n === n) ?? null;
@@ -501,17 +501,9 @@ export function datosDelDia({ calendario, meses, cajas = [], n, desofuscadores =
       return { verdad: tipo(desofuscadores.bit(dFact.clave, n, i)), texto, aclaracion };
     });
   }
-  const dCaja = diasDeMeses(cajas).find((d) => d.n === n) ?? null;
-  let caja = null;
-  if (dCaja) {
-    const codigo4 = desofuscadores.codigo(dCaja.bloque4, dCaja.clave, n, 4);
-    const codigo5 = desofuscadores.codigo(dCaja.bloque5, dCaja.clave, n, 5);
-    if (codigo4 === null || codigo5 === null) falla('el código de la caja fuerte');
-    caja = { codigo4, codigo5 };
-  }
   const tema = (dImg ?? dFact)?.tema ?? null;
   if (tema === null) throw new Error(`El día ${n} no tiene imágenes ni afirmaciones (sin tema): no se puede archivar.`);
-  return { n, fecha, tema, imagenes, afirmaciones, caja };
+  return { n, fecha, tema, imagenes, afirmaciones };
 }
 
 // ---------- Páginas ----------
@@ -818,16 +810,67 @@ function seccionAfirmaciones(datos, idioma) {
   return `<section>\n<h2>${e(T.portada.reto_afirmaciones)}</h2>\n<ol class="archivo-pruebas">\n${items}\n</ol>\n</section>`;
 }
 
-// La caja fuerte del día: los dos códigos, el de 4 cifras (Fácil y Normal) y el de 5 (Extremo) [15.10.1, 3.4b].
-function seccionCaja(datos, idioma) {
-  const T = TEXTOS[idioma];
-  const e = escaparHtml;
-  if (!datos.caja) {
-    return `<section>\n<h2>${e(T.portada.reto_caja)}</h2>\n<p>${e(rellenar(T.archivo.sin_reto, { reto: T.portada.reto_caja }))}</p>\n</section>`;
+// ---------- La caja fuerte: una sola página con todas las cajas terminadas [16.9.2] ----------
+
+// Cajas con su día ya terminado en Madrid (n < nHoyCaja), de la más reciente a la más antigua. Descifra solo esas.
+export function cajasTerminadas({ cajas = [], ahoraMs, desofuscadores = DESOFUSCADORES }) {
+  const ultimo = ultimoDiaArchivable(ahoraMs);
+  const filas = [];
+  for (const m of cajas) {
+    if (m?.version !== 3) continue;
+    for (const d of diasDeMeses([m])) {
+      const fecha = fechaDeReto('caja', d.n);
+      if (fecha === null || fecha > ultimo) continue;
+      const codigo4 = desofuscadores.codigo(d.bloque4, d.clave, d.n, 4);
+      const codigo5 = desofuscadores.codigo(d.bloque5, d.clave, d.n, 5);
+      if (codigo4 === null || codigo5 === null) throw new Error(`No se puede descifrar el código de la caja ${d.n}.`);
+      filas.push({ n: d.n, fecha, codigo4, codigo5 });
+    }
   }
-  const linea4 = `<p class="archivo-codigo" data-longitud="4"><strong>${e(rellenar(T.archivo.codigo_caja_4, { codigo: datos.caja.codigo4 }))}</strong></p>`;
-  const linea5 = `<p class="archivo-codigo" data-longitud="5"><strong>${e(rellenar(T.archivo.codigo_caja_5, { codigo: datos.caja.codigo5 }))}</strong></p>`;
-  return `<section>\n<h2>${e(T.portada.reto_caja)}</h2>\n${linea4}\n${linea5}\n</section>`;
+  return filas.sort((a, b) => b.n - a.n);
+}
+
+export function generarArchivoCaja({ idioma, filas, plantillas, ajustes = AJUSTES_NULOS }) {
+  const T = TEXTOS[idioma];
+  const A = T.archivo;
+  const e = escaparHtml;
+  const carpeta = ruta(idioma, 'archivo_caja');
+  let tabla;
+  if (filas.length === 0) {
+    tabla = `<p class="archivo-vacio archivo-caja-vacia">${e(A.caja_vacia)}</p>`;
+  } else {
+    const trs = filas
+      .map(
+        (f) =>
+          `    <tr data-caja="${f.n}"><th scope="row">${e(rellenar(A.caja_fila, { n: f.n }))}</th><td><time datetime="${f.fecha}">${e(fechaVisible(f.fecha, idioma))}</time></td><td class="archivo-codigo" data-longitud="4">${f.codigo4}</td><td class="archivo-codigo" data-longitud="5">${f.codigo5}</td></tr>`
+      )
+      .join('\n');
+    tabla = `<table class="archivo-cajas">\n  <caption>${e(A.caja_tabla)}</caption>\n  <thead><tr><th scope="col">${e(A.caja_col_n)}</th><th scope="col">${e(A.caja_col_fecha)}</th><th scope="col">${e(A.caja_col_4)}</th><th scope="col">${e(A.caja_col_5)}</th></tr></thead>\n  <tbody>\n${trs}\n  </tbody>\n</table>`;
+  }
+  const cuerpo = llenar(plantillas['archivo-caja'], {
+    idioma,
+    carpeta,
+    valores: {
+      h1: e(A.caja_h1),
+      intro: e(A.caja_intro),
+      tabla,
+      enlace_juego: relativa(carpeta, ruta(idioma, 'juego')),
+      jugar: e(A.caja_jugar),
+      enlace_indice: relativa(carpeta, ruta(idioma, 'archivo')),
+      volver: e(A.caja_volver)
+    }
+  });
+  return generarPagina({
+    idioma,
+    clave: 'archivo_caja',
+    titulo: T.seo.titulo_archivo_caja,
+    descripcion: T.seo.descripcion_archivo_caja,
+    cuerpo,
+    plantillas,
+    dataPagina: 'archivo',
+    noindex: filas.length === 0,
+    ajustes
+  });
 }
 
 // Introducción propia de cada día: tema, fecha, cuántas fueron IA y falsas, un bulo puesto en su sitio y enlaces a las guías.
@@ -839,7 +882,6 @@ function introduccionDia({ datos, idioma, carpeta }) {
   const resumen = [];
   if (datos.imagenes) resumen.push(rellenar(T.resumen_ia, { k: datos.imagenes.filter((p) => p.verdad === 'generada').length }));
   if (datos.afirmaciones) resumen.push(rellenar(T.resumen_falsas, { k: datos.afirmaciones.filter((a) => a.verdad === 'generada').length }));
-  if (datos.caja) resumen.push(rellenar(T.resumen_caja, { codigo4: datos.caja.codigo4, codigo5: datos.caja.codigo5 }));
   if (resumen.length > 0) partes.push(`<ul class="archivo-resumen">\n${resumen.map((r) => `<li>${e(r)}</li>`).join('\n')}\n</ul>`);
   partes.push(`<p>${e(T.intro_2)}</p>`);
   const falsa = datos.afirmaciones?.find((a) => a.verdad === 'generada');
@@ -877,7 +919,7 @@ export function generarArchivoDia({ idioma, datos, anterior = null, siguiente = 
       fecha_iso: datos.fecha,
       fecha: e(fechaVisible(datos.fecha, idioma)),
       h1: e(h1),
-      secciones: `${introduccionDia({ datos, idioma, carpeta })}\n${seccionImagenes(datos, idioma)}\n${seccionAfirmaciones(datos, idioma)}\n${seccionCaja(datos, idioma)}`,
+      secciones: `${introduccionDia({ datos, idioma, carpeta })}\n${seccionImagenes(datos, idioma)}\n${seccionAfirmaciones(datos, idioma)}`,
       navegacion: nav.join('\n')
     }
   });
@@ -926,6 +968,8 @@ export function generarIndiceArchivo({ idioma, dias, texto, plantillas, ajustes 
       })
       .join('\n');
   }
+  const apartadoCaja = `<section class="archivo-apartado" data-serie="caja">\n<h2>${e(T.portada.reto_caja)}</h2>\n<p>${e(T.archivo.caja_indice)}</p>\n<p><a href="${relativa(carpeta, ruta(idioma, 'archivo_caja'))}">${e(T.archivo.caja_enlace)}</a></p>\n</section>`;
+  lista = `<section class="archivo-apartado" data-serie="casos">\n<h2>${e(T.archivo.apartado_casos)}</h2>\n${lista}\n</section>\n${apartadoCaja}`;
   const cuerpo = llenar(plantillas['archivo-indice'], {
     idioma,
     carpeta,
@@ -973,12 +1017,13 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
   if (!Number.isFinite(ahoraMs)) throw new TypeError('generarSitio necesita ahoraMs.');
   const { plantillas, contenido, calendario, meses } = entradas;
   const cajas = entradas.cajas ?? [];
+  const filasCaja = cajasTerminadas({ cajas, ahoraMs, desofuscadores });
   const ajustes = ajustesDe(entradas);
   const { editor } = ajustes;
-  const archivados = diasArchivables({ calendario, meses, cajas, ahoraMs }).filter((d) => d.n <= limiteN);
+  const archivados = diasArchivables({ calendario, meses, ahoraMs }).filter((d) => d.n <= limiteN);
   const cache = new Map();
   const datos = (n) => {
-    if (!cache.has(n)) cache.set(n, datosDelDia({ calendario, meses, cajas, n, desofuscadores }));
+    if (!cache.has(n)) cache.set(n, datosDelDia({ calendario, meses, n, desofuscadores }));
     return cache.get(n);
   };
   const ns = archivados.map((d) => d.n);
@@ -1017,6 +1062,7 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
         mapa.set(destino, generarPaginaContenido({ idioma, clave, texto, plantillas, ajustes }));
       }
     }
+    mapa.set(`${ruta(idioma, 'archivo_caja')}index.html`, generarArchivoCaja({ idioma, filas: filasCaja, plantillas, ajustes }));
     ns.forEach((n, k) => {
       mapa.set(
         `${ruta(idioma, 'archivo_dia', n)}index.html`,
@@ -1034,6 +1080,7 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
     for (const clave of paginasPublicadas(ajustes.publicable)) if (!(clave === 'archivo' && vacio)) urls.push(ruta(idioma, clave));
   }
   for (const n of ns) for (const idioma of IDIOMAS) urls.push(ruta(idioma, 'archivo_dia', n));
+  if (filasCaja.length > 0) for (const idioma of IDIOMAS) urls.push(ruta(idioma, 'archivo_caja'));
   mapa.set('sitemap.xml', generarSitemap(urls));
   return mapa;
 }
@@ -1460,7 +1507,7 @@ export function ejecutar(argv, { raiz = RAIZ, ahoraMs = Date.now(), log = consol
     error(`No se pueden generar las páginas: ${e.message}`);
     return 1;
   }
-  const archivados = diasArchivables({ calendario: entradas.calendario, meses: entradas.meses, cajas: entradas.cajas, ahoraMs: args.ahora ?? ahoraMs });
+  const archivados = diasArchivables({ calendario: entradas.calendario, meses: entradas.meses, ahoraMs: args.ahora ?? ahoraMs });
   const ultimo = archivados.length ? archivados[archivados.length - 1].n : 0;
   if (args.ultimo) {
     log(String(ultimo));
