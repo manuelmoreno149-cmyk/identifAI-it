@@ -547,6 +547,38 @@ export function mesDeNumero(lanzamiento, n) {
   return mesDeFecha(fechaDelDia(base, n));
 }
 
+// ---- Numeración por reto [16.1.1] ----
+export const LANZAMIENTOS = Object.freeze({
+  imagenes: '2026-11-01',
+  afirmaciones: '2026-11-01',
+  caja: '2026-12-12'
+  // mensaje: 'AAAA-MM-DD'  <- cuando exista; con su propia serie
+});
+export const SERIES = Object.freeze({ imagenes: 'casos', afirmaciones: 'casos', caja: 'caja' });
+
+const esReto = (reto) => typeof reto === 'string' && Object.hasOwn(LANZAMIENTOS, reto);
+
+export function serieDeReto(reto) {
+  return esReto(reto) ? SERIES[reto] ?? null : null;
+}
+
+export function lanzamientoDeReto(reto) {
+  return esReto(reto) ? LANZAMIENTOS[reto] ?? null : null;
+}
+
+export function numeroDeReto(reto, fechaISO) {
+  return numeroDelDia(fechaISO, lanzamientoDeReto(reto));
+}
+
+export function fechaDeReto(reto, n) {
+  return fechaDelDia(lanzamientoDeReto(reto), n);
+}
+
+export function mesDeReto(reto, n) {
+  const l = lanzamientoDeReto(reto);
+  return l === null ? null : mesDeNumero(l, n);
+}
+
 export function rutaAfirmaciones(mes) {
   return typeof mes === 'string' && MES_PATRON.test(mes) ? `${AFIRMACIONES_CARPETA}${mes}.json` : null;
 }
@@ -668,13 +700,12 @@ export function casoPedido(search, nHoy) {
 }
 
 // Filas de la lista de casos, de nHoy a 1. Solo temas en claro: no descifra nada ni incluye claves, fichas o textos.
-export function listaDeCasos({ calendario, afirmaciones, caja, nHoy } = {}) {
+export function listaDeCasos({ calendario, afirmaciones, nHoy } = {}) {
   const lanzamiento = calendario?.lanzamiento;
   if (!Number.isInteger(nHoy) || nHoy < 1 || lanzamiento === null || lanzamiento === undefined) return [];
   if (fechaDelDia(lanzamiento, 1) === null) return [];
   const diasCal = Array.isArray(calendario.dias) ? calendario.dias : [];
   const diasMes = Array.isArray(afirmaciones?.dias) ? afirmaciones.dias : [];
-  const diasCaja = Array.isArray(caja?.dias) ? caja.dias : [];
   const filas = [];
   for (let n = nHoy; n >= 1; n--) {
     const dCal = diasCal.find((d) => d?.n === n);
@@ -684,19 +715,13 @@ export function listaDeCasos({ calendario, afirmaciones, caja, nHoy } = {}) {
     if (afirmaciones && typeof afirmaciones.mes === 'string') {
       hayAfirmaciones = afirmaciones.mes === mesDeNumero(lanzamiento, n) ? Boolean(dMes) : null;
     }
-    // La caja, con la misma lógica que las afirmaciones: solo se sabe en el mes cargado [15.7.5].
-    let hayCaja = null;
-    if (caja && typeof caja.mes === 'string') {
-      hayCaja = caja.mes === mesDeNumero(lanzamiento, n) ? diasCaja.some((d) => d?.n === n) : null;
-    }
     filas.push({
       n,
       fecha: fechaDelDia(lanzamiento, n),
       hoy: n === nHoy,
       tema: tema ? { en: tema.en, es: tema.es } : null,
       imagenes: Boolean(dCal),
-      afirmaciones: hayAfirmaciones,
-      caja: hayCaja
+      afirmaciones: hayAfirmaciones
     });
   }
   return filas;
@@ -712,4 +737,54 @@ export function urlConCaso(href, n) {
   } catch {
     return null;
   }
+}
+
+// ---- Pedido por reto [16.3.1] ----
+const RETOS_PEDIDO = ['imagenes', 'afirmaciones', 'caja'];
+
+// ?reto=R&caso=N -> {reto, n} o null. Sin reto: 'imagenes'. No conoce nHoy.
+export function leerPedido(search) {
+  try {
+    const params = new URLSearchParams(search);
+    const valor = params.get('caso');
+    if (typeof valor !== 'string' || !/^[1-9]\d{0,5}$/.test(valor)) return null;
+    const reto = params.has('reto') ? params.get('reto') : 'imagenes';
+    if (!RETOS_PEDIDO.includes(reto)) return null;
+    return { reto, n: Number(valor) };
+  } catch {
+    return null;
+  }
+}
+
+export function pedidoValido(pedido, nHoySerie) {
+  return Boolean(pedido) && Number.isInteger(pedido.n) && Number.isInteger(nHoySerie) && pedido.n >= 1 && pedido.n < nHoySerie;
+}
+
+// La misma URL sin reto ni caso y, con pedido, con reto=R&caso=N al final. Nunca lanza.
+export function urlConPedido(href, pedido) {
+  try {
+    const url = new URL(href);
+    url.searchParams.delete('reto');
+    url.searchParams.delete('caso');
+    if (pedido) {
+      url.searchParams.set('reto', String(pedido.reto));
+      url.searchParams.set('caso', String(pedido.n));
+    }
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+// Filas de la lista de cajas, de nHoy a 1. No descifra nada.
+export function listaDeCajas({ caja, nHoy } = {}) {
+  if (!Number.isInteger(nHoy) || nHoy < 1) return [];
+  const dias = Array.isArray(caja?.dias) ? caja.dias : [];
+  const filas = [];
+  for (let n = nHoy; n >= 1; n--) {
+    let hay = null;
+    if (caja && typeof caja.mes === 'string') hay = caja.mes === mesDeReto('caja', n) ? dias.some((d) => d?.n === n) : null;
+    filas.push({ n, fecha: fechaDeReto('caja', n), hoy: n === nHoy, caja: hay });
+  }
+  return filas;
 }

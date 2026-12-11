@@ -441,15 +441,21 @@ test('461 (almacén). el código solo llega al almacén al terminar', () => {
   assert.ok(!local.getItem(CLAVE_CAJA).includes(CODIGO));
 });
 
-test('465. listaDeCasos lleva la caja del mes cargado (sin descifrar nada)', async () => {
-  const { listaDeCasos } = await import('../js/diario.js');
-  const calendario = { lanzamiento: '2026-11-01', dias: [{ n: 1, tema: { en: 'A', es: 'A' } }, { n: 2, tema: { en: 'B', es: 'B' } }] };
-  const caja = { version: 2, mes: '2026-11', dias: [{ n: 1, clave: CLAVE_K, bloque4: BLOQUE4, bloque5: BLOQUE }] };
-  const filas = listaDeCasos({ calendario, afirmaciones: null, caja, nHoy: 3 });
-  assert.deepEqual(filas.map((f) => f.caja), [false, false, true]);
-  const otroMes = listaDeCasos({ calendario, caja: { ...caja, mes: '2026-12' }, nHoy: 2 });
-  assert.deepEqual(otroMes.map((f) => f.caja), [null, null]);
-  assert.deepEqual(listaDeCasos({ calendario, nHoy: 1 }).map((f) => f.caja), [null]);
+test('481. listaDeCajas y listaDeCasos sin caja (sin descifrar nada)', async () => {
+  const { listaDeCasos, listaDeCajas } = await import('../js/diario.js');
+  const calendario = { lanzamiento: '2026-11-01', dias: [{ n: 1, tema: { en: 'A', es: 'A' } }] };
+  const filasCasos = listaDeCasos({ calendario, afirmaciones: null, nHoy: 2 });
+  assert.ok(filasCasos.every((f) => !('caja' in f)));
+  const dias = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ n, clave: CLAVE_K, bloque4: BLOQUE4, bloque5: BLOQUE }));
+  const caja = { version: 3, mes: '2026-12', dias };
+  const filas = listaDeCajas({ caja, nHoy: 3 });
+  assert.deepEqual(filas.map((f) => f.n), [3, 2, 1]);
+  assert.deepEqual(filas.map((f) => f.fecha), ['2026-12-14', '2026-12-13', '2026-12-12']);
+  assert.deepEqual(filas.map((f) => f.caja), [true, true, true]);
+  assert.deepEqual(filas.map((f) => f.hoy), [true, false, false]);
+  assert.deepEqual(listaDeCajas({ caja: { ...caja, mes: '2027-01' }, nHoy: 2 }).map((f) => f.caja), [null, null]);
+  assert.deepEqual(listaDeCajas({ caja, nHoy: null }), []);
+  assert.deepEqual(listaDeCajas({ caja, nHoy: 0 }), []);
   assert.ok(!JSON.stringify(filas).includes(BLOQUE));
   assert.ok(!JSON.stringify(filas).includes(BLOQUE4));
 });

@@ -8,7 +8,9 @@ import {
   desofuscarBloque,
   MES_PATRON,
   mesDeNumero,
+  mesDeReto,
   fechaDelDia,
+  LANZAMIENTOS,
   desdeRaiz,
   FECHA_BASE_PRUEBA,
 } from './diario.js';
@@ -21,7 +23,7 @@ export const CAJA_MODOS = Object.freeze({
 export const MODO_CAJA_POR_DEFECTO = 'normal';
 export const CAJA_BLOQUE = 64;
 export const CAJA_CARPETA = 'data/caja/';
-export const VERSION_DATOS_CAJA = 2;
+export const VERSION_DATOS_CAJA = 3;
 export const ANIMACION_MS = Object.freeze({ fallo: 1200, abierta: 2000, bloqueada: 2000 });
 
 const RE_CLAVE_CAJA = /^[A-Za-z0-9+/]{8}$/;
@@ -121,7 +123,7 @@ export function desofuscarCodigo(bloque, clave, n, longitud) {
   }
 }
 
-// ---- Datos mensuales [15.2.1, 15.2.3] (versión 2) ----
+// ---- Datos mensuales [15.2.1, 15.2.3] (versión 3, n = número de caja, D-308) ----
 export function rutaCaja(mes) {
   return typeof mes === 'string' && MES_PATRON.test(mes) ? `${CAJA_CARPETA}${mes}.json` : null;
 }
@@ -155,13 +157,14 @@ export function validarCaja(obj, mes) {
 
 export function cajaDeNumero(datos, lanzamiento, n) {
   if (!datos || !Array.isArray(datos.dias)) return null;
-  const mes = mesDeNumero(lanzamiento, n);
+  const base = lanzamiento ?? LANZAMIENTOS.caja;
+  const mes = mesDeNumero(base, n);
   if (mes === null || datos.mes !== mes) return null;
   const dia = datos.dias.find((d) => d && d.n === n);
   if (!dia) return null;
   return {
     n: dia.n,
-    fecha: fechaDelDia(lanzamiento ?? FECHA_BASE_PRUEBA, n),
+    fecha: fechaDelDia(base, n),
     clave: dia.clave,
     bloque4: dia.bloque4,
     bloque5: dia.bloque5,

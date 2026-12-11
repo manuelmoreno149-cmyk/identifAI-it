@@ -1,3 +1,4 @@
+import { LANZAMIENTOS } from '../js/diario.js';
 // La caja fuerte, js/caja.js (criterios 433 a 440 y 471 a 473 de 15.12, corrección 3.4b).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -146,7 +147,7 @@ test('CAJA_MODOS 4/12, 4/8, 5/6 congelado en profundidad; constantes; codigoDeMo
   assert.equal(MODO_CAJA_POR_DEFECTO, 'normal');
   assert.equal(CAJA_BLOQUE, 64);
   assert.equal(CAJA_CARPETA, 'data/caja/');
-  assert.equal(VERSION_DATOS_CAJA, 2);
+  assert.equal(VERSION_DATOS_CAJA, 3);
   assert.equal('codigoDeModo' in modulo, false);
   assert.equal('CODIGO_LARGO' in modulo, false);
   assert.ok(modoCajaValido('facil') && modoCajaValido('normal') && modoCajaValido('extremo'));
@@ -229,12 +230,12 @@ function diaDe(n, clave, codigo4, codigo5) {
 }
 
 const EJEMPLO = {
-  version: 2,
+  version: 3,
   mes: '2026-12',
-  dias: [diaDe(31, 'q7Zr0xKc', '1234', '56789'), diaDe(32, 'Lw2+9aPf', '0912', '38104')],
+  dias: [diaDe(1, 'q7Zr0xKc', '1234', '56789'), diaDe(2, 'Lw2+9aPf', '0912', '38104')],
 };
 
-test('validarCaja: acepta el ejemplo v2 y rechaza variantes (incluida la v1)', () => {
+test('validarCaja: 482 acepta el ejemplo v3 y rechaza variantes (incluidas la v1 y la v2)', () => {
   assert.equal(validarCaja(EJEMPLO, '2026-12'), true);
   assert.equal(validarCaja(EJEMPLO), true);
   const copia = () => structuredClone(EJEMPLO);
@@ -244,10 +245,11 @@ test('validarCaja: acepta el ejemplo v2 y rechaza variantes (incluida la v1)', (
     (o) => { o.dias[0].fecha = '2026-12-01'; },
     (o) => { o.tema = 'x'; },
     (o) => { o.version = 1; },
-    (o) => { o.version = 3; },
+    (o) => { o.version = 2; },
+    (o) => { o.version = 4; },
     (o) => { o.mes = '2026-11'; },
     (o) => { o.mes = '2026-13'; },
-    (o) => { o.dias[1].n = 33; },
+    (o) => { o.dias[1].n = 3; },
     (o) => { o.dias.reverse(); },
     (o) => { o.dias[0].n = 0; o.dias[1].n = 1; },
     (o) => { o.dias[0].clave = 'q7Zr0xK'; },
@@ -274,22 +276,23 @@ test('rutaCaja y cajaVacia', () => {
   assert.equal(rutaCaja('2026-12'), 'data/caja/2026-12.json');
   assert.equal(rutaCaja('2026-13'), null);
   assert.equal(rutaCaja('../x'), null);
-  assert.deepEqual(cajaVacia('2026-12'), { version: 2, mes: '2026-12', dias: [] });
+  assert.deepEqual(cajaVacia('2026-12'), { version: 3, mes: '2026-12', dias: [] });
 });
 
-test('cajaDeNumero: día del mes con sus dos bloques y fecha; nunca descifra', () => {
-  const lanzamiento = '2026-11-01';
-  assert.deepEqual(cajaDeNumero(EJEMPLO, lanzamiento, 31), {
-    n: 31,
-    fecha: '2026-12-01',
+test('482 cajaDeNumero: caja n.º del mes con sus dos bloques y fecha; nunca descifra', () => {
+  const lanzamiento = LANZAMIENTOS.caja;
+  assert.deepEqual(cajaDeNumero(EJEMPLO, lanzamiento, 1), {
+    n: 1,
+    fecha: '2026-12-12',
     clave: 'q7Zr0xKc',
     bloque4: EJEMPLO.dias[0].bloque4,
     bloque5: EJEMPLO.dias[0].bloque5,
   });
-  assert.equal(cajaDeNumero(EJEMPLO, lanzamiento, 30), null); // noviembre
-  assert.equal(cajaDeNumero(EJEMPLO, lanzamiento, 40), null); // no está
-  assert.equal(cajaDeNumero(null, lanzamiento, 31), null);
-  assert.equal(cajaDeNumero(cajaVacia('2026-12'), lanzamiento, 31), null);
+  assert.equal(cajaDeNumero(EJEMPLO, lanzamiento, 1).fecha, '2026-12-12');
+  assert.equal(cajaDeNumero(EJEMPLO, lanzamiento, 3), null); // no está
+  assert.equal(cajaDeNumero(EJEMPLO, lanzamiento, 21), null); // enero
+  assert.equal(cajaDeNumero(null, lanzamiento, 1), null);
+  assert.equal(cajaDeNumero(cajaVacia('2026-12'), lanzamiento, 1), null);
 });
 
 function respuestaFalsa(status, cuerpo) {
@@ -309,8 +312,9 @@ test('cargarCaja: 2xx válido, 404 vacío, otros errores (también la v1) lanzan
   assert.deepEqual(await cargarCaja('2026-12', async () => respuestaFalsa(404)), cajaVacia('2026-12'));
   await assert.rejects(cargarCaja('2026-12', async () => respuestaFalsa(500)));
   await assert.rejects(cargarCaja('2026-11', async () => respuestaFalsa(200, EJEMPLO)));
+  await assert.rejects(cargarCaja('2026-12', async () => respuestaFalsa(200, { ...EJEMPLO, version: 2 })));
   await assert.rejects(cargarCaja('2026-12', async () => respuestaFalsa(200, { ...EJEMPLO, version: 1 })));
-  const v1 = { version: 1, mes: '2026-12', dias: [{ n: 31, clave: 'q7Zr0xKc', bloque: EJEMPLO.dias[0].bloque4 }] };
+  const v1 = { version: 1, mes: '2026-12', dias: [{ n: 1, clave: 'q7Zr0xKc', bloque: EJEMPLO.dias[0].bloque4 }] };
   await assert.rejects(cargarCaja('2026-12', async () => respuestaFalsa(200, v1)));
   await assert.rejects(cargarCaja('xx', pedir));
 });

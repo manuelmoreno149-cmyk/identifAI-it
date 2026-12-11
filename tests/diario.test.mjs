@@ -971,3 +971,46 @@ test('vectores fijos en español (4.17), con aleatorio () => 0', () => {
   assert.deepEqual(desofuscarAclaracion(aclaracion, k, 1, 0, 'es'), { aclaracion: 'Verdad de prueba.', detalles: ['Uno.', 'Dos.'] });
   for (const bloque of [ficha, afirmacion, aclaracion]) assert.equal(bloque.length, 684);
 });
+
+// ---- 478-480. Numeración por reto y pedido [16.1.1, 16.3.1] ----
+import * as D from '../js/diario.js';
+
+test('478 numeración por reto', () => {
+  assert.equal(D.numeroDeReto('caja', '2026-12-11'), null);
+  assert.equal(D.numeroDeReto('caja', '2026-12-12'), 1);
+  assert.equal(D.numeroDeReto('caja', '2026-12-19'), 8);
+  assert.equal(D.numeroDeReto('imagenes', '2026-12-12'), 42);
+  assert.equal(D.numeroDeReto('afirmaciones', '2026-11-01'), 1);
+  assert.equal(D.numeroDeReto('mensaje', '2026-12-12'), null);
+  assert.equal(D.numeroDeReto('caja', 'basura'), null);
+  assert.equal(D.fechaDeReto('caja', 1), '2026-12-12');
+  assert.equal(D.fechaDeReto('imagenes', 1), '2026-11-01');
+  assert.equal(D.fechaDeReto('mensaje', 1), null);
+  assert.equal(D.mesDeReto('caja', 20), '2026-12');
+  assert.equal(D.mesDeReto('caja', 21), '2027-01');
+  assert.equal(D.mesDeReto('caja', 0), null);
+  assert.equal(D.serieDeReto('mensaje'), null);
+  assert.equal(D.serieDeReto('caja'), 'caja');
+  assert.equal(D.serieDeReto('imagenes'), D.serieDeReto('afirmaciones'));
+  assert.equal(D.lanzamientoDeReto('caja'), '2026-12-12');
+  assert.equal(D.lanzamientoDeReto('toString'), null);
+  assert.ok(Object.isFrozen(D.LANZAMIENTOS) && Object.isFrozen(D.SERIES));
+});
+
+test('479 leerPedido y pedidoValido', () => {
+  assert.deepEqual(D.leerPedido('?caso=12'), { reto: 'imagenes', n: 12 });
+  assert.deepEqual(D.leerPedido('?reto=caja&caso=3'), { reto: 'caja', n: 3 });
+  assert.deepEqual(D.leerPedido('?lang=es&reto=afirmaciones&caso=12'), { reto: 'afirmaciones', n: 12 });
+  for (const q of ['?reto=mensaje&caso=3', '?reto=caja', '?caso=03', '?caso=0', '?caso=x', '', '?reto=&caso=3']) assert.equal(D.leerPedido(q), null, q);
+  assert.equal(D.pedidoValido({ reto: 'caja', n: 1 }, 1), false);
+  assert.equal(D.pedidoValido({ reto: 'caja', n: 1 }, 2), true);
+  assert.equal(D.pedidoValido({ reto: 'caja', n: 1 }, null), false);
+  assert.equal(D.pedidoValido(null, 5), false);
+});
+
+test('480 urlConPedido', () => {
+  assert.equal(D.urlConPedido('https://x/es/?lang=es#a', { reto: 'caja', n: 3 }), 'https://x/es/?lang=es&reto=caja&caso=3#a');
+  assert.equal(D.urlConPedido('https://x/es/?reto=caja&caso=3&lang=es#a', null), 'https://x/es/?lang=es#a');
+  assert.equal(D.urlConPedido('https://x/es/?caso=2', { reto: 'afirmaciones', n: 5 }), 'https://x/es/?reto=afirmaciones&caso=5');
+  assert.equal(D.urlConPedido('no es url', null), null);
+});
