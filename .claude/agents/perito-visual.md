@@ -39,3 +39,4 @@ Lee antes CLAUDE.md y las secciones "Pantallas y estados" y "Contrato HTML/CSS" 
 - Las páginas de contenido pueden deslizar (columna de unos 70 caracteres, cuerpo de al menos 16 px); el juego, no.
 
 - [3.4] La caja fuerte: portada 2x2 (R8 3.4), pantalla de la caja (R23), un único símbolo SVG de la caja (teclado + manivela) reutilizado con `<use>`, animaciones que se saltan y respetan prefers-reduced-motion (spec 15.7).
+- [3.4b] Tecla desactivada (aria-disabled), #caja-aviso sin cambiar el alto, R23 con 12 filas.

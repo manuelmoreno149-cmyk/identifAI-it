@@ -40,3 +40,4 @@ Lee CLAUDE.md, docs/ESPECIFICACION.md e index.html antes de empezar.
 - El día del juego sale siempre de `fechaMadrid` (nunca de la hora local). Tests con varias zonas en procesos hijos y Playwright con `timezoneId`.
 
 - [3.4] La caja fuerte: `js/caja.js` (pistas puras); el código solo se descifra dentro de `aplicarIntento` y nunca se guarda ni se pinta hasta terminar; almacenes nuevos `identifaiit.caja.v1` e `identifaiit.caja.archivo.v1`, sin tocar `identifaiit.v3` (spec 15).
+- [3.4b] Cifras distintas; solo se descifra el bloque del modo (estado.bloque), dentro de aplicarIntento; el código repetido no descifra ni guarda; aria-disabled, nunca disabled, en las teclas.
