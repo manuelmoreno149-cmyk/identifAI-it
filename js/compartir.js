@@ -126,7 +126,7 @@ export const DISENO = congelar({
     separacion: 10,
     anillo: 4,
     porColumna: 5,
-    columnas: { una: [540], dos: [380, 700] },
+    columnas: { una: [540], dos: [380, 700], tres: [300, 540, 780] },
     margenBloque: 32,
     notaTamMin: 110
   },
@@ -192,8 +192,8 @@ export const DISENO = congelar({
 
 const RETOS_TARJETA = ['imagenes', 'afirmaciones', 'caja'];
 const RE_RESULTADOS = /^[AF-]{5}$/;
-// Longitud del código según el máximo de intentos del modo (Fácil 10, Normal 8, Extremo 6) [15.1].
-const LONGITUD_POR_MAX = { 10: 4, 8: 4, 6: 5 };
+// Longitud del código según el máximo de intentos del modo (Fácil 12, Normal 8, Extremo 6) [15.1, 3.4b].
+const LONGITUD_POR_MAX = { 12: 4, 8: 4, 6: 5 };
 
 // Comprueba la partida de la caja que se comparte: solo números (pistas por intento), nunca cifras del código.
 function cajaValida(caja) {
@@ -201,6 +201,9 @@ function cajaValida(caja) {
   const { final, usados, max, pistas } = caja;
   const longitud = LONGITUD_POR_MAX[max];
   if (final !== 'abierta' && final !== 'bloqueada') return false;
+  // [3.4b] cierre: null (o sin él) o 'medianoche', este solo con la caja bloqueada.
+  const cierre = caja.cierre ?? null;
+  if (cierre !== null && (cierre !== 'medianoche' || final !== 'bloqueada')) return false;
   if (!longitud || !Number.isInteger(usados) || usados < 0 || usados > max) return false;
   if (!Array.isArray(pistas) || pistas.length !== usados) return false;
   if (final === 'abierta' && usados < 1) return false;
@@ -218,9 +221,10 @@ function pieTarjeta(textos, { archivo, pleno, racha }) {
 // Tarjeta de la caja [15.5.4]: sello abierta/bloqueada (dorado en pleno), frase y registro de pistas; sin tema.
 function datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, locale, textos, frases }) {
   if (!cajaValida(caja)) throw new TypeError('caja no válida');
-  if (!Array.isArray(frases) || frases.length !== 6) throw new TypeError('frases no válidas');
+  if (!Array.isArray(frases) || frases.length !== 7) throw new TypeError('frases no válidas');
   const may = (s) => String(s).toLocaleUpperCase(locale);
   const { final, usados, max } = caja;
+  const cierre = caja.cierre ?? null;
   const pleno = esPlenoCaja({ final, usados });
   const enArchivo = archivo === true;
   return {
@@ -236,7 +240,7 @@ function datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, loc
       nota: `${usados}/${max}`,
       color: pleno ? 'dorado' : final === 'abierta' ? 'verde' : 'rojo'
     },
-    frase: may(frases[fraseCaja({ final, usados, max })]),
+    frase: may(frases[fraseCaja({ final, usados, max, cierre })]),
     polaroids: null,
     registro: caja.pistas.map(([e, d, a]) => [e, d, a]),
     pie: { izquierda: pieTarjeta(textos, { archivo: enArchivo, pleno, racha }), derecha: textos.web }
@@ -244,7 +248,7 @@ function datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, loc
 }
 
 // Datos de la tarjeta: solo acierto o fallo por posición, nunca la verdad de una prueba [14.3.6].
-// Con la caja, `caja: {final, usados, max, pistas}` y `frases` (caja.frases) en lugar de `resultados`.
+// Con la caja, `caja: {final, usados, max, pistas, cierre}` y `frases` (caja.frases, 7) en lugar de `resultados`.
 export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados, racha, archivo, locale, textos, caja, frases }) {
   if (!RETOS_TARJETA.includes(reto)) throw new TypeError('reto no válido');
   if (reto === 'caja') return datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, locale, textos, frases });
@@ -656,14 +660,16 @@ function capsula(ctx, x, y, ancho, color) {
   ctx.stroke();
 }
 
-// Una cápsula por intento hecho, con sus pastillas ordenadas ● ◐ ○; 1 columna hasta 5, 2 de 6 a 10.
+// Una cápsula por intento hecho, con sus pastillas ordenadas ● ◐ ○; 1 columna hasta 5, 2 de 6 a 10 y
+// [3.4b] 3 con 11 o 12 (solo Fácil), alineadas arriba: el bloque sigue midiendo 5 filas [15.8.2, D-300].
 function dibujarRegistro(ctx, datos, arriba) {
   const r = DISENO.registro;
   const filas = datos.registro;
   if (!Array.isArray(filas) || filas.length === 0) return;
   const longitud = filas[0][0] + filas[0][1] + filas[0][2];
   const ancho = 2 * r.relleno + longitud * r.pastilla + (longitud - 1) * r.separacion;
-  const centros = filas.length > r.porColumna ? r.columnas.dos : r.columnas.una;
+  const { una, dos, tres } = r.columnas;
+  const centros = filas.length > 2 * r.porColumna ? tres : filas.length > r.porColumna ? dos : una;
   const fondo = datos.pleno ? DISENO.colores.capsulaPleno : DISENO.colores.capsula;
   filas.forEach(([e, d, a], k) => {
     const cx = centros[Math.floor(k / r.porColumna)];

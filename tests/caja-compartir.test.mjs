@@ -47,13 +47,27 @@ test('446. datosTarjeta de la caja (es y en)', () => {
   assert.equal(es.pie.izquierda, 'RACHA · 3 DÍAS');
   const en = datosTarjeta(base('en', ABIERTA_4, { nombreModo: TEXTOS.en.caja.modo_normal }));
   assert.equal(en.pestana, 'FILE 03 · THE SAFE · NORMAL MODE');
-  assert.equal(en.sello.titulo, 'SAFE OPEN');
+  assert.equal(en.sello.titulo, 'SAFE CRACKED');
   const bloqueada = { final: 'bloqueada', usados: 8, max: 8, pistas: pistasDe('9081', Array(8).fill('1234')) };
   const b = datosTarjeta(base('es', bloqueada));
   assert.equal(b.sello.titulo, 'CAJA BLOQUEADA');
   assert.equal(b.sello.color, 'rojo');
   assert.equal(b.sello.nota, '8/8');
   assert.equal(b.frase, 'HA SALTADO LA ALARMA');
+  // [3.4b] Cerrada a medianoche: sello de bloqueada y "Se acabó el turno" (también sin intentos).
+  const turno = { final: 'bloqueada', usados: 2, max: 8, pistas: pistasDe('9081', ['1234', '5678']), cierre: 'medianoche' };
+  const tes = datosTarjeta(base('es', turno));
+  assert.equal(tes.sello.titulo, 'CAJA BLOQUEADA');
+  assert.equal(tes.sello.color, 'rojo');
+  assert.equal(tes.sello.nota, '2/8');
+  assert.equal(tes.frase, 'SE ACABÓ EL TURNO');
+  const ten = datosTarjeta(base('en', turno, { nombreModo: TEXTOS.en.caja.modo_normal }));
+  assert.equal(ten.sello.titulo, 'SAFE LOCKED');
+  assert.equal(ten.frase, "SHIFT'S OVER");
+  const vacia = datosTarjeta(base('es', { final: 'bloqueada', usados: 0, max: 8, pistas: [], cierre: 'medianoche' }));
+  assert.equal(vacia.frase, 'SE ACABÓ EL TURNO');
+  assert.deepEqual(vacia.registro, []);
+  assert.equal(datosTarjeta(base('es', { ...bloqueada, cierre: null })).frase, 'HA SALTADO LA ALARMA');
   const dos = datosTarjeta(base('es', { final: 'abierta', usados: 2, max: 8, pistas: pistasDe('9081', ['1234', '9081']) }));
   assert.equal(dos.pleno, true);
   assert.equal(dos.paleta, 'pleno');
@@ -62,7 +76,7 @@ test('446. datosTarjeta de la caja (es y en)', () => {
   assert.equal(dos.sello.titulo, 'CAJA ABIERTA');
   // Frases por número de intentos (mismas que en pantalla, D-273)
   const frase = (usados, max, final = 'abierta') => {
-    const longitud = max === 6 ? 5 : 4;
+    const longitud = max === 6 ? 5 : 4; // Fácil 12 y Normal 8: 4 cifras
     const fila = [0, 0, longitud];
     const ultima = final === 'abierta' ? [longitud, 0, 0] : fila;
     const p = [...Array(Math.max(usados - 1, 0)).fill(fila), ultima].slice(0, usados);
@@ -75,8 +89,10 @@ test('446. datosTarjeta de la caja (es y en)', () => {
   assert.equal(frase(7, 8), F[3]);
   assert.equal(frase(8, 8), F[4]);
   assert.equal(frase(6, 6), F[4]);
-  assert.equal(frase(9, 10), F[3]);
-  assert.equal(frase(10, 10), F[4]);
+  assert.equal(frase(6, 12), F[3]);
+  assert.equal(frase(11, 12), F[3]);
+  assert.equal(frase(12, 12), F[4]);
+  assert.equal(frase(12, 12, 'bloqueada'), F[5]);
   // archivo: pie de archivo
   assert.equal(datosTarjeta(base('es', ABIERTA_4, { archivo: true })).pie.izquierda, TEXTOS.es.tarjeta.archivo);
 });
@@ -89,10 +105,17 @@ test('446. datosTarjeta de la caja rechaza datos que no cuadran', () => {
     { final: 'abierta', usados: 1, max: 7, pistas: [[4, 0, 0]] },
     { final: 'abierta', usados: 1, max: 8, pistas: [[3, 0, 0]] },
     { final: 'abierta', usados: 1, max: 6, pistas: [[4, 0, 0]] },
-    { final: 'abierta', usados: 1, max: 8, pistas: ['9081'] }
+    { final: 'abierta', usados: 1, max: 8, pistas: ['9081'] },
+    // [3.4b] Fácil ya no tiene 10 intentos; cierre solo 'medianoche' y solo bloqueada
+    { final: 'abierta', usados: 1, max: 10, pistas: [[4, 0, 0]] },
+    { final: 'abierta', usados: 13, max: 12, pistas: Array(13).fill([0, 0, 4]) },
+    { final: 'bloqueada', usados: 1, max: 8, pistas: [[0, 0, 4]], cierre: 'alarma' },
+    { final: 'abierta', usados: 1, max: 8, pistas: [[4, 0, 0]], cierre: 'medianoche' }
   ];
   for (const caja of malos) assert.throws(() => datosTarjeta(base('es', caja)), TypeError);
   assert.throws(() => datosTarjeta(base('es', ABIERTA_4, { frases: undefined })), TypeError);
+  // [3.4b] siete frases
+  assert.throws(() => datosTarjeta(base('es', ABIERTA_4, { frases: TEXTOS.es.caja.frases.slice(0, 6) })), TypeError);
 });
 
 test('447. la tarjeta no lleva ninguna cifra de los intentos ni del código', () => {
@@ -104,6 +127,10 @@ test('447. la tarjeta no lleva ninguna cifra de los intentos ni del código', ()
   }
   const extremo = { final: 'abierta', usados: 1, max: 6, pistas: pistasDe(CODIGO, [CODIGO]) };
   assert.ok(!JSON.stringify(datosTarjeta(base('es', extremo))).includes(CODIGO));
+  // [3.4b] códigos de prueba 9081 (4) y 52907 (5), con cierre a medianoche
+  const turno = { final: 'bloqueada', usados: 1, max: 6, pistas: pistasDe('52907', ['56781']), cierre: 'medianoche' };
+  const texto = JSON.stringify(datosTarjeta(base('en', turno)));
+  for (const prohibido of ['52907', '56781', '9081']) assert.ok(!texto.includes(prohibido), prohibido);
 });
 
 // Contexto 2D falso que registra textos, rectángulos y arcos.
@@ -216,16 +243,40 @@ test('448. dibujarTarjeta de la caja: pastillas, columnas y sin cifras de más',
   assert.equal(DISENO.registro.pastilla, 40);
   assert.equal(altoRegistro(4), 4 * 52 + 3 * 6);
   assert.equal(altoRegistro(9), 5 * 52 + 4 * 6);
-  // Todo el registro dentro del papel y por debajo de la frase, también con 10 intentos (Fácil) y 5 cifras (Extremo).
-  const diez = dibujar({ final: 'bloqueada', usados: 10, max: 10, pistas: pistasDe('9081', ['1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '0000']) }, { nombreModo: TEXTOS.es.caja.modo_facil });
+  // [3.4b] 12 intentos (Fácil): tres columnas centradas en 300, 540 y 780, alineadas arriba.
+  const doceIntentos = ['0123', '1234', '2345', '3456', '4567', '5678', '6789', '7890', '8901', '9012', '0134', '1245'];
+  const diez = dibujar({ final: 'bloqueada', usados: 12, max: 12, pistas: pistasDe('9786', doceIntentos) }, { nombreModo: TEXTOS.es.caja.modo_facil });
+  const once = dibujar({ final: 'abierta', usados: 11, max: 12, pistas: pistasDe('1245', doceIntentos.slice(0, 10).concat('1245')) }, { nombreModo: TEXTOS.es.caja.modo_facil });
+  for (const [d, filas] of [[diez, 12], [once, 11]]) {
+    const ps = pastillasDe(d.arcos);
+    assert.equal(centros(d.arcos).size, filas * 4);
+    const col = (lo, hi) => ps.filter((a) => a.x > lo && a.x < hi).map((a) => a.x);
+    for (const [lo, hi, c] of [[0, 420, 300], [420, 660, 540], [660, 1080, 780]]) {
+      const xs3 = col(lo, hi);
+      assert.ok(Math.abs((Math.min(...xs3) + Math.max(...xs3)) / 2 - c) < 0.001, `columna ${c}`);
+    }
+    // la tercera columna empieza a la altura de la primera (alineadas arriba) y tiene 1 o 2 filas
+    const ys = (lo, hi) => new Set(ps.filter((a) => a.x > lo && a.x < hi).map((a) => a.y));
+    assert.equal(Math.min(...ys(660, 1080)), Math.min(...ys(0, 420)));
+    assert.equal(ys(660, 1080).size, filas - 10);
+    assert.equal(ys(0, 420).size, 5);
+  }
+  // 10 intentos: aún dos columnas
+  const diezDos = dibujar({ final: 'bloqueada', usados: 10, max: 12, pistas: pistasDe('9786', doceIntentos.slice(0, 10)) }, { nombreModo: TEXTOS.es.caja.modo_facil });
+  assert.equal(new Set(pastillasDe(diezDos.arcos).map((a) => (a.x < 540 ? 'izq' : 'der'))).size, 2);
+  assert.ok(pastillasDe(diezDos.arcos).every((a) => Math.abs(a.x - 540) > 50));
+  // Todo el registro dentro del papel y por debajo de la frase, también con 12 intentos (Fácil) y 5 cifras (Extremo).
   const { papel } = DISENO;
-  for (const { arcos } of [cuatro, siete, extremo, diez]) {
+  for (const { arcos } of [cuatro, siete, extremo, diez, once]) {
     for (const a of pastillasDe(arcos)) {
       assert.ok(a.x - a.r >= papel.x + 24 && a.x + a.r <= papel.x + papel.ancho - 24, `pastilla fuera del papel en x=${a.x}`);
       assert.ok(a.y + a.r <= DISENO.registro.abajo, `pastilla por debajo del registro en y=${a.y}`);
     }
   }
-  assert.equal(centros(diez.arcos).size, 10 * 4);
+  assert.equal(centros(diez.arcos).size, 12 * 4);
+  // cápsulas de 4 pastillas (214 px) en columnas separadas 240 px: no se tocan
+  const anchoCapsula = 2 * DISENO.registro.relleno + 4 * DISENO.registro.pastilla + 3 * DISENO.registro.separacion;
+  assert.ok(anchoCapsula < 240);
 });
 
 test('449. textoCompartirCaja: ejemplo exacto de 15.8.3, archivo y nombre del PNG', () => {
