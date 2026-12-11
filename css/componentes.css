@@ -216,76 +216,6 @@
   font-family: var(--fuente-datos);
 }
 
-/* Fila del caso (14.1.3, R8 3.3): etiqueta a la izquierda y "Play past cases ▾" a la derecha.
-   Si no caben juntos, el boton baja a la linea siguiente alineado a la derecha (margin-left: auto).
-   #portada-archivo, siempre en una linea propia debajo. */
-#portada-dia {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--espacio-4);
-  row-gap: 4px;
-  min-width: 0;
-}
-
-/* Etiqueta del caso: no es boton ni enfocable. Solo el tipo va en mayusculas (por CSS);
-   el numero ("No. 40") y el tema se muestran tal cual. El tema puede ir en dos lineas, nunca se recorta. */
-#portada-etiqueta {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--fuente-datos);
-  font-weight: 400;
-  font-size: 0.9375rem;
-  line-height: 1.45;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--color-ambar);
-  overflow-wrap: anywhere;
-}
-
-#portada-etiqueta-tipo {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-texto);
-}
-
-/* El numero, en una etiqueta de papel ligeramente torcida, como la de una caja de pruebas */
-#portada-caso {
-  display: inline-block;
-  padding: 0 var(--espacio-2);
-  white-space: nowrap;
-  color: var(--color-tinta);
-  background: var(--color-papel);
-  border-radius: var(--radio-1);
-  transform: rotate(-1.5deg);
-}
-
-#portada-caso:empty {
-  display: none;
-}
-
-#portada-tema {
-  color: var(--color-ambar);
-}
-
-#portada-tema:not(:empty)::before {
-  content: "\00b7\00a0";
-}
-
-/* Horizontal bajo (640 x 360): la fila del caso, mas apretada (sin bajar del tamano de antes) */
-@media (max-height: 420px) {
-  #portada-dia {
-    row-gap: 0;
-  }
-
-  #portada-etiqueta,
-  #portada-dia-boton {
-    font-size: 0.875rem;
-    line-height: 1.3;
-  }
-}
-
 #selector-prueba-dia {
   flex: 1 1 10rem;
   min-width: 0;
@@ -310,7 +240,7 @@
   min-height: 0;
   width: 100%;
   max-width: 72rem;
-  max-height: 38rem;
+  max-height: 44rem;
   margin-inline: auto;
   margin-block: auto;
   display: grid;
@@ -320,19 +250,16 @@
 }
 
 /* Textos largo / corto de la portada: nunca los dos a la vez. Corto por debajo de 600 px de ancho */
-.retos .corto,
-#portada-dia-boton .corto {
+.retos .corto {
   display: none;
 }
 
 @media (max-width: 599px) {
-  .retos .largo,
-  #portada-dia-boton .largo {
+  .retos .largo {
     display: none;
   }
 
-  .retos .corto,
-  #portada-dia-boton .corto {
+  .retos .corto {
     display: inline;
   }
 }
@@ -597,17 +524,69 @@
   pointer-events: none;
 }
 
-.reto-expediente {
+/* Numero del caso o de la caja (16.4.2): una linea, con elipsis si el tema es largo.
+   Lo rellena main.js; vacio no ocupa sitio, salvo en la tarjeta 04, que reserva la misma linea */
+.reto-numero,
+.reto[data-reto-boton="mensaje"]::before {
   grid-area: exp;
   min-width: 0;
   font-family: var(--fuente-datos);
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  line-height: 1.2;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--color-sello);
+}
+
+.reto[data-reto-boton="mensaje"]::before {
+  content: "\00a0";
+}
+
+.reto-numero:empty {
+  display: none;
+}
+
+/* Caja antes de su numero 1 (D-310): como la tarjeta 04, desactivada y sin foco */
+.reto[data-proxima="si"],
+.reto[data-proxima="si"]:disabled {
+  cursor: default;
+  opacity: 0.88;
+  filter: none;
+  background-color: var(--color-papel-2);
+  pointer-events: none;
+}
+
+.reto[data-proxima="si"] .reto-ilustracion > svg {
+  opacity: 0.55;
+  filter: grayscale(0.6) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+
+.reto[data-proxima="si"] .reto-estado {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  box-shadow: none;
+}
+
+.reto[data-proxima="si"] .reto-abrir {
+  display: none;
+}
+
+.reto-sello-proximo {
+  display: none;
+}
+
+.reto[data-reto-boton="mensaje"] .reto-sello-proximo,
+.reto[data-proxima="si"] .reto-sello-proximo {
+  display: block;
 }
 
 /* El nombre nunca se recorta: puede ir en dos lineas ("Mensaje / interceptado") */
@@ -777,9 +756,10 @@
     align-self: stretch;
   }
 
-  .reto-expediente {
-    font-size: 0.8125rem;
-    letter-spacing: 0.08em;
+  .reto-numero,
+  .reto[data-reto-boton="mensaje"]::before {
+    font-size: clamp(0.8125rem, 2.2dvh, 1rem);
+    letter-spacing: 0.06em;
   }
 
   .reto-nombre {
@@ -4041,7 +4021,26 @@
 
 /* ---------- Casos anteriores (spec 12.5 y 14.1): boton "Play past cases ▾", aviso de archivo y lista (R22) ---------- */
 /* Secundario y discreto: borde discontinuo ambar, fondo transparente; no compite con las tarjetas */
-#portada-dia-boton {
+/* Desplegable de las instrucciones "Caso n.º X ▾" / "Caja n.º N ▾" (16.5.1), arriba a la derecha,
+   a la altura de la pestana de la carpeta */
+.carpeta-fila {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.carpeta-fila .carpeta-pestana {
+  flex: 0 1 auto;
+  align-self: flex-end;
+  min-width: 0;
+}
+
+.boton-casos {
+  position: relative;
+  margin-bottom: 4px;
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-2);
@@ -4057,83 +4056,97 @@
   color: var(--color-ambar);
   text-align: left;
   background: transparent;
-  border: 1px dashed var(--color-ambar);
+  border: 1px solid var(--color-ambar);
   border-radius: var(--radio-2);
   cursor: pointer;
 }
 
-#portada-dia-boton .boton-texto {
+.boton-casos[hidden] {
+  display: none !important;
+}
+
+.boton-casos .boton-texto {
   min-width: 0;
+  white-space: nowrap;
 }
 
 @media (hover: hover) {
-  #portada-dia-boton:hover {
+  .boton-casos:hover {
     color: var(--color-texto);
-    border-style: solid;
     background: var(--color-ambar-suave);
   }
 }
 
-#portada-dia-boton[aria-expanded="true"] {
-  border-style: solid;
+.boton-casos[aria-expanded="true"] {
   background: var(--color-ambar-suave);
 }
 
-.portada-dia-flecha {
+.boton-casos-flecha {
   flex: none;
   width: 0.75rem;
   height: 0.5rem;
-  background: var(--color-ambar);
+  background: currentColor;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   transition: transform var(--duracion-media);
 }
 
-#portada-dia-boton[aria-expanded="true"] .portada-dia-flecha {
+.boton-casos[aria-expanded="true"] .boton-casos-flecha {
   transform: rotate(180deg);
 }
 
-#portada-archivo {
-  flex: 1 0 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0 var(--espacio-3);
-  font-family: var(--fuente-datos);
-  font-size: var(--texto-pequeno);
-  line-height: 1.2;
-  color: var(--color-texto-suave);
-}
-
-#portada-archivo-texto {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.boton-hoy {
-  flex: none;
-  min-width: var(--tactil-min);
-  min-height: var(--tactil-min);
-  padding: 0 var(--espacio-2);
-  font: inherit;
-  font-family: var(--fuente-datos);
-  font-size: var(--texto-pequeno);
-  color: var(--color-ambar);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-
-.boton-hoy:hover {
-  color: var(--color-foco);
-}
-
-@media (min-width: 600px) {
-  #portada-archivo {
-    gap: 0 var(--espacio-4);
+/* Pantallas bajas: 32 px de alto con la zona tactil ampliada, para no empujar el briefing (R19) */
+@media (max-height: 759px) {
+  .boton-casos {
+    min-height: 32px;
+    padding-block: 0;
+    font-size: 0.875rem;
   }
+
+  .boton-casos::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
+  }
+}
+
+/* "Jugar un caso anterior" en resultado y ya jugado: secundario, ocupa toda la fila de acciones */
+.boton-casos-anterior {
+  grid-column: 1 / -1;
+  position: relative;
+  color: var(--color-ambar);
+  background: transparent;
+  border: 1px solid var(--color-ambar);
+}
+
+.boton-casos-anterior[hidden] {
+  display: none !important;
+}
+
+@media (hover: hover) {
+  .boton-casos-anterior:hover {
+    background: var(--color-ambar-suave);
+  }
+}
+
+#pantalla-ya-jugado .acciones {
+  flex-wrap: wrap;
+}
+
+#pantalla-ya-jugado .acciones .boton-casos-anterior {
+  flex: 1 1 100%;
+}
+
+/* Resultado: tercer boton bajo los otros dos, mas bajo (36 px con zona tactil ampliada) */
+#resultado-pie .acciones .boton-casos-anterior {
+  height: 36px;
+  min-height: 36px;
+  font-size: 0.9375rem;
+}
+
+#resultado-pie .acciones .boton-casos-anterior::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 
 /* Nota de archivo en resultado y ya jugado */
@@ -4406,7 +4419,7 @@
     transition: none;
   }
 
-  .portada-dia-flecha {
+  .boton-casos-flecha {
     transition: none;
   }
 }
@@ -5734,6 +5747,50 @@
   line-height: 1.2;
   letter-spacing: 0.05em;
   columns: 6.5em 2;
+}
+
+/* ---------- "Jugar un caso anterior" (16.5.2): ajustes finales por contexto ---------- */
+/* La caja (12 filas) y las pantallas bajas piden el boton mas bajo que los otros dos */
+#app[data-reto="caja"] #resultado-pie .acciones .boton-casos-anterior,
+#app #resultado-pie .acciones .boton-casos-anterior {
+  height: 36px;
+  min-height: 36px;
+  font-size: 0.9375rem;
+}
+
+#app #pantalla-ya-jugado .acciones .boton-casos-anterior {
+  flex: 1 1 100%;
+}
+
+/* Horizontal bajo (640 x 360): en el ya jugado, los tres botones en una fila; en el resultado,
+   botones de 40 px para devolver el alto al tablon */
+@media (orientation: landscape) and (max-height: 500px) {
+  #pantalla-ya-jugado .acciones {
+    flex-direction: row;
+    flex-wrap: nowrap;
+  }
+
+  #app #pantalla-ya-jugado .acciones .boton {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    padding-inline: var(--espacio-2);
+    font-size: 0.9375rem;
+  }
+
+  #app #resultado-pie .acciones {
+    gap: 6px var(--espacio-3);
+  }
+
+  #app #resultado-pie .acciones .boton:not(.boton-casos-anterior) {
+    height: 40px;
+    min-height: 40px;
+  }
+
+  #app #resultado-pie .acciones .boton-casos-anterior {
+    height: 32px;
+    min-height: 32px;
+  }
 }
 
 /* ---------- Espanol (R20): textos mas largos, solo ajustes de composicion ---------- */

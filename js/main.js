@@ -33,10 +33,16 @@ import {
   pruebaActiva,
   diasDePrueba,
   diaDePrueba,
-  casoPedido,
+  leerPedido,
+  pedidoValido,
+  urlConPedido,
   listaDeCasos,
-  urlConCaso,
+  listaDeCajas,
   mesDeFecha,
+  LANZAMIENTOS,
+  serieDeReto,
+  numeroDeReto,
+  mesDeReto,
   LOCALES
 } from './diario.js';
 import {
@@ -168,8 +174,11 @@ let ausencia = null; // Fact or Fake [D-115]: {perf, fecha, indice} desde que se
 let diasPrueba = null; // días del desplegable del modo prueba
 let diaPrueba = null; // día abierto en el modo prueba
 let datosArchivo = null; // identifaiit.archivo.v1: partidas de casos anteriores [12.7]
-let nHoy = null; // número del caso de hoy (null sin lanzamiento)
-let nPedido = null; // caso anterior abierto (null = hoy) [12.3]
+let nHoyCasos = null; // número del caso de hoy de Images y Fact or Fake (null sin lanzamiento)
+let nHoyCaja = null; // número de la caja de hoy (null antes del 2026-12-12) [16.1.2]
+let pedido = null; // {reto, n} del caso anterior abierto (null = hoy) [16.3.1]
+let abrir = null; // reto que se abre tras cargar (modo archivo o elegir hoy en la lista) [16.3.4]
+let botonCasos = null; // botón que abrió dialog#casos, para anclarlo y devolverle el foco [R22]
 let mesCargado = null; // archivo mensual de Fact or Fake cargado (para la lista)
 let cargaId = 0; // descarta cargas antiguas si se pide otro caso mientras se carga
 let historialListo = false;
@@ -301,6 +310,9 @@ function selloDe(reto, verdad) {
   return verdad === 1 ? grupo.sello_generada : grupo.sello_autentica;
 }
 
+// Pantallas desde las que se elige un caso anterior [16.5].
+const PANTALLAS_CASOS = ['instrucciones', 'resultado', 'ya-jugado'];
+
 // ---- Despacho ----
 function despachar(evento) {
   const previo = estado;
@@ -312,8 +324,8 @@ function despachar(evento) {
   if (fichaAbierta() && !(nuevo.pantalla === previo.pantalla && nuevo.fase === previo.fase)) {
     cerrarFicha(false);
   }
-  // La lista de casos solo existe sobre la portada: cualquier otro contexto la cierra antes de pintar.
-  if (casosAbiertos() && nuevo.pantalla !== 'portada') cerrarCasos(false);
+  // La lista de casos solo existe sobre las instrucciones, el resultado y el ya jugado: otro contexto la cierra antes de pintar.
+  if (casosAbiertos() && !PANTALLAS_CASOS.includes(nuevo.pantalla)) cerrarCasos(false);
   render(nuevo);
   despuesDeRender(previo, nuevo, evento);
   // Una ausencia solo puede estar abierta durante una pregunta.
@@ -331,6 +343,12 @@ function antesDeRender(previo, nuevo, evento) {
     aplicar((d) => conAjustes(d, { reto: nuevo.reto }));
   }
   antesDeRenderCaja(previo, nuevo, evento);
+  if (evento.tipo === 'VOLVER_PORTADA' && previo.archivo && nuevo.pantalla === 'iniciando') {
+    // "Volver" desde un caso anterior lleva a la portada de hoy [16.3.3].
+    pedido = null;
+    abrir = null;
+    historia('pushState', null);
+  }
   if (evento.tipo === 'CAMBIAR_IDIOMA') {
     // Solo cambia lo que se muestra: no toca el progreso ni las partidas [D-154].
     guardarIdioma(almacenIdioma(), nuevo.idioma);
@@ -713,9 +731,10 @@ async function cargarDia() {
     let casoImagenes = null;
     let casoAfirmaciones = null;
     let mesCaja = null; // data/caja/{mes}.json del caso abierto
-    let nCaso = null; // número del caso abierto (hoy o anterior)
+    let nCajaCaso = null; // número de la caja abierta (hoy o anterior)
     let dia = null;
-    let n = null; // caso anterior que se juega (null = hoy)
+    let valido = null; // caso anterior que se juega ({reto, n}); null = hoy
+    let abrirAhora = null;
     if (modoPrueba) {
       calendario = await cargarCalendario(deRaiz('data/calendario.json'));
       const meses = await cargarAfirmacionesPrueba(calendario.lanzamiento, undefined, RAIZ);
@@ -728,60 +747,73 @@ async function cargarDia() {
         casoImagenes = casoDeNumero(calendario, elegido.n);
         const mes = afirmacionesDelMes(meses, mesDeNumero(calendario.lanzamiento, elegido.n));
         casoAfirmaciones = afirmacionesDeNumero(mes, calendario.lanzamiento, elegido.n);
-        mesCaja = await cargarCaja(mesDeNumero(calendario.lanzamiento, elegido.n), undefined, RAIZ);
-        nCaso = elegido.n;
+        nCajaCaso = numeroDeReto('caja', fechaPrueba);
+        if (nCajaCaso !== null) mesCaja = await cargarCaja(mesDeFecha(fechaPrueba), undefined, RAIZ);
       }
-      nHoy = null;
+      nHoyCasos = null;
+      nHoyCaja = null;
       mesCargado = null;
       prepararModoPrueba(dias, elegido);
     } else {
       dia = hoy();
-      // Hoy: calendario y mes en paralelo. Caso anterior: primero el calendario, después el mes de ese caso [12.2.2].
+      // Hoy: calendario, mes de afirmaciones y mes de la caja en paralelo. Caso anterior: primero el calendario,
+      // después solo los datos de la serie pedida [16.3.2].
+      const quiereArchivo = pedido !== null;
       const peticionCal = cargarCalendario(deRaiz('data/calendario.json'));
-      const peticionMes = nPedido === null ? cargarAfirmaciones(dia, undefined, RAIZ) : null;
-      const peticionCaja = nPedido === null ? cargarCaja(mesDeFecha(dia), undefined, RAIZ) : null;
+      const peticionMes = quiereArchivo ? null : cargarAfirmaciones(dia, undefined, RAIZ);
+      const peticionCaja = quiereArchivo ? null : cargarCaja(mesDeFecha(dia), undefined, RAIZ);
       let cal;
       let mes = null;
-      if (peticionMes) [cal, mes, mesCaja] = await Promise.all([peticionCal, peticionMes, peticionCaja]);
-      else cal = await peticionCal;
+      if (quiereArchivo) cal = await peticionCal;
+      else [cal, mes, mesCaja] = await Promise.all([peticionCal, peticionMes, peticionCaja]);
       if (mio !== cargaId) return;
       calendario = cal;
-      nHoy = numeroDelDia(dia, cal.lanzamiento);
-      // Solo se puede abrir un día ya terminado (n < nHoy); si no vale, se juega hoy [12.3].
-      n = nPedido !== null && nHoy !== null && nPedido < nHoy ? nPedido : null;
-      if (n !== null) {
-        [mes, mesCaja] = await Promise.all([
-          cargarAfirmaciones(fechaDelDia(cal.lanzamiento, n), undefined, RAIZ),
-          cargarCaja(mesDeNumero(cal.lanzamiento, n), undefined, RAIZ)
-        ]);
-        if (mio !== cargaId) return;
-        casoImagenes = casoDeNumero(cal, n);
-        casoAfirmaciones = afirmacionesDeNumero(mes, cal.lanzamiento, n);
-        if (!casoImagenes && !casoAfirmaciones && !cajaDeNumero(mesCaja, cal.lanzamiento, n)) {
-          n = null;
+      nHoyCasos = numeroDelDia(dia, cal.lanzamiento);
+      nHoyCaja = numeroDeReto('caja', dia);
+      // Solo se puede abrir un día ya terminado (n < nHoy de su serie); si no vale, se juega hoy [16.3.1].
+      if (quiereArchivo) {
+        const deCaja = serieDeReto(pedido.reto) === 'caja';
+        if (pedidoValido(pedido, deCaja ? nHoyCaja : nHoyCasos)) {
+          if (deCaja) {
+            mesCaja = await cargarCaja(mesDeReto('caja', pedido.n), undefined, RAIZ);
+            if (mio !== cargaId) return;
+            if (cajaDeNumero(mesCaja, LANZAMIENTOS.caja, pedido.n)) {
+              valido = pedido;
+              nCajaCaso = pedido.n;
+            }
+          } else {
+            mes = await cargarAfirmaciones(fechaDelDia(cal.lanzamiento, pedido.n), undefined, RAIZ);
+            if (mio !== cargaId) return;
+            casoImagenes = casoDeNumero(cal, pedido.n);
+            casoAfirmaciones = afirmacionesDeNumero(mes, cal.lanzamiento, pedido.n);
+            if (casoImagenes || casoAfirmaciones) valido = pedido;
+          }
+        }
+        if (valido === null) {
           casoImagenes = null;
           casoAfirmaciones = null;
+          nCajaCaso = null;
           mes = null;
           mesCaja = null;
         }
       }
-      if (n === null) {
-        if (!mes) {
-          [mes, mesCaja] = await Promise.all([cargarAfirmaciones(dia, undefined, RAIZ), cargarCaja(mesDeFecha(dia), undefined, RAIZ)]);
-        }
+      if (valido === null) {
+        if (!mes) [mes, mesCaja] = await Promise.all([cargarAfirmaciones(dia, undefined, RAIZ), cargarCaja(mesDeFecha(dia), undefined, RAIZ)]);
         if (mio !== cargaId) return;
         casoImagenes = casoDelDia(cal, dia);
         casoAfirmaciones = afirmacionesDelDia(mes, cal.lanzamiento, dia);
+        nCajaCaso = nHoyCaja;
       }
-      nCaso = n ?? nHoy;
       mesCargado = mes;
       cajaMesCargado = mesCaja;
-      nPedido = n;
+      pedido = valido;
+      abrirAhora = abrir ?? (valido ? valido.reto : null);
+      abrir = null;
       prepararHistorial();
     }
     fechaCarga = dia;
 
-    const archivo = n !== null;
+    const archivo = valido !== null;
     const casos = { imagenes: casoImagenes, afirmaciones: casoAfirmaciones };
     const retos = {};
     for (const reto of RETOS_PRUEBAS) {
@@ -810,8 +842,13 @@ async function cargarDia() {
             : partidaDe(datos, reto, caso.fecha)?.estado === 'terminada'
       };
     }
-    retos.caja = retoCajaCargado({ mesCaja, nCaso, archivo, casos });
-    despachar({ tipo: 'CARGADO', retos, reto: estado.reto, archivo });
+    retos.caja = retoCajaCargado({ mesCaja, nCajaCaso, archivo });
+    // Con un caso anterior se entra directo en el reto: el pedido o, sin caso ese día, el otro de la serie [16.3.4].
+    let abrirReto = abrirAhora && retos[abrirAhora]?.caso ? abrirAhora : null;
+    if (archivo && abrirReto === null && valido && serieDeReto(valido.reto) === 'casos') {
+      abrirReto = RETOS_PRUEBAS.find((r) => retos[r].caso) ?? null;
+    }
+    despachar({ tipo: 'CARGADO', retos, reto: abrirReto ?? estado.reto, archivo, abrir: abrirReto });
   } catch (e) {
     if (mio !== cargaId) return;
     console.error(e);
@@ -820,15 +857,13 @@ async function cargarDia() {
   }
 }
 
-// La caja del caso abierto: su bloque ofuscado (nunca se descifra aquí), el tema y si está jugada o en curso.
-function retoCajaCargado({ mesCaja, nCaso, archivo, casos }) {
-  const lanzamiento = calendario?.lanzamiento ?? null;
-  const base = Number.isInteger(nCaso) && mesCaja ? cajaDeNumero(mesCaja, lanzamiento, nCaso) : null;
+// La caja del caso abierto: su bloque ofuscado (nunca se descifra aquí) y si está jugada o en curso. Sin tema [16.1.2].
+function retoCajaCargado({ mesCaja, nCajaCaso, archivo }) {
+  const base = Number.isInteger(nCajaCaso) && mesCaja ? cajaDeNumero(mesCaja, LANZAMIENTOS.caja, nCajaCaso) : null;
   // Al cargar, la partida en curso de un día ya pasado se cierra como bloqueada [15.6.3].
   aplicarCaja(false, (d) => cerrarCajaPasada(d, hoy()));
   if (!base) return { caso: null, jugado: false, enCurso: null };
-  const tema = casos.imagenes?.tema ?? casos.afirmaciones?.tema ?? null;
-  const caso = { ...base, tema };
+  const caso = { ...base, tema: null };
   const partida = partidaCajaGuardada(archivo, caso.fecha);
   return {
     caso,
@@ -837,40 +872,42 @@ function retoCajaCargado({ mesCaja, nCaso, archivo, casos }) {
   };
 }
 
-// ---- Historial y dirección de los casos anteriores [12.9, D-232] ----
-// Dirección del juego en el idioma activo, con ?caso=n (o sin él con null).
-function direccion(n) {
+// ---- Historial y dirección de los casos anteriores [16.3.1, 12.9] ----
+// Dirección del juego en el idioma activo, con ?reto=R&caso=N (o sin ellos con null).
+function direccion(p) {
   const base = urlDeIdioma(location.href, estado.idioma) ?? location.href;
-  return urlConCaso(base, n) ?? base;
+  return urlConPedido(base, p) ?? base;
 }
 
-function historia(accion, n) {
+function historia(accion, p) {
   try {
-    history[accion]({ caso: n }, '', direccion(n));
+    history[accion]({ reto: p?.reto ?? null, caso: p?.n ?? null }, '', direccion(p));
   } catch {
     // sin historial: no pasa nada
   }
 }
 
-// Una vez, tras la primera carga: deja el historial como [hoy, caso] si se entra con ?caso=N válido,
-// y quita ?caso= de la dirección si no vale (también en cargas posteriores).
+const mismoPedido = (a, b) => (a === null || b === null ? a === b : a.reto === b.reto && a.n === b.n);
+
+// Una vez, tras la primera carga: deja el historial como [hoy, caso] si se entra con un pedido válido,
+// y quita reto y caso de la dirección si no valen (también en cargas posteriores).
 function prepararHistorial() {
-  const traeCaso = new URLSearchParams(location.search).has('caso');
+  const traePedido = new URLSearchParams(location.search).has('caso') || new URLSearchParams(location.search).has('reto');
   if (!historialListo) {
     historialListo = true;
-    if (nPedido !== null) {
+    if (pedido !== null) {
       historia('replaceState', null);
-      historia('pushState', nPedido);
-    } else if (traeCaso) {
+      historia('pushState', pedido);
+    } else if (traePedido) {
       historia('replaceState', null);
     } else {
       try {
-        history.replaceState({ caso: null }, '', location.href);
+        history.replaceState({ reto: null, caso: null }, '', location.href);
       } catch {
         // sin historial
       }
     }
-  } else if (nPedido === null && traeCaso) {
+  } else if (pedido === null && traePedido) {
     historia('replaceState', null);
   }
 }
@@ -1141,25 +1178,25 @@ function temaActual(e) {
   return e.tema?.[e.idioma] ?? '';
 }
 
-// Aviso de caso del archivo y "volver a hoy" [12.5.1]; solo en modo archivo.
-function pintarAvisoArchivo(e) {
-  const aviso = $('portada-archivo');
-  if (!aviso) return;
-  const fecha = e.archivo && calendario ? fechaDelDia(calendario.lanzamiento, e.n) : null;
-  aviso.hidden = !(e.archivo && fecha);
-  $('portada-archivo-texto').textContent = fecha
-    ? rellenar(t().casos.aviso, { fecha: formatearFecha(fecha, e.idioma) })
-    : '';
+// Número de caso o de caja de hoy, por serie [16.1.2].
+function nHoyDe(reto) {
+  return serieDeReto(reto) === 'caja' ? nHoyCaja : nHoyCasos;
 }
 
-// Etiqueta del caso: "Today's case: No. 40 · Spain" o "Archived case: No. 12 · Tema" [14.1.2].
-function pintarEtiquetaPortada(e) {
-  const etiqueta = $('portada-etiqueta');
-  if (etiqueta) etiqueta.hidden = !e.n;
-  poner('portada-etiqueta-tipo', e.n ? (e.archivo ? t().portada.caso_archivo : t().portada.caso_hoy) : '');
-  poner('portada-caso', e.n ? rellenar(t().portada.numero_caso, { n: e.n }) : '');
-  const tema = poner('portada-tema', e.n ? temaActual(e) : '');
-  if (tema) tema.hidden = modoPrueba || !e.n || temaActual(e) === '';
+// La caja antes de su n.º 1 [16.4.3]: se compara con el día con el que se cargaron los casos.
+function cajaProxima() {
+  return (fechaCarga ?? hoy()) < LANZAMIENTOS.caja;
+}
+
+// Número de cada tarjeta, encima de su nombre: "Caso n.º 44 · Perros" / "Caja n.º 3" [16.4.2].
+function numeroDeTarjeta(e, reto) {
+  if (reto === 'caja') {
+    if (cajaProxima()) return rellenar(t().portada.tarjeta_caja_proxima, { fecha: formatearFecha(LANZAMIENTOS.caja, e.idioma) });
+    const caso = e.retos.caja.caso;
+    return caso ? rellenar(t().portada.tarjeta_caja, { n: caso.n }) : '';
+  }
+  const caso = e.retos[reto].caso;
+  return caso ? rellenar(t().portada.tarjeta_caso, { n: caso.n, tema: caso.tema?.[e.idioma] ?? '' }) : '';
 }
 
 // Estado de la tarjeta de la caja [15.7.1]: abierta, bloqueada, en curso o nada.
@@ -1177,15 +1214,42 @@ function estadoDeCaja(e) {
 }
 
 function renderPortada(e) {
-  pintarEtiquetaPortada(e);
-  $('portada-dia-boton').hidden = modoPrueba;
-  pintarAvisoArchivo(e);
   for (const reto of RETOS) {
-    poner(`reto-${reto}-estado`, reto === 'caja' ? estadoDeCaja(e) : estadoDeReto(e, reto));
+    const proxima = reto === 'caja' && cajaProxima();
+    poner(`reto-${reto}-numero`, numeroDeTarjeta(e, reto));
+    poner(`reto-${reto}-estado`, proxima ? t().portada.proximamente : reto === 'caja' ? estadoDeCaja(e) : estadoDeReto(e, reto));
     const tarjeta = app.querySelector(`#pantalla-portada [data-reto-boton="${reto}"]`);
-    if (tarjeta) tarjeta.disabled = !e.retos[reto].caso;
+    if (tarjeta) {
+      tarjeta.disabled = !e.retos[reto].caso || proxima;
+      if (reto === 'caja') tarjeta.dataset.proxima = proxima ? 'si' : 'no';
+    }
   }
   pintarSelectorPrueba();
+}
+
+// Número del caso cargado de un reto: "Caso n.º 44" / "Caja n.º 3" (también en archivo) [16.5.1].
+function textoNumeroDeCaso(reto, n) {
+  return rellenar(reto === 'caja' ? t().caja.caso : t().casos.boton_caso, { n });
+}
+
+// Desplegable "Caso n.º X ▾" de las instrucciones [16.5.1].
+function pintarBotonCasosInstrucciones(e) {
+  const boton = $('instrucciones-casos-boton');
+  if (!boton) return;
+  const caso = e.retos[e.reto].caso;
+  boton.hidden = modoPrueba || !caso;
+  if (!caso) return;
+  const numero = textoNumeroDeCaso(e.reto, e.n);
+  poner('instrucciones-casos-texto', numero);
+  boton.setAttribute('aria-label', rellenar(t().casos.boton_aria, { numero }));
+}
+
+// "Jugar un caso anterior" del resultado y del ya jugado: oculto sin casos anteriores [16.5.2].
+function pintarBotonCasosAnterior(id, ocultoExtra = false) {
+  const boton = $(id);
+  if (!boton) return;
+  const n = nHoyDe(estado.reto);
+  boton.hidden = modoPrueba || ocultoExtra || !Number.isInteger(n) || n < 2;
 }
 
 function renderInstrucciones(e) {
@@ -1210,6 +1274,7 @@ function renderInstrucciones(e) {
     if (caja) pintarEjemploCaja();
     else ejemplo.replaceChildren();
   }
+  pintarBotonCasosInstrucciones(e);
   for (const radio of app.querySelectorAll('input[name="modo"]')) radio.checked = radio.value === e.modo;
   for (const radio of app.querySelectorAll('input[name="modo-caja"]')) radio.checked = radio.value === e.modoCaja;
 }
@@ -1434,7 +1499,7 @@ function renderResultadoCaja(e) {
   const g = t().caja;
   $('resultado-reto').textContent = etiquetaResultado([
     nombreReto('caja'),
-    rellenar(e.archivo ? t().casos.etiqueta_archivo : t().portada.etiqueta_caso, { n: e.n }),
+    rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n }),
     nombreModoCaja(caja.modo)
   ]);
   $('resultado-aciertos').textContent = `${usados}/${caja.max}`;
@@ -1456,6 +1521,7 @@ function renderResultadoCaja(e) {
   $('resultado-archivo').hidden = !e.archivo;
   $('resultado-proximo').hidden = e.archivo;
   $('resultado-nuevo-caso').hidden = true;
+  pintarBotonCasosAnterior('resultado-casos-boton');
 }
 
 function vaciarResultadoCaja() {
@@ -1492,6 +1558,7 @@ function renderResultado(e) {
   $('resultado-archivo').hidden = !e.archivo;
   $('resultado-proximo').hidden = e.archivo;
   $('resultado-nuevo-caso').hidden = true;
+  pintarBotonCasosAnterior('resultado-casos-boton');
   crearMiniaturas(e);
 }
 
@@ -1503,9 +1570,8 @@ function renderYaJugadoCaja() {
   const archivo = estado.archivo;
   const enCurso = partida.estado !== 'terminada';
   const g = t().caja;
-  $('ya-jugado-reto').textContent = archivo
-    ? etiquetaResultado([nombreReto('caja'), rellenar(t().casos.etiqueta_archivo, { n: partida.n })])
-    : rellenar(t().final.reto, { reto: nombreReto('caja'), n: partida.n });
+  $('ya-jugado-reto').textContent = etiquetaResultado([nombreReto('caja'), rellenar(archivo ? g.caso_archivo : g.caso, { n: partida.n })]);
+  pintarBotonCasosAnterior('ya-jugado-casos-boton', enCurso);
   $('ya-jugado-texto').textContent = enCurso ? t().avisos.otra_pestana : archivo ? t().ya_jugado.texto_archivo : t().ya_jugado.texto;
   for (const id of ['ya-jugado-aciertos', 'ya-jugado-modo', 'ya-jugado-cuadros', 'ya-jugado-racha']) {
     $(id).hidden = enCurso || (archivo && id === 'ya-jugado-racha');
@@ -1555,6 +1621,7 @@ function renderYaJugado() {
   $('ya-jugado-archivo').hidden = !archivo || enCurso;
   $('ya-jugado-cuenta-atras').hidden = archivo;
   for (const b of $('pantalla-ya-jugado').querySelectorAll('[data-accion="compartir"]')) b.hidden = enCurso;
+  pintarBotonCasosAnterior('ya-jugado-casos-boton', enCurso);
   if (enCurso) return;
   const aciertos = contarAciertos(partida.resultados);
   $('ya-jugado-aciertos').textContent = rellenar(t().final.aciertos, { aciertos });
@@ -1798,7 +1865,7 @@ function datosCompartidos(partida) {
       ? 0
       : calcularRacha(partida.reto === 'caja' ? datosCaja.partidas : datos.retos[partida.reto].partidas, partida.fechaISO),
     // desde /es/ o /en/ da la dirección del idioma, sin ?lang= ni ?prueba= [DP-81]
-    url: deArchivo ? urlDeCaso(urlDelJuego(), partida.n) : urlDelJuego()
+    url: deArchivo ? urlDeCaso(urlDelJuego(), partida.n, partida.reto) : urlDelJuego()
   };
 }
 
@@ -2002,7 +2069,7 @@ app.addEventListener('click', (e) => {
     return;
   }
   if (accion === 'abrir-casos') {
-    abrirCasos();
+    abrirCasos(boton);
     return;
   }
   if (accion === 'cerrar-casos') {
@@ -2011,10 +2078,6 @@ app.addEventListener('click', (e) => {
   }
   if (accion === 'elegir-caso') {
     elegirCaso(Number(boton.dataset.caso));
-    return;
-  }
-  if (accion === 'volver-hoy') {
-    elegirCaso(nHoy);
     return;
   }
   if (accion === 'empezar') {
@@ -2209,7 +2272,7 @@ if (!enMemoria) {
   });
 }
 
-// ---- Lista de casos: dialog#casos [12.5.2] ----
+// ---- Lista de casos de un reto: dialog#casos [16.5.3] ----
 let focoAlCerrarCasos = true;
 
 function casosAbiertos() {
@@ -2255,53 +2318,52 @@ function textoCajaFila(fila) {
 }
 
 function crearFila(fila) {
+  const reto = estado.reto;
+  const deCaja = reto === 'caja';
   const li = document.createElement('li');
   const boton = document.createElement('button');
   boton.type = 'button';
   boton.className = 'caso-fila';
   boton.dataset.accion = 'elegir-caso';
   boton.dataset.caso = String(fila.n);
-  if (fila.n === (nPedido ?? nHoy)) boton.setAttribute('aria-current', 'true');
+  if (fila.n === (pedido?.n ?? nHoyDe(reto))) boton.setAttribute('aria-current', 'true');
   const cabecera = crearSpan('caso-fila-cabecera', undefined, false);
-  cabecera.append(crearSpan('caso-fila-numero', rellenar(t().portada.etiqueta_caso, { n: fila.n }), false));
+  const numero = deCaja ? rellenar(t().caja.caso, { n: fila.n }) : rellenar(t().portada.etiqueta_caso, { n: fila.n });
+  cabecera.append(crearSpan('caso-fila-numero', numero, false));
   if (fila.hoy) cabecera.append(crearSpan('caso-fila-hoy', t().casos.hoy, false));
   cabecera.append(crearSpan('caso-fila-fecha', formatearFecha(fila.fecha, estado.idioma), false));
-  const tema = crearSpan('caso-fila-tema', fila.tema?.[estado.idioma] ?? '', false);
-  if (!fila.tema) tema.hidden = true;
+  const tema = crearSpan('caso-fila-tema', deCaja ? '' : (fila.tema?.[estado.idioma] ?? ''), false);
+  if (deCaja || !fila.tema) tema.hidden = true;
   const estados = crearSpan('caso-fila-estados', undefined, false);
-  for (const reto of RETOS) {
-    let situacion;
-    let textoEstado;
-    if (reto === 'caja') {
-      ({ situacion, texto: textoEstado } = textoCajaFila(fila));
-    } else {
-      const s = situacionDeFila(fila, reto);
-      situacion = s.situacion;
-      textoEstado = textoEstadoLista(s.situacion, s.aciertos);
-    }
-    const span = crearSpan(
-      'caso-fila-estado',
-      rellenar(t().casos.estado_reto, { reto: nombreReto(reto), estado: textoEstado }),
-      false
-    );
-    span.dataset.retoFila = reto;
-    span.dataset.situacion = situacion;
-    estados.append(span);
+  let situacion;
+  let textoEstado;
+  if (deCaja) {
+    ({ situacion, texto: textoEstado } = textoCajaFila(fila));
+  } else {
+    const s = situacionDeFila(fila, reto);
+    situacion = s.situacion;
+    textoEstado = textoEstadoLista(s.situacion, s.aciertos);
   }
+  const span = crearSpan('caso-fila-estado', rellenar(t().casos.estado_reto, { reto: nombreReto(reto), estado: textoEstado }), false);
+  span.dataset.retoFila = reto;
+  span.dataset.situacion = situacion;
+  estados.append(span);
   boton.append(cabecera, tema, estados);
   li.append(boton);
   return li;
 }
 
-// Lista pequeña bajo el botón, alineada a su borde derecho (ancho >= 600 y alto >= 500), u hoja inferior [14.1.3, R22].
+// Lista pequeña anclada al botón que la abrió (borde derecho, debajo; ancho >= 600 y alto >= 500), u hoja inferior [R22].
 // Se llama con el diálogo ya abierto, para medir su ancho.
 function posicionarCasos() {
   const dialogo = $('casos');
-  if (window.innerWidth >= 600 && window.innerHeight >= 500) {
-    const rect = $('portada-dia-boton').getBoundingClientRect();
+  if (window.innerWidth >= 600 && window.innerHeight >= 500 && botonCasos) {
+    const rect = botonCasos.getBoundingClientRect();
     const ancho = dialogo.getBoundingClientRect().width || Math.min(448, window.innerWidth - 32);
     const izquierda = Math.max(16, Math.min(rect.right - ancho, window.innerWidth - ancho - 16));
-    dialogo.style.setProperty('--casos-arriba', `${Math.round(rect.bottom + 4)}px`);
+    // Si no cabe debajo del botón, sube lo justo para caber entera.
+    const arriba = rect.bottom + 4 + 240 <= window.innerHeight ? rect.bottom + 4 : Math.max(16, window.innerHeight - 256);
+    dialogo.style.setProperty('--casos-arriba', `${Math.round(arriba)}px`);
     dialogo.style.setProperty('--casos-izquierda', `${Math.round(izquierda)}px`);
   } else {
     dialogo.style.removeProperty('--casos-arriba');
@@ -2309,33 +2371,43 @@ function posicionarCasos() {
   }
 }
 
-function abrirCasos() {
-  if (estado.pantalla !== 'portada' || modoPrueba || casosAbiertos() || !calendario) return;
-  const filas = listaDeCasos({ calendario, afirmaciones: mesCargado, caja: cajaMesCargado, nHoy });
+function abrirCasos(boton) {
+  if (!PANTALLAS_CASOS.includes(estado.pantalla) || modoPrueba || casosAbiertos() || !calendario) return;
+  const reto = estado.reto;
+  const deCaja = reto === 'caja';
+  const filas = deCaja
+    ? listaDeCajas({ caja: cajaMesCargado, nHoy: nHoyCaja })
+    : listaDeCasos({ calendario, afirmaciones: mesCargado, nHoy: nHoyCasos });
+  botonCasos = boton ?? null;
+  $('casos').dataset.reto = reto;
+  poner('casos-titulo', deCaja ? t().casos.titulo_caja : t().casos.titulo);
+  poner('casos-vacia', deCaja ? t().casos.vacia_caja : t().casos.vacia);
   $('casos-lista').replaceChildren(...filas.map(crearFila));
   $('casos-vacia').hidden = filas.length > 1;
   $('casos').showModal();
   posicionarCasos();
-  $('portada-dia-boton').setAttribute('aria-expanded', 'true');
+  botonCasos?.setAttribute('aria-expanded', 'true');
   ponerFoco($('casos-lista').querySelector('[aria-current]') ?? $('casos-lista').querySelector('.caso-fila'));
 }
 
-// conFoco: devolver el foco a la etiqueta; false cuando cambia el contexto (lo pone la pantalla nueva).
+// conFoco: devolver el foco al botón que la abrió; false cuando cambia el contexto (lo pone la pantalla nueva).
 function cerrarCasos(conFoco = true) {
   focoAlCerrarCasos = conFoco;
   if (casosAbiertos()) $('casos').close();
 }
 
 $('casos').addEventListener('close', () => {
-  $('portada-dia-boton').setAttribute('aria-expanded', 'false');
+  const opener = botonCasos;
+  botonCasos = null;
+  opener?.setAttribute('aria-expanded', 'false');
   $('casos-lista').replaceChildren();
   const conFoco = focoAlCerrarCasos;
   focoAlCerrarCasos = true;
-  if (conFoco && estado.pantalla === 'portada') {
-    ponerFoco($('portada-dia-boton'));
+  if (conFoco && opener && PANTALLAS_CASOS.includes(estado.pantalla)) {
+    ponerFoco(opener);
     // WebKit aún trata el fondo como inerte durante el evento close: se repite en el siguiente fotograma.
     requestAnimationFrame(() => {
-      if (!casosAbiertos() && estado.pantalla === 'portada' && document.activeElement === document.body) ponerFoco($('portada-dia-boton'));
+      if (!casosAbiertos() && document.activeElement === document.body) ponerFoco(opener);
     });
   }
 });
@@ -2363,19 +2435,22 @@ window.addEventListener('resize', () => {
   if (casosAbiertos()) posicionarCasos();
 });
 
-// Elegir un caso de la lista o volver a hoy (n === nHoy) [12.4, 12.9].
+// Elegir un caso de la lista del reto abierto o volver a hoy (n >= nHoy de su serie) [16.3.4, 12.9].
 function elegirCaso(n) {
-  if (estado.pantalla !== 'portada' || !Number.isInteger(n) || n < 1) return;
-  const destino = nHoy !== null && n >= nHoy ? null : n;
-  if (destino === nPedido) {
+  if (!PANTALLAS_CASOS.includes(estado.pantalla) || !Number.isInteger(n) || n < 1) return;
+  const reto = estado.reto;
+  const nHoySerie = nHoyDe(reto);
+  const destino = nHoySerie !== null && n >= nHoySerie ? null : { reto, n };
+  if (mismoPedido(destino, pedido)) {
     cerrarCasos(true); // ya es el caso cargado
     return;
   }
   cerrarCasos(false);
   if (destino === null) historia('replaceState', null);
-  else historia(nPedido === null ? 'pushState' : 'replaceState', destino);
-  nPedido = destino;
-  despachar({ tipo: 'ELEGIR_CASO', n: destino });
+  else historia(pedido === null ? 'pushState' : 'replaceState', destino);
+  pedido = destino;
+  abrir = reto;
+  despachar({ tipo: 'ELEGIR_CASO', reto, n: destino?.n ?? null });
 }
 
 // Atrás y Adelante [12.9]: vuelve a hoy o al caso de la entrada, sin recargar la página.
@@ -2385,29 +2460,29 @@ window.addEventListener('popstate', (ev) => {
   const enPartida = ['cuenta-atras', 'caso', 'caja', 'cargando'].includes(p) || (p === 'error' && estado.error === 'imagenes');
   if (enPartida) {
     // La partida en curso no se abandona: se restaura la dirección del caso cargado.
-    historia('pushState', nPedido);
+    historia('pushState', pedido);
     return;
   }
-  const delEstado = ev.state?.caso;
-  const valido = (n) => Number.isInteger(n) && n >= 1 && nHoy !== null && n < nHoy;
-  const destino = valido(delEstado) ? delEstado : casoPedido(location.search, nHoy);
-  // Deja la dirección en el idioma activo y sin ?caso= erróneo.
+  const st = ev.state;
+  const deEstado = st && typeof st.reto === 'string' && Number.isInteger(st.caso) ? { reto: st.reto, n: st.caso } : null;
+  const candidato = deEstado ?? leerPedido(location.search);
+  const valido = candidato !== null && pedidoValido(candidato, nHoyDe(candidato.reto));
+  const destino = valido ? candidato : null;
+  // Deja la dirección en el idioma activo y sin reto ni caso erróneos.
   const url = direccion(destino);
   if (url !== location.href) {
     try {
-      history.replaceState({ caso: destino }, '', url);
+      history.replaceState({ reto: destino?.reto ?? null, caso: destino?.n ?? null }, '', url);
     } catch {
       // sin historial
     }
   }
-  if (destino === nPedido) return;
+  if (mismoPedido(destino, pedido)) return;
   cerrarCasos(false);
-  nPedido = destino;
-  if (p === 'portada') despachar({ tipo: 'ELEGIR_CASO', n: destino });
-  else if (p === 'resultado' || p === 'instrucciones' || p === 'ya-jugado') {
-    despachar({ tipo: 'VOLVER_PORTADA' });
-    despachar({ tipo: 'ELEGIR_CASO', n: destino });
-  } else if (p === 'error') despachar({ tipo: 'REINTENTAR' });
+  pedido = destino;
+  abrir = null; // con un pedido, cargarDia abre su reto; sin él, la portada de hoy
+  if (p === 'portada' || PANTALLAS_CASOS.includes(p)) despachar({ tipo: 'ELEGIR_CASO', reto: destino?.reto ?? estado.reto, n: destino?.n ?? null });
+  else if (p === 'error') despachar({ tipo: 'REINTENTAR' });
   else if (p === 'iniciando') cargarDia();
   else despachar({ tipo: 'MEDIANOCHE' });
 });
@@ -2503,9 +2578,8 @@ function arrancar() {
     }
   }
   const idioma = idiomaPagina;
-  // ?caso=N provisional: cargarDia lo valida contra el día de hoy [12.6.5]. En modo prueba se ignora.
-  const pedido = new URLSearchParams(location.search).get('caso');
-  nPedido = !modoPrueba && pedido !== null && /^[1-9]\d{0,5}$/.test(pedido) ? Number(pedido) : null;
+  // ?reto=R&caso=N provisional: cargarDia lo valida contra el día de hoy [16.3.1]. En modo prueba se ignora.
+  pedido = modoPrueba ? null : leerPedido(location.search);
   // estadoInicial valida modo, reto e idioma y usa los de por defecto si no valen.
   estado = estadoInicial({ modo: datos.ajustes.modo, modoCaja: datosCaja.ajustes.modo, reto: datos.ajustes.reto, idioma });
   // Los textos se pintan antes de mostrar ninguna pantalla: nunca se ven los del otro idioma.

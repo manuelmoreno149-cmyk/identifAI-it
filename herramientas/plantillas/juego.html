@@ -71,59 +71,44 @@
         <button type="button" data-accion="idioma" data-idioma="es" lang="es" aria-label="Español" aria-pressed="{{pulsado:es}}">ES</button>
       </div>
     </header>
-    <div id="portada-dia">
-      <h2 id="portada-etiqueta">
-        <span id="portada-etiqueta-tipo"></span>
-        <span id="portada-caso"></span>
-        <span id="portada-tema"></span>
-      </h2>
-      <button type="button" id="portada-dia-boton" data-accion="abrir-casos" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos">
-        <span class="boton-texto largo" data-texto="casos.elegir">[[casos.elegir]]</span>
-        <span class="boton-texto corto" data-texto="casos.elegir_corto">[[casos.elegir_corto]]</span>
-        <span class="portada-dia-flecha" aria-hidden="true"></span>
-      </button>
-      <p id="portada-archivo" hidden>
-        <span id="portada-archivo-texto"></span>
-        <button type="button" class="boton-hoy" data-accion="volver-hoy"><span class="boton-texto" data-texto="casos.volver_hoy">[[casos.volver_hoy]]</span></button>
-      </p>
-    </div>
     <div class="retos">
 
-      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="imagenes" aria-labelledby="reto-imagenes-nombre" aria-describedby="reto-imagenes-desc reto-imagenes-estado">
+      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="imagenes" aria-labelledby="reto-imagenes-nombre" aria-describedby="reto-imagenes-numero reto-imagenes-desc reto-imagenes-estado">
         <span class="reto-ilustracion" aria-hidden="true">
           <span class="polaroid"></span>
           <span class="polaroid"></span>
           <span class="polaroid"></span>
           <span class="ilustracion-sello" data-texto="portada.sello_ilustracion">[[portada.sello_ilustracion]]</span>
         </span>
-        <span class="reto-expediente"><span class="largo" data-texto="portada.expediente_imagenes">[[portada.expediente_imagenes]]</span><span class="corto" data-texto="portada.expediente_corto_imagenes">[[portada.expediente_corto_imagenes]]</span></span>
+        <span class="reto-numero" id="reto-imagenes-numero"></span>
         <span class="reto-nombre" id="reto-imagenes-nombre" data-texto="portada.reto_imagenes">[[portada.reto_imagenes]]</span>
         <span class="reto-desc" id="reto-imagenes-desc"><span class="largo" data-texto="portada.desc_reto_imagenes">[[portada.desc_reto_imagenes]]</span><span class="corto" data-texto="portada.desc_corta_imagenes">[[portada.desc_corta_imagenes]]</span></span>
         <span class="reto-estado" id="reto-imagenes-estado"></span>
         <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">[[portada.abrir]]</span><span class="corto" data-texto="portada.abrir_corto">[[portada.abrir_corto]]</span><span class="icono-flecha"></span></span>
       </button>
 
-      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="afirmaciones" aria-labelledby="reto-afirmaciones-nombre" aria-describedby="reto-afirmaciones-desc reto-afirmaciones-estado">
+      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="afirmaciones" aria-labelledby="reto-afirmaciones-nombre" aria-describedby="reto-afirmaciones-numero reto-afirmaciones-desc reto-afirmaciones-estado">
         <span class="reto-ilustracion" aria-hidden="true">
           <span class="ficha-muestra"><span class="ilustracion-sello" data-texto="afirmaciones.sello_autentica">[[afirmaciones.sello_autentica]]</span></span>
           <span class="ficha-muestra"><span class="ilustracion-sello" data-texto="afirmaciones.sello_generada">[[afirmaciones.sello_generada]]</span></span>
         </span>
-        <span class="reto-expediente"><span class="largo" data-texto="portada.expediente_afirmaciones">[[portada.expediente_afirmaciones]]</span><span class="corto" data-texto="portada.expediente_corto_afirmaciones">[[portada.expediente_corto_afirmaciones]]</span></span>
+        <span class="reto-numero" id="reto-afirmaciones-numero"></span>
         <span class="reto-nombre" id="reto-afirmaciones-nombre" data-texto="portada.reto_afirmaciones">[[portada.reto_afirmaciones]]</span>
         <span class="reto-desc" id="reto-afirmaciones-desc"><span class="largo" data-texto="portada.desc_reto_afirmaciones">[[portada.desc_reto_afirmaciones]]</span><span class="corto" data-texto="portada.desc_corta_afirmaciones">[[portada.desc_corta_afirmaciones]]</span></span>
         <span class="reto-estado" id="reto-afirmaciones-estado"></span>
         <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">[[portada.abrir]]</span><span class="corto" data-texto="portada.abrir_corto">[[portada.abrir_corto]]</span><span class="icono-flecha"></span></span>
       </button>
 
-      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="caja" aria-labelledby="reto-caja-nombre" aria-describedby="reto-caja-desc reto-caja-estado">
+      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="caja" aria-labelledby="reto-caja-nombre" aria-describedby="reto-caja-numero reto-caja-desc reto-caja-estado" data-proxima="no">
         <span class="reto-ilustracion" aria-hidden="true">
           <svg class="ilustracion-caja" viewBox="0 0 300 340" focusable="false"><use href="#dibujo-caja-frente"/><use href="#dibujo-caja-manivela"/><circle class="ilustracion-luz" cx="248" cy="74" r="10"/><text class="ilustracion-lcd" x="130" y="85" text-anchor="middle">4 7 _ _</text></svg>
         </span>
-        <span class="reto-expediente"><span class="largo" data-texto="portada.expediente_caja">[[portada.expediente_caja]]</span><span class="corto" data-texto="portada.expediente_corto_caja">[[portada.expediente_corto_caja]]</span></span>
+        <span class="reto-numero" id="reto-caja-numero"></span>
         <span class="reto-nombre" id="reto-caja-nombre" data-texto="portada.reto_caja">[[portada.reto_caja]]</span>
         <span class="reto-desc" id="reto-caja-desc"><span class="largo" data-texto="portada.desc_reto_caja">[[portada.desc_reto_caja]]</span><span class="corto" data-texto="portada.desc_corta_caja">[[portada.desc_corta_caja]]</span></span>
         <span class="reto-estado" id="reto-caja-estado"></span>
         <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">[[portada.abrir]]</span><span class="corto" data-texto="portada.abrir_corto">[[portada.abrir_corto]]</span><span class="icono-flecha"></span></span>
+        <span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">[[portada.proximamente]]</span>
       </button>
 
       <button type="button" class="reto" data-reto-boton="mensaje" disabled aria-labelledby="reto-mensaje-nombre" aria-describedby="reto-mensaje-desc reto-mensaje-estado">
@@ -149,7 +134,6 @@
             <circle cx="173" cy="91" r="4" fill="#f0a39e"/>
           </svg>
         </span>
-        <span class="reto-expediente"><span class="largo" data-texto="portada.expediente_mensaje">[[portada.expediente_mensaje]]</span><span class="corto" data-texto="portada.expediente_corto_mensaje">[[portada.expediente_corto_mensaje]]</span></span>
         <span class="reto-nombre" id="reto-mensaje-nombre" data-texto="portada.reto_mensaje">[[portada.reto_mensaje]]</span>
         <span class="reto-desc" id="reto-mensaje-desc"><span class="largo" data-texto="portada.desc_reto_mensaje">[[portada.desc_reto_mensaje]]</span><span class="corto" data-texto="portada.desc_corta_mensaje">[[portada.desc_corta_mensaje]]</span></span>
         <span class="reto-estado" id="reto-mensaje-estado" data-texto="portada.proximamente">[[portada.proximamente]]</span>
@@ -186,11 +170,17 @@
       </div>
     </header>
     <div class="carpeta-caja">
-    <p class="carpeta-pestana" aria-hidden="true">
-      <span data-reto-nombre="imagenes" data-texto="instrucciones.pestana_imagenes">[[instrucciones.pestana_imagenes]]</span>
-      <span data-reto-nombre="afirmaciones" data-texto="instrucciones.pestana_afirmaciones">[[instrucciones.pestana_afirmaciones]]</span>
-      <span data-reto-nombre="caja" data-texto="instrucciones.pestana_caja">[[instrucciones.pestana_caja]]</span>
-    </p>
+    <div class="carpeta-fila">
+      <p class="carpeta-pestana" aria-hidden="true">
+        <span data-reto-nombre="imagenes" data-texto="instrucciones.pestana_imagenes">[[instrucciones.pestana_imagenes]]</span>
+        <span data-reto-nombre="afirmaciones" data-texto="instrucciones.pestana_afirmaciones">[[instrucciones.pestana_afirmaciones]]</span>
+        <span data-reto-nombre="caja" data-texto="instrucciones.pestana_caja">[[instrucciones.pestana_caja]]</span>
+      </p>
+      <button type="button" id="instrucciones-casos-boton" class="boton-casos" data-accion="abrir-casos" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden>
+        <span class="boton-texto" id="instrucciones-casos-texto"></span>
+        <span class="boton-casos-flecha" aria-hidden="true"></span>
+      </button>
+    </div>
     <div class="carpeta">
       <article class="pagina" id="instrucciones-briefing" aria-labelledby="instrucciones-titulo">
         <p id="instrucciones-membrete"></p>
@@ -500,6 +490,7 @@
       <div class="acciones">
         <button type="button" class="boton" data-accion="volver-portada"><span class="boton-texto" data-texto="final.boton_volver">[[final.boton_volver]]</span></button>
         <button type="button" class="boton boton-primario" data-accion="compartir"><span class="icono-compartir" aria-hidden="true"></span><span class="boton-texto" data-texto="compartir.boton">[[compartir.boton]]</span></button>
+        <button type="button" id="resultado-casos-boton" class="boton boton-casos-anterior" data-accion="abrir-casos" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos"><span class="boton-texto" data-texto="casos.jugar_anterior">[[casos.jugar_anterior]]</span></button>
       </div>
     </footer>
     <aside id="anuncio-resultado" class="anuncio" data-texto-aria="anuncios.etiqueta" hidden></aside>
@@ -522,6 +513,7 @@
     <div class="acciones">
       <button type="button" class="boton boton-primario" data-accion="compartir"><span class="icono-compartir" aria-hidden="true"></span><span class="boton-texto" data-texto="compartir.boton">[[compartir.boton]]</span></button>
       <button type="button" class="boton" data-accion="volver-portada"><span class="boton-texto" data-texto="final.boton_volver">[[final.boton_volver]]</span></button>
+      <button type="button" id="ya-jugado-casos-boton" class="boton boton-casos-anterior" data-accion="abrir-casos" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos"><span class="boton-texto" data-texto="casos.jugar_anterior">[[casos.jugar_anterior]]</span></button>
     </div>
   </section>
 
@@ -566,10 +558,10 @@
     </button>
   </dialog>
 
-  <dialog id="casos" aria-labelledby="casos-titulo">
+  <dialog id="casos" data-reto="imagenes" aria-labelledby="casos-titulo">
     <div class="casos-caja">
       <div class="casos-cabecera">
-        <h2 id="casos-titulo" data-texto="casos.titulo">[[casos.titulo]]</h2>
+        <h2 id="casos-titulo"></h2>
         <button type="button" id="casos-cerrar" data-accion="cerrar-casos" data-texto-aria="casos.cerrar"><span class="casos-cerrar-aspa" aria-hidden="true"></span></button>
       </div>
       <ol id="casos-lista"></ol>
