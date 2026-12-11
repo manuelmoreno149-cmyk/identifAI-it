@@ -1,11 +1,6 @@
 // Pruebas del generador de páginas (spec 10, criterios 303-318, 322, 331, 332 y 336). Con datos de prueba ofuscados con diario.js;
 // las plantillas y los contenidos son los del repositorio. Nada se escribe en el repositorio: todo va a carpetas temporales.
-import { test as testNode } from 'node:test';
-// [3.4b] Provisional hasta la tarea 186: los datos de prueba de la caja son de la versión 1 (un bloque) y las pruebas 453
-// esperan los textos archivo.codigo_caja_4/_5 de la tarea 181 y los dos p.archivo-codigo; el archivero los reactiva en la 186
-// quitando PENDIENTE_CAJA_V2 (data/caja del repositorio ya es v2 desde la tarea 180).
-const PENDIENTE_CAJA_V2 = true;
-const test = PENDIENTE_CAJA_V2 ? testNode.skip : testNode;
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -50,7 +45,7 @@ import {
 
 const REPO = path.resolve(import.meta.dirname, '..');
 const CERO = () => 0;
-const ENTRADAS_REPO = PENDIENTE_CAJA_V2 ? null : leerEntradas(REPO);
+const ENTRADAS_REPO = leerEntradas(REPO);
 const LANZAMIENTO = '2026-12-01';
 const TEMAS = [
   ['Alpha', 'Alfa'],
@@ -96,20 +91,30 @@ function diaFacts(n, fakes = [0, 1, 0, 0, 1]) {
   };
 }
 
-// Códigos de prueba de La caja fuerte (nunca los del repositorio): uno por día, sin cifras comunes con las demás pruebas.
-const CODIGOS = ['48213', '90571', '36148', '71926', '25839', '64017', '83352'];
-const codigoPrueba = (n) => CODIGOS[n - 1];
+// Códigos de prueba de La caja fuerte [3.4b] (nunca los del repositorio): dos por día, de 4 y de 5 cifras distintas,
+// sin relación entre ellos ni coincidencias con las demás pruebas.
+const CODIGOS = [
+  ['7395', '48213'],
+  ['5810', '90571'],
+  ['9462', '36148'],
+  ['1857', '71926'],
+  ['6203', '25839'],
+  ['3749', '64017'],
+  ['8516', '83592']
+];
+const codigoPrueba = (n) => ({ c4: CODIGOS[n - 1][0], c5: CODIGOS[n - 1][1] });
 
-// data/caja/ de prueba: un objeto por mes, con los días de `ns` y el código que dé `codigoDe`.
+// data/caja/ de prueba (v2): un objeto por mes, con los días de `ns` y los dos códigos ({c4, c5}) que dé `codigoDe`.
 function cajasDe(ns, codigoDe, lanzamiento = LANZAMIENTO) {
   const porMes = new Map();
   for (const n of ns) {
     const mes = mesDeNumero(lanzamiento, n);
     if (!porMes.has(mes)) porMes.set(mes, []);
     const clave = `Clave${String(n).padStart(3, '0')}`;
-    porMes.get(mes).push({ n, clave, bloque: ofuscarCodigo(codigoDe(n), clave, n, CERO) });
+    const { c4, c5 } = codigoDe(n);
+    porMes.get(mes).push({ n, clave, bloque4: ofuscarCodigo(c4, clave, n, CERO), bloque5: ofuscarCodigo(c5, clave, n, CERO) });
   }
-  return [...porMes].map(([mes, dias]) => ({ version: 1, mes, dias }));
+  return [...porMes].map(([mes, dias]) => ({ version: 2, mes, dias }));
 }
 
 function entradas({ lanzamiento = LANZAMIENTO, nDias = 7, soloImagenes = [], soloFacts = [], genPorDia = {}, sinCaja = [], codigoDe = codigoPrueba } = {}) {
@@ -283,11 +288,11 @@ test('351 solo se archivan los días terminados en hora de España; nada de los 
   assert.deepEqual(dias2.sort(), ['en/archive/case-1/index.html', 'en/archive/case-2/index.html', 'es/archivo/caso-1/index.html', 'es/archivo/caso-2/index.html']);
   const texto = todo(mapa);
   for (let n = 3; n <= 7; n++) {
-    for (const prohibido of [TEMAS[n - 1][0], TEMAS[n - 1][1], `-${n}-`, ...diaImagenes(n).pruebas, codigoPrueba(n), codigoPrueba(n).slice(0, 4)]) {
+    for (const prohibido of [TEMAS[n - 1][0], TEMAS[n - 1][1], `-${n}-`, ...diaImagenes(n).pruebas, codigoPrueba(n).c4, codigoPrueba(n).c5]) {
       assert.ok(!texto.includes(prohibido), `aparece "${prohibido}" del día ${n}`);
     }
   }
-  assert.ok(texto.includes('SECRETOPROMPT-en-2-0') && texto.includes('SECRETOCLAIM-es-1-1') && texto.includes(codigoPrueba(2)));
+  assert.ok(texto.includes('SECRETOPROMPT-en-2-0') && texto.includes('SECRETOCLAIM-es-1-1') && texto.includes(codigoPrueba(2).c4) && texto.includes(codigoPrueba(2).c5));
   const m3 = generarSitio({ entradas: e, ahoraMs: ms('2026-12-03T23:00:00Z') });
   assert.ok(m3.has('en/archive/case-3/index.html'));
   // limiteN: validar no falla porque hoy ya toque archivar un día que la Action aún no ha añadido.
@@ -839,26 +844,33 @@ test('avisosMeta: título de más de 60 o descripción fuera de 70-155 es un avi
 
 // ---------- La caja fuerte en el archivo (15.10.1, criterios 453 y 469) ----------
 
-const parrafosCodigo = (h) => [...h.matchAll(/<p class="archivo-codigo"><strong>(.*?)<\/strong><\/p>/g)].map((m) => m[1]);
+// [3.4b] Los dos p.archivo-codigo de la página: [data-longitud, texto].
+const parrafosCodigo = (h) => [...h.matchAll(/<p class="archivo-codigo" data-longitud="(\d)"><strong>(.*?)<\/strong><\/p>/g)].map((m) => [m[1], m[2]]);
+const esperadosCodigo = (T, { c4, c5 }) => [
+  ['4', escaparHtml(T.archivo.codigo_caja_4.replace('{codigo}', c4))],
+  ['5', escaparHtml(T.archivo.codigo_caja_5.replace('{codigo}', c5))]
+];
 
-test('453 la página de un día terminado lleva la sección de La caja fuerte con su código, el resumen y la introducción de tres retos', () => {
+test('453 la página de un día terminado lleva la sección de La caja fuerte con sus dos códigos, el resumen y la introducción de tres retos', () => {
   const mapa = generarSitio({ entradas: entradas(), ahoraMs: AHORA_DIAS });
   for (const idioma of IDIOMAS) {
     const T = TEXTOS[idioma];
     for (const n of [1, 2, 3, 4]) {
       const pagina = html(mapa, `${ruta(idioma, 'archivo_dia', n)}index.html`);
-      const codigo = codigoPrueba(n);
-      assert.deepEqual(parrafosCodigo(pagina), [T.archivo.codigo_caja.replace('{codigo}', codigo)], `${idioma} ${n}`);
-      assert.equal((pagina.match(/archivo-codigo/g) ?? []).length, 1);
+      const codigos = codigoPrueba(n);
+      assert.deepEqual(parrafosCodigo(pagina), esperadosCodigo(T, codigos), `${idioma} ${n}`);
+      assert.equal((pagina.match(/archivo-codigo/g) ?? []).length, 2);
       assert.ok(pagina.includes(`<h2>${escaparHtml(T.portada.reto_caja)}</h2>`));
-      assert.ok(pagina.includes(`<p>${escaparHtml(T.archivo.codigo_modos.replace('{codigo4}', codigo.slice(0, 4)))}</p>`));
-      assert.ok(pagina.includes(`<li>${escaparHtml(T.archivo.resumen_caja.replace('{codigo}', codigo))}</li>`));
+      assert.ok(pagina.includes(`<li>${escaparHtml(T.archivo.resumen_caja.replace('{codigo4}', codigos.c4).replace('{codigo5}', codigos.c5))}</li>`));
       // La sección va después de la de Fact or Fake.
       assert.ok(pagina.indexOf('archivo-codigo') > pagina.lastIndexOf('archivo-aclaracion'));
       const intro = /<section class="archivo-intro">\n<h2>[^<]*<\/h2>\n<p>(.*?)<\/p>/.exec(pagina)[1];
       assert.ok(intro.endsWith(escaparHtml(T.archivo.intro_1.split('{tema}')[1])) && intro.includes(escaparHtml(temaDe(n)[idioma])));
-      // Ningún otro código en la página.
-      for (const m of [1, 2, 3, 4, 5, 6, 7].filter((x) => x !== n)) assert.ok(!pagina.includes(codigoPrueba(m)), `${idioma} ${n}: código del día ${m}`);
+      // Ningún código de otro día en la página.
+      for (const m of [1, 2, 3, 4, 5, 6, 7].filter((x) => x !== n)) {
+        const otro = codigoPrueba(m);
+        assert.ok(!pagina.includes(otro.c4) && !pagina.includes(otro.c5), `${idioma} ${n}: código del día ${m}`);
+      }
     }
   }
 });
@@ -870,15 +882,18 @@ test('453 día sin caja: archivo.sin_reto con el nombre del reto y ningún p.arc
     const pagina = html(mapa, `${ruta(idioma, 'archivo_dia', 2)}index.html`);
     assert.ok(!pagina.includes('archivo-codigo'));
     assert.ok(pagina.includes(escaparHtml(T.archivo.sin_reto.replace('{reto}', T.portada.reto_caja))));
-    assert.ok(!pagina.includes(escaparHtml(T.archivo.resumen_caja.replace('{codigo}', ''))));
+    assert.ok(!pagina.includes(escaparHtml(T.archivo.resumen_caja.split('{codigo4}')[0])));
   }
   const e = entradas();
   const rota = e.cajas.map((m) => ({ ...m, dias: m.dias.map((d) => (d.n === 3 ? { ...d, clave: 'OtraClav' } : d)) }));
   assert.throws(() => generarSitio({ entradas: { ...e, cajas: rota }, ahoraMs: AHORA_DIAS }), /caja fuerte del día 3/);
+  // Basta con que uno de los dos bloques no se descifre (el de 5 cambiado por el de 4 del mismo día).
+  const mezclada = e.cajas.map((m) => ({ ...m, dias: m.dias.map((d) => (d.n === 3 ? { ...d, bloque5: d.bloque4 } : d)) }));
+  assert.throws(() => generarSitio({ entradas: { ...e, cajas: mezclada }, ahoraMs: AHORA_DIAS }), /caja fuerte del día 3/);
   // El día roto aún no ha terminado: no se descifra y no falla.
   assert.doesNotThrow(() => generarSitio({ entradas: { ...e, cajas: rota }, ahoraMs: ms('2026-12-03T12:00:00Z') }));
   const d = datosDelDia({ calendario: e.calendario, meses: e.meses, cajas: e.cajas, n: 2 });
-  assert.deepEqual(d.caja, { codigo: codigoPrueba(2) });
+  assert.deepEqual(d.caja, { codigo4: codigoPrueba(2).c4, codigo5: codigoPrueba(2).c5 });
   assert.equal(datosDelDia({ calendario: e.calendario, meses: e.meses, n: 2 }).caja, null);
 });
 
@@ -890,35 +905,42 @@ test('453 diasArchivables incluye los días de La caja fuerte con la misma regla
   assert.deepEqual(diasArchivables({ calendario: cal, meses: [], ahoraMs: ms('2026-12-04T12:00:00Z') }), []);
 });
 
-test('453 con el calendario del 1 al 49 y hoy 2026-12-11 en Madrid: el caso 40 muestra su código y ningún archivo generado lleva el de los días 41 a 49', () => {
+test('453 con el calendario del 1 al 49 y hoy 2026-12-11 en Madrid: el caso 40 muestra sus dos códigos y ningún archivo generado lleva los de los días 41 a 49', () => {
   const lanzamiento = '2026-11-01';
   const base = entradas({ lanzamiento, nDias: 49, sinCaja: Array.from({ length: 49 }, (_, k) => k + 1) });
   const ahoraMs = ms('2026-12-11T12:00:00Z');
-  // Códigos de prueba elegidos sin coincidencias: ni ellos ni su prefijo de 4 cifras aparecen en el sitio sin caja, y los prefijos son distintos.
+  // Códigos de prueba de cifras distintas elegidos sin coincidencias: ninguno aparece en el sitio sin caja ni dentro de otro código.
   const sinCaja = todo(generarSitio({ entradas: base, ahoraMs }));
-  const codigos = new Map();
-  const prefijos = new Set();
+  const usados = [];
+  const choca = (c) => sinCaja.includes(c) || usados.some((u) => u.includes(c) || c.includes(u));
   let x = 12345;
-  for (let n = 1; n <= 49; n++) {
+  const siguiente = (longitud) => {
     let c;
     do {
-      x = (x * 7919 + 104729) % 100000;
-      c = String(x).padStart(5, '0');
-    } while (prefijos.has(c.slice(0, 4)) || sinCaja.includes(c.slice(0, 4)));
-    prefijos.add(c.slice(0, 4));
-    codigos.set(n, c);
-  }
+      const cifras = [...'0123456789'];
+      for (let i = 0; i < longitud; i++) {
+        x = (x * 7919 + 104729) % 1000003;
+        const j = i + (x % (10 - i));
+        [cifras[i], cifras[j]] = [cifras[j], cifras[i]];
+      }
+      c = cifras.slice(0, longitud).join('');
+    } while (choca(c));
+    usados.push(c);
+    return c;
+  };
+  const codigos = new Map();
+  for (let n = 1; n <= 49; n++) codigos.set(n, { c4: siguiente(4), c5: siguiente(5) });
   const e = entradas({ lanzamiento, nDias: 49, codigoDe: (n) => codigos.get(n) });
   const mapa = generarSitio({ entradas: e, ahoraMs });
   assert.ok(!mapa.has('en/archive/case-41/index.html') && !mapa.has('es/archivo/caso-41/index.html'));
   for (const idioma of IDIOMAS) {
     const p40 = html(mapa, `${ruta(idioma, 'archivo_dia', 40)}index.html`);
-    assert.deepEqual(parrafosCodigo(p40), [TEXTOS[idioma].archivo.codigo_caja.replace('{codigo}', codigos.get(40))]);
+    assert.deepEqual(parrafosCodigo(p40), esperadosCodigo(TEXTOS[idioma], codigos.get(40)));
   }
   for (const [r, contenido] of mapa) {
     for (let n = 41; n <= 49; n++) {
-      const c = codigos.get(n);
-      assert.ok(!contenido.includes(c) && !contenido.includes(c.slice(0, 4)), `${r} contiene el código (o su prefijo) del día ${n}`);
+      const { c4, c5 } = codigos.get(n);
+      assert.ok(!contenido.includes(c4) && !contenido.includes(c5), `${r} contiene un código de La caja fuerte del día ${n}`);
     }
   }
   const s = html(mapa, 'sitemap.xml');
@@ -947,23 +969,28 @@ test('469 JSON-LD WebSite del juego y de la raíz con description; títulos y de
 
 // Sin buscar los códigos reales como texto: una coincidencia casual con una cifra del HTML o del base64
 // haría fallar el test para siempre (los códigos no se regeneran, R68 / 15.10.2). Se comprueba la estructura.
-test('el juego generado y la plantilla no llevan datos de data/caja/, y data/caja/ no lleva el código en claro', () => {
-  const codigos = ENTRADAS_REPO.cajas.flatMap((m) => m.dias.map((d) => desofuscarCodigo(d.bloque, d.clave, d.n)));
-  assert.ok(codigos.length > 0 && codigos.every((c) => /^\d{5}$/.test(c)));
+test('el juego generado y la plantilla no llevan datos de data/caja/, y data/caja/ no lleva los códigos en claro', () => {
+  const dias = ENTRADAS_REPO.cajas.flatMap((m) => m.dias);
+  assert.ok(dias.length > 0);
+  for (const d of dias) {
+    // [3.4b] Cada bloque se descifra con su longitud y con cifras distintas (nunca se imprimen).
+    assert.ok(desofuscarCodigo(d.bloque4, d.clave, d.n, 4) !== null, `día ${d.n}: bloque4`);
+    assert.ok(desofuscarCodigo(d.bloque5, d.clave, d.n, 5) !== null, `día ${d.n}: bloque5`);
+  }
   const juego = generarSitio({ entradas: ENTRADAS_REPO, ahoraMs: Date.now() });
-  // data/caja/: solo n, clave y bloque (base64) por día; nada de campos con el código o el tema.
+  // data/caja/ (v2): solo n, clave, bloque4 y bloque5 (base64) por día; nada de campos con los códigos o el tema.
   for (const f of fs.readdirSync(path.join(REPO, 'data/caja'))) {
     const mes = JSON.parse(fs.readFileSync(path.join(REPO, 'data/caja', f), 'utf8'));
     assert.deepEqual(Object.keys(mes).sort(), ['dias', 'mes', 'version'], `${f}: campos del mes`);
     for (const d of mes.dias) {
-      assert.deepEqual(Object.keys(d).sort(), ['bloque', 'clave', 'n'], `${f}: campos del día ${d.n}`);
+      assert.deepEqual(Object.keys(d).sort(), ['bloque4', 'bloque5', 'clave', 'n'], `${f}: campos del día ${d.n}`);
       assert.ok(Number.isInteger(d.n) && typeof d.clave === 'string', `${f}: día ${d.n}`);
-      assert.ok(/^[A-Za-z0-9+/]+=*$/.test(d.bloque) && d.bloque.length % 4 === 0, `${f}: bloque del día ${d.n} no es base64`);
+      for (const b of [d.bloque4, d.bloque5]) assert.ok(/^[A-Za-z0-9+/]{86}==$/.test(b), `${f}: bloque del día ${d.n} no mide 88 o no es base64`);
     }
   }
   // El juego y la plantilla: ningún bloque de data/caja/ (88 caracteres, imposible por azar) y los huecos
   // donde se pinta la partida de la caja llegan vacíos.
-  const bloques = ENTRADAS_REPO.cajas.flatMap((m) => m.dias.map((d) => d.bloque));
+  const bloques = dias.flatMap((d) => [d.bloque4, d.bloque5]);
   const vacios = ['caja-lcd', 'caja-texto-animacion', 'caja-registro', 'caja-anuncio', 'caja-chip', 'caja-titulo-caso', 'ya-jugado-codigo'];
   for (const [nombre, h] of [['en/index.html', juego.get('en/index.html')], ['es/index.html', juego.get('es/index.html')], ['plantilla', ENTRADAS_REPO.plantillas.juego]]) {
     for (const b of bloques) assert.ok(!h.includes(b), `${nombre}: lleva un bloque de data/caja/`);

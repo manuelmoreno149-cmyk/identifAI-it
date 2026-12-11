@@ -582,18 +582,32 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       if (n === null || !archivables.has(n)) {
         if (marcas.length > 0) error(`${f}: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).`);
       } else {
-        // Provisional hasta la tarea 186: un solo p.archivo-codigo, con el código de 5 cifras.
-        const codigo = codigosCaja.get(n)?.c5;
-        const parrafos = [...t.matchAll(/<p\b[^>]*\bclass="([^"]*)"[^>]*>([\s\S]*?)<\/p>/gi)].filter((m) => conClase(m[1]));
-        if (codigo === undefined) {
+        // [3.4b] Punto 4: exactamente dos p.archivo-codigo, data-longitud 4 y 5 en ese orden, con los códigos de ese día.
+        const codigos = codigosCaja.get(n);
+        const parrafos = [...t.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/gi)].filter((m) => {
+          const clase = /\bclass="([^"]*)"/.exec(m[1]);
+          return clase !== null && conClase(clase[1]);
+        });
+        if (codigos === undefined) {
           if (marcas.length > 0) error(`${f}: lleva un código de La caja fuerte pero el día ${n} no tiene caja.`);
-        } else if (marcas.length !== 1 || parrafos.length !== 1) {
-          error(`${f}: debe llevar exactamente un p.archivo-codigo (lleva ${marcas.length}): ejecuta npm run paginas.`);
+        } else if (marcas.length !== 2 || parrafos.length !== 2) {
+          error(`${f}: debe llevar exactamente dos p.archivo-codigo (lleva ${marcas.length}): ejecuta npm run paginas.`);
         } else {
-          const texto = parrafos[0][2].replace(/<[^>]*>/g, '').trim();
-          if (texto !== escaparHtml(rellenar(TEXTOS[f.slice(0, 2)].archivo.codigo_caja, { codigo }))) {
-            error(`${f}: el p.archivo-codigo no lleva el código de La caja fuerte del día ${n} con el texto de archivo.codigo_caja (15.10.2).`);
-          }
+          const T = TEXTOS[f.slice(0, 2)].archivo;
+          const esperados = [
+            ['4', T.codigo_caja_4, codigos.c4],
+            ['5', T.codigo_caja_5, codigos.c5]
+          ];
+          esperados.forEach(([longitud, plantilla, codigo], i) => {
+            const [, atributos, contenido] = parrafos[i];
+            const dl = /\bdata-longitud="([^"]*)"/.exec(atributos);
+            const texto = contenido.replace(/<[^>]*>/g, '').trim();
+            if (dl === null || dl[1] !== longitud) {
+              error(`${f}: el p.archivo-codigo n.º ${i + 1} debe llevar data-longitud="${longitud}" (15.10.2).`);
+            } else if (texto !== escaparHtml(rellenar(plantilla, { codigo }))) {
+              error(`${f}: el p.archivo-codigo de ${longitud} cifras no lleva el código de La caja fuerte del día ${n} con el texto de archivo.codigo_caja_${longitud} (15.10.2).`);
+            }
+          });
         }
       }
       // Aviso, nunca error: el código de hoy o de un día futuro aparece como número (puede ser una coincidencia).

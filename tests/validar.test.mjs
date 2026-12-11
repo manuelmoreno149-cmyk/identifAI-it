@@ -1132,9 +1132,7 @@ test('454 caja: aviso (nunca error) si 2 días o más tienen el código de 4 igu
 
 // Lanzamiento 2026-10-20 y hoy 2026-10-27 en Madrid: días 1 a 7 terminados, el 8 es hoy y el 9 es futuro.
 const CAJA_PUBLICADA = { lanzamiento: '2026-10-20', nImagenes: 9, nFacts: 9 };
-// Códigos del proyecto de prueba (fijos con azarFijo). Nunca se imprimen.
-// Provisional hasta la tarea 186: las páginas llevan un solo p.archivo-codigo, con el código de 5 cifras (codigos), y
-// cuatros guarda los de 4 cifras.
+// Códigos del proyecto de prueba (fijos con azarFijo). Nunca se imprimen. codigos: los de 5 cifras; cuatros: los de 4.
 const leerCodigos = (p, longitud) => {
   const c = new Map();
   for (const f of fs.readdirSync(p.ruta('data', 'caja'))) {
@@ -1150,51 +1148,63 @@ const sinCodigos = (r, codigos, cuatros = new Map()) => {
   const todo = [...r.errores, ...r.avisos, ...r.informe].join('\n');
   for (const c of [...codigos.values(), ...cuatros.values()]) assert.ok(!new RegExp(`(?<![0-9])${c}(?![0-9])`).test(todo), 'un mensaje de validar lleva un código de la caja');
 };
-const parrafoCodigo = (idioma, codigo) => `<p class="archivo-codigo"><strong>${TEXTOS[idioma].archivo.codigo_caja.replace('{codigo}', codigo)}</strong></p>`;
+// [3.4b] Los dos p.archivo-codigo de un día terminado: data-longitud 4 y 5, en ese orden.
+const parrafoCodigo = (idioma, longitud, codigo) =>
+  `<p class="archivo-codigo" data-longitud="${longitud}"><strong>${TEXTOS[idioma].archivo[`codigo_caja_${longitud}`].replace('{codigo}', codigo)}</strong></p>`;
+const parrafosDia = (p, idioma, n) => `${parrafoCodigo(idioma, 4, cuatrosDe(p).get(n))}\n${parrafoCodigo(idioma, 5, codigosDe(p).get(n))}`;
 
-test('454 caja publicada: las páginas de los días terminados llevan su código; sin errores ni avisos de la caja', async () => {
+test('454 caja publicada: las páginas de los días terminados llevan sus dos códigos; sin errores ni avisos de la caja', async () => {
   await proyecto(async (p) => {
     const codigos = codigosDe(p);
+    const cuatros = cuatrosDe(p);
     assert.equal(codigos.size, 9);
+    assert.equal(cuatros.size, 9);
     for (let n = 1; n <= 7; n++) {
-      assert.ok(fs.readFileSync(p.ruta(`es/archivo/caso-${n}/index.html`), 'utf8').includes(parrafoCodigo('es', codigos.get(n))));
-      assert.ok(fs.readFileSync(p.ruta(`en/archive/case-${n}/index.html`), 'utf8').includes(parrafoCodigo('en', codigos.get(n))));
+      assert.ok(fs.readFileSync(p.ruta(`es/archivo/caso-${n}/index.html`), 'utf8').includes(parrafosDia(p, 'es', n)));
+      assert.ok(fs.readFileSync(p.ruta(`en/archive/case-${n}/index.html`), 'utf8').includes(parrafosDia(p, 'en', n)));
     }
     assert.ok(!fs.existsSync(p.ruta('es/archivo/caso-8')));
     const r = await p.ejecutar({ estricto: true });
     assert.ok(!hay(r.errores, /caja|archivo-codigo/i), r.errores.join('\n'));
     assert.ok(!hay(r.avisos, /caja/i), r.avisos.join('\n'));
-    sinCodigos(r, codigos);
+    sinCodigos(r, codigos, cuatros);
   }, CAJA_PUBLICADA);
 });
 
 test('454 caja publicada: p.archivo-codigo en el juego, en otra página o en un día no terminado es error', async () => {
   await proyecto(async (p) => {
     const codigos = codigosDe(p);
-    cambiar(p, 'en/index.html', '</body>', `${parrafoCodigo('en', codigos.get(8))}</body>`);
+    const cuatros = cuatrosDe(p);
+    cambiar(p, 'en/index.html', '</body>', `${parrafoCodigo('en', 4, cuatros.get(8))}</body>`);
     cambiar(p, 'es/como-jugar/index.html', '<h1>', `<div class="hoja archivo-codigo"></div><h1>`);
-    p.escribe('es/archivo/caso-8/index.html', `<html><body>${parrafoCodigo('es', codigos.get(8))}</body></html>\n`);
+    p.escribe('es/archivo/caso-8/index.html', `<html><body>${parrafosDia(p, 'es', 8)}</body></html>\n`);
     const r = await p.ejecutar();
     assert.ok(r.errores.includes('en/index.html: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).'), r.errores.join('\n'));
     assert.ok(r.errores.includes('es/como-jugar/index.html: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).'));
     assert.ok(r.errores.includes('es/archivo/caso-8/index.html: lleva el código de La caja fuerte (archivo-codigo) y no es la página de un día terminado (15.10.2).'));
-    // Además, el código de hoy como número es un aviso (no un error) que no lo muestra.
+    // Además, el código de 4 cifras de hoy en el juego es un aviso (no un error) que no lo muestra.
     assert.ok(hay(r.avisos, /^en\/index\.html: aparece como número el código de La caja fuerte del día 8 \(hoy o futuro\)/));
-    sinCodigos(r, codigos);
+    sinCodigos(r, codigos, cuatros);
   }, CAJA_PUBLICADA);
 });
 
-test('454 caja publicada: el código de otro día, dos p.archivo-codigo o ninguno en un día terminado son errores', async () => {
+test('454 caja publicada: el código de otro día, el orden cambiado, cuatro p.archivo-codigo o ninguno en un día terminado son errores', async () => {
   await proyecto(async (p) => {
     const codigos = codigosDe(p);
-    cambiar(p, 'en/archive/case-2/index.html', parrafoCodigo('en', codigos.get(2)), parrafoCodigo('en', codigos.get(3)));
-    cambiar(p, 'es/archivo/caso-3/index.html', parrafoCodigo('es', codigos.get(3)), parrafoCodigo('es', codigos.get(3)).repeat(2));
-    cambiar(p, 'es/archivo/caso-4/index.html', parrafoCodigo('es', codigos.get(4)), '');
+    const cuatros = cuatrosDe(p);
+    cambiar(p, 'en/archive/case-2/index.html', parrafoCodigo('en', 5, codigos.get(2)), parrafoCodigo('en', 5, codigos.get(3)));
+    cambiar(p, 'es/archivo/caso-6/index.html', parrafoCodigo('es', 4, cuatros.get(6)), parrafoCodigo('es', 4, cuatros.get(7)));
+    cambiar(p, 'es/archivo/caso-3/index.html', parrafosDia(p, 'es', 3), parrafosDia(p, 'es', 3).repeat(2));
+    cambiar(p, 'es/archivo/caso-4/index.html', parrafosDia(p, 'es', 4), '');
+    cambiar(p, 'en/archive/case-5/index.html', parrafosDia(p, 'en', 5), `${parrafoCodigo('en', 5, codigos.get(5))}\n${parrafoCodigo('en', 4, cuatros.get(5))}`);
     const r = await p.ejecutar();
-    assert.ok(r.errores.includes('en/archive/case-2/index.html: el p.archivo-codigo no lleva el código de La caja fuerte del día 2 con el texto de archivo.codigo_caja (15.10.2).'), r.errores.join('\n'));
-    assert.ok(r.errores.includes('es/archivo/caso-3/index.html: debe llevar exactamente un p.archivo-codigo (lleva 2): ejecuta npm run paginas.'));
-    assert.ok(r.errores.includes('es/archivo/caso-4/index.html: debe llevar exactamente un p.archivo-codigo (lleva 0): ejecuta npm run paginas.'));
-    sinCodigos(r, codigos);
+    assert.ok(r.errores.includes('en/archive/case-2/index.html: el p.archivo-codigo de 5 cifras no lleva el código de La caja fuerte del día 2 con el texto de archivo.codigo_caja_5 (15.10.2).'), r.errores.join('\n'));
+    assert.ok(r.errores.includes('es/archivo/caso-6/index.html: el p.archivo-codigo de 4 cifras no lleva el código de La caja fuerte del día 6 con el texto de archivo.codigo_caja_4 (15.10.2).'));
+    assert.ok(r.errores.includes('es/archivo/caso-3/index.html: debe llevar exactamente dos p.archivo-codigo (lleva 4): ejecuta npm run paginas.'));
+    assert.ok(r.errores.includes('es/archivo/caso-4/index.html: debe llevar exactamente dos p.archivo-codigo (lleva 0): ejecuta npm run paginas.'));
+    assert.ok(r.errores.includes('en/archive/case-5/index.html: el p.archivo-codigo n.º 1 debe llevar data-longitud="4" (15.10.2).'));
+    assert.ok(r.errores.includes('en/archive/case-5/index.html: el p.archivo-codigo n.º 2 debe llevar data-longitud="5" (15.10.2).'));
+    sinCodigos(r, codigos, cuatros);
   }, CAJA_PUBLICADA);
 });
 
