@@ -60,7 +60,7 @@ const CLAVES = {
     'desc_extremo', 'registro', 'leyenda_exacta', 'leyenda_desplazada', 'leyenda_ausente', 'teclado', 'notas', 'borrar',
     'probar', 'tecla_tachada', 'tecla_marcada', 'lcd_etiqueta', 'fila_lector', 'anuncio_intento', 'anim_fallo',
     'anim_abierta', 'anim_codigo', 'sello_abierta', 'sello_bloqueada', 'codigo_revelado', 'estado_abierta_texto',
-    'estado_bloqueada_texto', 'cuadros_etiqueta', 'cuadros_etiqueta_bloqueada', 'frases'
+    'estado_bloqueada_texto', 'cuadros_etiqueta', 'cuadros_etiqueta_bloqueada', 'cuadros_etiqueta_bloqueada_uno', 'frases'
   ],
   sin_casos: ['texto', 'sin_lanzamiento'],
   errores: ['calendario', 'imagenes', 'boton_reintentar'],

@@ -940,16 +940,32 @@ test('469 JSON-LD WebSite del juego y de la raíz con description; títulos y de
   }
 });
 
-test('el juego generado y la plantilla no llevan ningún código de data/caja/ del repositorio, y data/caja/ no lo lleva en claro', () => {
+// Sin buscar los códigos reales como texto: una coincidencia casual con una cifra del HTML o del base64
+// haría fallar el test para siempre (los códigos no se regeneran, R68 / 15.10.2). Se comprueba la estructura.
+test('el juego generado y la plantilla no llevan datos de data/caja/, y data/caja/ no lleva el código en claro', () => {
   const codigos = ENTRADAS_REPO.cajas.flatMap((m) => m.dias.map((d) => desofuscarCodigo(d.bloque, d.clave, d.n)));
   assert.ok(codigos.length > 0 && codigos.every((c) => /^\d{5}$/.test(c)));
   const juego = generarSitio({ entradas: ENTRADAS_REPO, ahoraMs: Date.now() });
-  const textosCaja = fs.readdirSync(path.join(REPO, 'data/caja')).map((f) => fs.readFileSync(path.join(REPO, 'data/caja', f), 'utf8'));
-  for (const c of codigos) {
-    const re = new RegExp(`(?<![0-9])${c}(?![0-9])`);
-    for (const r of ['en/index.html', 'es/index.html']) assert.ok(!re.test(juego.get(r)), `${r}: aparece un código de la caja`);
-    assert.ok(!re.test(ENTRADAS_REPO.plantillas.juego), 'la plantilla del juego lleva un código de la caja');
-    for (const t of textosCaja) assert.ok(!re.test(t), 'data/caja/ lleva un código en claro');
+  // data/caja/: solo n, clave y bloque (base64) por día; nada de campos con el código o el tema.
+  for (const f of fs.readdirSync(path.join(REPO, 'data/caja'))) {
+    const mes = JSON.parse(fs.readFileSync(path.join(REPO, 'data/caja', f), 'utf8'));
+    assert.deepEqual(Object.keys(mes).sort(), ['dias', 'mes', 'version'], `${f}: campos del mes`);
+    for (const d of mes.dias) {
+      assert.deepEqual(Object.keys(d).sort(), ['bloque', 'clave', 'n'], `${f}: campos del día ${d.n}`);
+      assert.ok(Number.isInteger(d.n) && typeof d.clave === 'string', `${f}: día ${d.n}`);
+      assert.ok(/^[A-Za-z0-9+/]+=*$/.test(d.bloque) && d.bloque.length % 4 === 0, `${f}: bloque del día ${d.n} no es base64`);
+    }
   }
-  for (const t of textosCaja) assert.ok(!/"codigo"|"tema"/.test(t));
+  // El juego y la plantilla: ningún bloque de data/caja/ (88 caracteres, imposible por azar) y los huecos
+  // donde se pinta la partida de la caja llegan vacíos.
+  const bloques = ENTRADAS_REPO.cajas.flatMap((m) => m.dias.map((d) => d.bloque));
+  const vacios = ['caja-lcd', 'caja-texto-animacion', 'caja-registro', 'caja-anuncio', 'caja-chip', 'caja-titulo-caso', 'ya-jugado-codigo'];
+  for (const [nombre, h] of [['en/index.html', juego.get('en/index.html')], ['es/index.html', juego.get('es/index.html')], ['plantilla', ENTRADAS_REPO.plantillas.juego]]) {
+    for (const b of bloques) assert.ok(!h.includes(b), `${nombre}: lleva un bloque de data/caja/`);
+    for (const id of vacios) {
+      const m = new RegExp(`<(\\w+)[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</\\1>`).exec(h);
+      assert.ok(m, `${nombre}: falta #${id}`);
+      assert.equal(m[2].replace(/<[^>]*>/g, '').trim(), '', `${nombre}: #${id} no llega vacío`);
+    }
+  }
 });

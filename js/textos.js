@@ -196,7 +196,8 @@ export const TEXTOS = {
       estado_abierta_texto: 'Opened',
       estado_bloqueada_texto: 'Locked',
       cuadros_etiqueta: 'Opened in {usados} of {max} attempts',
-      cuadros_etiqueta_bloqueada: 'Locked after {max} attempts',
+      cuadros_etiqueta_bloqueada: 'Locked after {usados} attempts',
+      cuadros_etiqueta_bloqueada_uno: 'Locked after 1 attempt',
       frases: [
         'Who tipped you off?',
         'Code expert',
@@ -680,7 +681,8 @@ export const TEXTOS = {
       estado_abierta_texto: 'Abierta',
       estado_bloqueada_texto: 'Bloqueada',
       cuadros_etiqueta: 'Abierta en {usados} de {max} intentos',
-      cuadros_etiqueta_bloqueada: 'Bloqueada tras {max} intentos',
+      cuadros_etiqueta_bloqueada: 'Bloqueada tras {usados} intentos',
+      cuadros_etiqueta_bloqueada_uno: 'Bloqueada tras 1 intento',
       frases: [
         '¿Quién te ha chivado el código?',
         'Experto en códigos',

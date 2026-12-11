@@ -426,6 +426,14 @@ function movimientoReducido() {
   }
 }
 
+// "Probar código" se desactiva al probar y el foco cae al body: al acabar el fallo vuelve al título de la
+// pantalla (su foco inicial), no a una tecla: con el foco en una tecla, Enter la pulsaría en vez de probar.
+function focoTrasFallo() {
+  const foco = document.activeElement;
+  if (foco && foco !== document.body && !foco.disabled) return;
+  ponerFoco($('caja-titulo'));
+}
+
 function pararAnimacion() {
   if (relojAnimacion !== null) {
     clearTimeout(relojAnimacion);
@@ -466,6 +474,7 @@ function despuesDeRenderCaja(previo, nuevo) {
     pararAnimacion();
     anunciarIntento(nuevo.caja);
     if (nuevo.caja.final !== null) ponerFoco($('pantalla-caja').querySelector('[data-accion="siguiente"]'));
+    else focoTrasFallo();
   }
 }
 
@@ -589,8 +598,14 @@ function renderPantallaCaja(e) {
   else if (caja.animacion === 'fallo') cifras = caja.intentos.at(-1) ?? '';
   else cifras = caja.entrada;
   const lcd = cifrasLcd(cifras, caja.longitud);
-  poner('caja-lcd', lcd);
-  $('caja-lcd').setAttribute('aria-label', rellenar(g.lcd_etiqueta, { cifras: cifras || '-' }));
+  // Un <p> sin rol no admite aria-label: el texto para lectores va en un span oculto y las cifras, aria-hidden.
+  const lector = document.createElement('span');
+  lector.className = 'solo-lectores';
+  lector.textContent = rellenar(g.lcd_etiqueta, { cifras: cifras || '-' });
+  const visibles = document.createElement('span');
+  visibles.setAttribute('aria-hidden', 'true');
+  visibles.textContent = lcd;
+  $('caja-lcd').replaceChildren(lector, visibles);
   const dibujo = seccion.querySelector('.caja-lcd-dibujo');
   if (dibujo) dibujo.textContent = lcd;
   let textoAnim = '';
@@ -1483,7 +1498,7 @@ function renderYaJugadoCaja() {
   cuadrosEl.textContent = partida.pistas.map(filaEmoji).join('\n');
   cuadrosEl.setAttribute(
     'aria-label',
-    partida.final === 'abierta' ? rellenar(g.cuadros_etiqueta, { usados, max }) : rellenar(g.cuadros_etiqueta_bloqueada, { max })
+    partida.final === 'abierta' ? rellenar(g.cuadros_etiqueta, { usados, max }) : rellenar(usados === 1 ? g.cuadros_etiqueta_bloqueada_uno : g.cuadros_etiqueta_bloqueada, { usados, max })
   );
   if (!archivo) {
     $('ya-jugado-racha').textContent = rellenar(t().final.racha, { racha: calcularRacha(datosCaja.partidas, fecha) });
@@ -1929,6 +1944,13 @@ app.addEventListener(
   true
 );
 
+// Con el ratón, las teclas y botones de la caja no se quedan el foco: Enter en un botón hace lo suyo
+// (teclaCaja), y quien pulsa con el ratón y luego escribe y da Enter espera probar el código.
+app.addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || estado.pantalla !== 'caja') return;
+  if (e.target.closest('#pantalla-caja .caja-tecla, #pantalla-caja [data-accion^="caja-"]')) e.preventDefault();
+});
+
 app.addEventListener('click', (e) => {
   const tecla = e.target.closest('.caja-tecla[data-cifra]');
   if (tecla && app.contains(tecla)) {
@@ -2033,16 +2055,20 @@ function teclaCaja(e) {
     despachar({ tipo: 'FIN_ANIMACION' });
     return;
   }
-  if (/^[0-9]$/.test(e.key)) {
+  // Teclado numérico con Bloq Num apagado: e.key no es la cifra, pero e.code sí la dice.
+  const numerico = /^Numpad([0-9])$/.exec(e.code ?? '');
+  if (/^[0-9]$/.test(e.key) || numerico) {
     e.preventDefault();
-    despachar({ tipo: 'CAJA_CIFRA', cifra: e.key });
+    despachar({ tipo: 'CAJA_CIFRA', cifra: /^[0-9]$/.test(e.key) ? e.key : numerico[1] });
   } else if (e.key === 'Backspace') {
     e.preventDefault();
     despachar({ tipo: 'CAJA_BORRAR' });
   } else if (e.key === 'Enter') {
-    // Sobre "volver" (o un enlace), Enter hace lo suyo; en el resto de la pantalla, prueba o sigue.
+    // Sobre un botón (tecla, Notas, Borrar, Volver) o un enlace, Enter hace lo suyo; solo se intercepta
+    // con el foco fuera de los controles (body, la pantalla, el título) o en "Probar código" / "Ver resultado".
     const foco = document.activeElement;
-    if (foco && foco.closest('[data-accion="volver-portada"], a')) return;
+    const control = foco?.closest?.('button, a, input, select, textarea, summary, [role="button"]');
+    if (control && !control.matches('[data-accion="caja-probar"], [data-accion="siguiente"]')) return;
     e.preventDefault();
     despachar({ tipo: caja.final !== null ? 'SIGUIENTE' : 'CAJA_PROBAR' });
   } else if (e.key === 'n' || e.key === 'N') {
