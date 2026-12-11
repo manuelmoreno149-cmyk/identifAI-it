@@ -5,14 +5,13 @@ import { IDIOMAS } from '../js/diario.js';
 
 const CLAVES = {
   portada: [
-    'titulo', 'lema', 'idioma', 'abrir', 'sello_ilustracion', 'etiqueta_caso', 'caso_hoy', 'caso_archivo', 'numero_caso',
+    'titulo', 'lema', 'idioma', 'abrir', 'sello_ilustracion', 'etiqueta_caso',
     'reto_imagenes', 'reto_afirmaciones', 'estado_jugado', 'estado_en_curso', 'estado_sin_caso', 'estado_sin_caso_archivo',
     'modo_investigador', 'modo_normal', 'modo_perro', 'desc_investigador', 'desc_normal', 'desc_perro',
-    'expediente_imagenes', 'expediente_afirmaciones', 'desc_reto_imagenes', 'desc_reto_afirmaciones',
+    'desc_reto_imagenes', 'desc_reto_afirmaciones',
     // 15.9: La caja fuerte y portada con cuatro retos
     'abrir_corto', 'reto_caja', 'reto_mensaje', 'estado_caja_abierta', 'estado_caja_bloqueada', 'estado_caja_en_curso',
-    'expediente_caja', 'expediente_mensaje', 'expediente_corto_imagenes', 'expediente_corto_afirmaciones',
-    'expediente_corto_caja', 'expediente_corto_mensaje', 'desc_reto_caja', 'desc_reto_mensaje', 'desc_corta_imagenes',
+    'desc_reto_caja', 'desc_reto_mensaje', 'desc_corta_imagenes',
     'desc_corta_afirmaciones', 'desc_corta_caja', 'desc_corta_mensaje', 'proximamente',
     // 16.8 (numeración por juego): tarjetas con su número
     'tarjeta_caso', 'tarjeta_caja', 'tarjeta_caja_proxima'
@@ -53,9 +52,9 @@ const CLAVES = {
   ],
   ya_jugado: ['titulo', 'texto', 'proximo', 'modo', 'texto_archivo'],
   casos: [
-    'elegir', 'titulo', 'cerrar', 'hoy', 'estado_reto', 'estado_jugado', 'estado_sin_jugar', 'estado_en_curso',
-    'estado_sin_caso', 'aviso', 'volver_hoy', 'vacia', 'etiqueta_archivo',
-    'elegir_corto', 'estado_caja_abierta', 'estado_caja_bloqueada',
+    'titulo', 'cerrar', 'hoy', 'estado_reto', 'estado_jugado', 'estado_sin_jugar', 'estado_en_curso',
+    'estado_sin_caso', 'vacia', 'etiqueta_archivo',
+    'estado_caja_abierta', 'estado_caja_bloqueada',
     // 16.8: casos anteriores dentro de cada juego y cajas anteriores
     'boton_caso', 'boton_aria', 'jugar_anterior', 'titulo_caja', 'vacia_caja'
   ],
@@ -98,7 +97,7 @@ const CLAVES = {
     'titulo_dia', 'alt_prueba', 'vacio', 'sin_reto', 'anterior', 'siguiente', 'indice', 'jugar_hoy',
     'ejemplos_titulo', 'ver_dia', 'meses', 'fecha', 'mes', 'intro_titulo', 'intro_1', 'resumen_ia', 'resumen_falsas', 'intro_2',
     'destacado', 'intro_guias', 'guia_imagenes_enlace', 'guia_bulos_enlace', 'jugar_enlace', 'titulo_imagen', 'titulo_afirmacion',
-    'resumen_caja', 'codigo_caja_4', 'codigo_caja_5',
+    'resumen_caja',
     // 16.8: página de la caja y apartados del índice
     'apartado_casos', 'caja_indice', 'caja_enlace', 'caja_h1', 'caja_intro', 'caja_vacia', 'caja_tabla', 'caja_col_n',
     'caja_col_fecha', 'caja_col_4', 'caja_col_5', 'caja_fila', 'caja_jugar', 'caja_volver'
@@ -112,12 +111,17 @@ const CLAVES = {
 const RETIRADAS = {
   portada: [
     'pie', 'elige_reto', 'boton_empezar', 'boton_ver_informe', 'regla_afirmaciones', 'elige_modo', 'tema', 'racha', 'empezar_imagenes',
-    'empezar_afirmaciones', 'informe_imagenes', 'informe_afirmaciones', 'tiempo_investigador', 'tiempo_normal', 'tiempo_perro'
+    'empezar_afirmaciones', 'informe_imagenes', 'informe_afirmaciones', 'tiempo_investigador', 'tiempo_normal', 'tiempo_perro',
+    // 16.8 (tarea 198): expedientes y casos anteriores con el botón general de la portada.
+    'expediente_imagenes', 'expediente_afirmaciones', 'expediente_caja', 'expediente_mensaje',
+    'expediente_corto_imagenes', 'expediente_corto_afirmaciones', 'expediente_corto_caja', 'expediente_corto_mensaje',
+    'caso_hoy', 'caso_archivo', 'numero_caso'
   ],
   fichas: ['sin_prompt'],
   prueba: ['boton'],
-  // [3.4b] Sustituidas por archivo.codigo_caja_4 y archivo.codigo_caja_5.
-  archivo: ['codigo_caja', 'codigo_modos']
+  casos: ['elegir', 'elegir_corto', 'volver_hoy', 'aviso'],
+  // [3.4b] y 16.8: códigos de la caja en la página de cada día (retirados).
+  archivo: ['codigo_caja', 'codigo_modos', 'codigo_caja_4', 'codigo_caja_5']
 };
 
 function cadenas(valor, ruta = '') {
@@ -236,11 +240,6 @@ test('38. los dos árboles son paralelos: mismas claves, mismos arrays y mismos 
 test('38. valores exactos en inglés', () => {
   const T = TEXTOS.en;
   assert.equal(T.portada.abrir, 'Open file');
-  assert.equal(T.portada.caso_hoy, "Today's case:");
-  assert.equal(T.portada.caso_archivo, 'Archived case:');
-  assert.equal(T.portada.numero_caso, 'No. {n}');
-  assert.equal(T.casos.elegir, 'Play past cases');
-  assert.equal(T.casos.aviso, 'Case date: {fecha}');
   assert.equal(T.portada.lema, 'A daily game to spot AI-generated images and fake facts');
   assert.equal('enlace_creditos' in T.portada, false);
   assert.equal(T.portada.reto_imagenes, 'Images');
@@ -308,9 +307,6 @@ test('38. valores exactos en español', () => {
   assert.equal(T.portada.modo_investigador, 'Investigador');
   assert.equal(T.portada.modo_normal, 'Normal');
   assert.equal(T.portada.modo_perro, 'Extremo');
-  assert.equal(T.portada.numero_caso, 'N.º {n}');
-  assert.equal(T.casos.elegir, 'Elegir casos anteriores');
-  assert.equal(T.casos.aviso, 'Fecha del caso: {fecha}');
   assert.equal(T.afirmaciones.marca, 'identifAI-it · ¿Dato o Bulo?');
   assert.equal(T.fichas.autentica, 'Fotografía real');
   assert.equal(T.creditos.otro_idioma, 'English');
@@ -342,7 +338,6 @@ test('39. límites de longitud de 3.1, medidos con el texto rellenado, en cada i
     'prueba.opcion': 50,
     'portada.reto_imagenes': 14, 'portada.reto_afirmaciones': 14,
     'portada.abrir': 24, 'portada.idioma': 20,
-    'portada.caso_hoy': 30, 'portada.caso_archivo': 30, 'portada.numero_caso': 30, 'casos.elegir': 30, 'casos.aviso': 40,
     'portada.estado_jugado': 18, 'portada.estado_en_curso': 18, 'portada.estado_sin_caso': 18,
     'instrucciones.volver': 24, 'instrucciones.membrete': 70, 'instrucciones.frase_imagenes': 70,
     'instrucciones.frase_afirmaciones': 70, 'instrucciones.firma': 40, 'instrucciones.metodo': 30,
@@ -604,9 +599,7 @@ test('450 [3.4b]. La caja fuerte: valores exactos, 7 frases y claves retiradas',
     assert.equal('codigo_caja' in T.archivo, false);
     assert.equal('codigo_modos' in T.archivo, false);
     assert.deepEqual(T.archivo.resumen_caja.match(/\{\w+\}/g), ['{codigo4}', '{codigo5}']);
-    assert.deepEqual(T.archivo.codigo_caja_4.match(/\{\w+\}/g), ['{codigo}']);
-    assert.deepEqual(T.archivo.codigo_caja_5.match(/\{\w+\}/g), ['{codigo}']);
-  }
+    }
   assert.equal(en.caja.frases[6], "Shift's over");
   assert.equal(es.caja.frases[6], 'Se acabó el turno');
   assert.equal(en.caja.frases[5], 'The alarm went off');
@@ -655,4 +648,17 @@ test('487 [3.5]. numeración por juego: valores exactos de 16.8, pestañas sin e
   }
   assert.equal(RUTAS.en.archivo_caja, 'archive/safe/');
   assert.equal(RUTAS.es.archivo_caja, 'archivo/caja/');
+  // 16.8 (tarea 198): las claves retiradas ya no existen en ningún idioma (archivo.resumen_caja sigue en uso).
+  const retiradas = [
+    'portada.expediente_imagenes', 'portada.expediente_afirmaciones', 'portada.expediente_caja', 'portada.expediente_mensaje',
+    'portada.expediente_corto_imagenes', 'portada.expediente_corto_afirmaciones', 'portada.expediente_corto_caja',
+    'portada.expediente_corto_mensaje', 'portada.caso_hoy', 'portada.caso_archivo', 'portada.numero_caso',
+    'casos.elegir', 'casos.elegir_corto', 'casos.volver_hoy', 'casos.aviso', 'archivo.codigo_caja_4', 'archivo.codigo_caja_5'
+  ];
+  for (const idioma of IDIOMAS) {
+    for (const ruta of retiradas) {
+      const [grupo, clave] = ruta.split('.');
+      assert.equal(Object.hasOwn(TEXTOS[idioma][grupo], clave), false, `${idioma}.${ruta}`);
+    }
+  }
 });
