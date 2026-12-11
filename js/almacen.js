@@ -1,6 +1,6 @@
 // Almacenamiento local con clave versionada. Ninguna función lanza.
 import { sumarDias, idiomaValido } from './diario.js';
-import { CAJA_MODOS, MODO_CAJA_POR_DEFECTO, modoCajaValido } from './caja.js';
+import { CAJA_MODOS, MODO_CAJA_POR_DEFECTO, cifrasDistintas, modoCajaValido } from './caja.js';
 
 export const CLAVE = 'identifaiit.v3';
 export const VERSION = 3;
@@ -409,22 +409,28 @@ function pistaCajaValida(p, longitud) {
   return Array.isArray(p) && p.length === 3 && p.every((x) => Number.isInteger(x) && x >= 0) && p[0] + p[1] + p[2] === longitud;
 }
 
-// Copia limpia de una partida de la caja, o null si su forma no es válida.
+// Copia limpia de una partida de la caja, o null si su forma no es válida [15.6.1, 3.4b]: intentos de cifras
+// distintas y sin repetir, como mucho max; cierre null o 'medianoche' (solo bloqueada y sin código).
+// Una bloqueada sin código y sin campo cierre (así se cerraban en la 3.4) se lee como cerrada a medianoche.
 function partidaCajaLimpia(p) {
   if (!esObjeto(p) || !Number.isInteger(p.n) || p.n < 1 || !modoCajaValido(p.modo)) return null;
   if (p.estado !== 'en_curso' && p.estado !== 'terminada') return null;
   const { longitud, intentos: max } = CAJA_MODOS[p.modo];
-  const reCifras = new RegExp(`^\\d{${longitud}}$`);
   if (!Array.isArray(p.intentos) || !Array.isArray(p.pistas) || p.intentos.length !== p.pistas.length) return null;
   if (p.intentos.length > max) return null;
-  if (!p.intentos.every((x) => typeof x === 'string' && reCifras.test(x))) return null;
+  if (!p.intentos.every((x) => cifrasDistintas(x, longitud))) return null;
+  if (new Set(p.intentos).size !== p.intentos.length) return null;
   if (!p.pistas.every((x) => pistaCajaValida(x, longitud))) return null;
   if (typeof p.notas !== 'string' || !RE_NOTAS_CAJA.test(p.notas) || typeof p.sesion !== 'string') return null;
+  let cierre = Object.hasOwn(p, 'cierre') ? p.cierre : null;
+  if (cierre !== null && cierre !== 'medianoche') return null;
   if (p.estado === 'en_curso') {
-    if (p.final !== null || p.codigo !== null) return null;
+    if (p.final !== null || p.codigo !== null || cierre !== null) return null;
   } else {
     if (p.final !== 'abierta' && p.final !== 'bloqueada') return null;
-    if (p.codigo !== null && !(typeof p.codigo === 'string' && reCifras.test(p.codigo))) return null;
+    if (p.codigo !== null && !cifrasDistintas(p.codigo, longitud)) return null;
+    if (!Object.hasOwn(p, 'cierre') && p.final === 'bloqueada' && p.codigo === null) cierre = 'medianoche';
+    if (cierre === 'medianoche' && (p.final !== 'bloqueada' || p.codigo !== null)) return null;
   }
   return {
     n: p.n,
@@ -434,6 +440,7 @@ function partidaCajaLimpia(p) {
     pistas: p.pistas.map((x) => [...x]),
     notas: p.notas,
     final: p.final,
+    cierre,
     codigo: p.codigo,
     sesion: p.sesion
   };
@@ -570,6 +577,7 @@ export function registrarInicioCaja(datos, { fecha, n, modo, sesion } = {}) {
     pistas: [],
     notas: '0000000000',
     final: null,
+    cierre: null,
     codigo: null,
     sesion
   });
@@ -590,12 +598,13 @@ export function registrarIntentoCaja(datos, fecha, { intento, pistas, final = nu
   const p = partidaCaja(datos, fecha);
   if (!editableCaja(p, sesion) || !modoCajaValido(p.modo)) return datos;
   const { longitud, intentos: max } = CAJA_MODOS[p.modo];
-  if (typeof intento !== 'string' || !new RegExp(`^\\d{${longitud}}$`).test(intento)) return datos;
+  // [3.4b] Cifras distintas y nunca un intento ya probado (el repetido no gasta intento ni se guarda).
+  if (!cifrasDistintas(intento, longitud) || p.intentos.includes(intento)) return datos;
   if (!pistaCajaValida(pistas, longitud) || p.intentos.length >= max) return datos;
   const siguiente = { ...p, intentos: [...p.intentos, intento], pistas: [...p.pistas, [...pistas]] };
   if (final !== 'abierta' && final !== 'bloqueada') return conPartidaCaja(datos, fecha, siguiente);
-  if (typeof codigo !== 'string' || !new RegExp(`^\\d{${longitud}}$`).test(codigo)) return datos;
-  const terminada = { ...siguiente, estado: 'terminada', final, codigo };
+  if (!cifrasDistintas(codigo, longitud)) return datos;
+  const terminada = { ...siguiente, estado: 'terminada', final, cierre: null, codigo };
   const partidas = { ...datos.partidas, [fecha]: terminada };
   if (!esAlmacenDelDia(datos)) return { ...datos, partidas };
   const racha = calcularRacha(partidas, fecha);
@@ -608,7 +617,8 @@ export function registrarNotasCaja(datos, fecha, notas, sesion) {
   return conPartidaCaja(datos, fecha, { ...p, notas });
 }
 
-// Al cargar: toda partida en_curso de una fecha anterior a hoy se cierra como bloqueada, sin código [15.6.3].
+// Al cargar: toda partida en_curso de una fecha anterior a hoy se cierra como bloqueada, sin código y con
+// cierre 'medianoche' (frase "Se acabó el turno") [15.6.3, 3.4b, D-298].
 export function cerrarCajaPasada(datos, hoyISO) {
   if (!esObjeto(datos) || !esObjeto(datos.partidas) || typeof hoyISO !== 'string') return datos;
   let partidas = datos.partidas;
@@ -616,7 +626,7 @@ export function cerrarCajaPasada(datos, hoyISO) {
   for (const [fecha, p] of Object.entries(datos.partidas)) {
     if (p?.estado === 'en_curso' && fecha < hoyISO) {
       if (partidas === datos.partidas) partidas = { ...datos.partidas };
-      partidas[fecha] = { ...p, estado: 'terminada', final: 'bloqueada', codigo: null };
+      partidas[fecha] = { ...p, estado: 'terminada', final: 'bloqueada', cierre: 'medianoche', codigo: null };
       cerradas.push(fecha);
     }
   }
