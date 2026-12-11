@@ -686,19 +686,6 @@ export async function precargar(ids, crearImagen = () => new Image(), raiz = nul
 }
 
 // ---- Casos anteriores [12.6.1] ----
-// Número de caso pedido con ?caso=N: solo si es un entero canónico y anterior a hoy; si no, null.
-export function casoPedido(search, nHoy) {
-  try {
-    if (!Number.isInteger(nHoy) || nHoy < 2) return null;
-    const valor = new URLSearchParams(search).get('caso');
-    if (typeof valor !== 'string' || !/^[1-9]\d{0,5}$/.test(valor)) return null;
-    const n = Number(valor);
-    return n < nHoy ? n : null;
-  } catch {
-    return null;
-  }
-}
-
 // Filas de la lista de casos, de nHoy a 1. Solo temas en claro: no descifra nada ni incluye claves, fichas o textos.
 export function listaDeCasos({ calendario, afirmaciones, nHoy } = {}) {
   const lanzamiento = calendario?.lanzamiento;
@@ -725,18 +712,6 @@ export function listaDeCasos({ calendario, afirmaciones, nHoy } = {}) {
     });
   }
   return filas;
-}
-
-// La misma URL con caso=n (o sin caso si n es null). Conserva los demás parámetros y el hash. Nunca lanza.
-export function urlConCaso(href, n) {
-  try {
-    const url = new URL(href);
-    if (n === null) url.searchParams.delete('caso');
-    else url.searchParams.set('caso', String(n));
-    return url.href;
-  } catch {
-    return null;
-  }
 }
 
 // ---- Pedido por reto [16.3.1] ----

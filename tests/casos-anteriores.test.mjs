@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { casoPedido, listaDeCasos, urlConCaso } from '../js/diario.js';
+import { listaDeCasos } from '../js/diario.js';
 import { estadoInicial, transicion, estadoEnLista } from '../js/juego.js';
 import {
   archivoInicial,
@@ -23,21 +23,6 @@ import {
 } from '../js/almacen.js';
 import { urlDeCaso, textoCompartir } from '../js/compartir.js';
 import { TEXTOS } from '../js/textos.js';
-
-// ---- 358. casoPedido ----
-test('358. casoPedido: válidos, hoy, futuro y basura', () => {
-  assert.equal(casoPedido('?caso=3', 5), 3);
-  assert.equal(casoPedido('?caso=1', 2), 1);
-  assert.equal(casoPedido('?caso=5', 5), null);
-  assert.equal(casoPedido('?caso=6', 5), null);
-  assert.equal(casoPedido('?caso=999999', 5), null);
-  for (const q of ['?caso=0', '?caso=-1', '?caso=03', '?caso=3.0', '?caso=1e2', '?caso=abc', '?caso=', '?CASO=3', '', '?caso=1234567']) {
-    assert.equal(casoPedido(q, 5), null, q);
-  }
-  assert.equal(casoPedido('?caso=3&caso=4', 5), 3);
-  assert.equal(casoPedido('?lang=es&caso=2', 5), 2);
-  for (const nHoy of [null, 1, NaN, undefined]) assert.equal(casoPedido('?caso=1', nHoy), null);
-});
 
 // ---- 359. listaDeCasos ----
 function calendarioDePrueba(dias = 14) {
@@ -107,14 +92,6 @@ test('359. listaDeCasos: el tema sale del mes si el calendario no tiene el día'
   assert.deepEqual(lista[0].tema, { en: 'Theme4', es: 'Tema4' });
   assert.equal(lista[0].imagenes, false);
   assert.equal(lista[0].afirmaciones, true);
-});
-
-// ---- 360. urlConCaso ----
-test('360. urlConCaso', () => {
-  assert.equal(urlConCaso('https://identifaiit.com/es/?lang=es#x', 3), 'https://identifaiit.com/es/?lang=es&caso=3#x');
-  assert.equal(urlConCaso('https://identifaiit.com/en/?caso=2&fecha=2026-11-04', 5), 'https://identifaiit.com/en/?caso=5&fecha=2026-11-04');
-  assert.equal(urlConCaso('https://identifaiit.com/en/?caso=2', null), 'https://identifaiit.com/en/');
-  assert.equal(urlConCaso('no es url', 3), null);
 });
 
 // ---- 361. juego.js ----
