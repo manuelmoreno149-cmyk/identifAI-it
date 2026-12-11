@@ -557,13 +557,28 @@
   filter: grayscale(0.6) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
 }
 
-/* En vertical va arriba de la ilustracion (abajo esta el estado); en horizontal, centrado */
+/* "PROXIMAMENTE" se ve una sola vez, en el sello grande: el estado de la tarjeta 04 (aria-describedby)
+   queda solo para lectores de pantalla y no ocupa el hueco del boton */
+.reto[data-reto-boton="mensaje"] .reto-estado {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sello centrado sobre la ilustracion (vertical y horizontal) */
 .reto-sello-proximo {
   grid-area: ilu;
   z-index: 2;
-  align-self: start;
+  align-self: center;
   justify-self: center;
-  margin-top: 8%;
+  margin-top: 0;
   max-width: 96%;
   padding: 0.05em 0.4em;
   font-family: var(--fuente-titulos);
@@ -804,6 +819,22 @@
 
   .ilustracion-lcd {
     font-size: 32px;
+  }
+}
+
+/* Tarjeta 04 (sin boton ni estado visibles): su descripcion puede usar dos lineas y el nombre, que va en
+   dos ("MENSAJE / INTERCEPTADO"), es algo menor; asi la descripcion se lee entera sin elipsis */
+@media (min-width: 600px) and (min-height: 421px) {
+  .reto[data-reto-boton="mensaje"] .reto-nombre {
+    font-size: clamp(1.125rem, min(7cqi, 4.4dvh), 2rem);
+  }
+
+  .reto[data-reto-boton="mensaje"] .reto-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
   }
 }
 
@@ -3732,6 +3763,11 @@
     grid-template-columns: repeat(2, minmax(8.5rem, 11rem));
   }
 
+  /* "COMPARTIR RESULTADO" rozaba el borde derecho del boton: algo mas de ancho en espanol */
+  :lang(es) #resultado-pie .acciones {
+    grid-template-columns: repeat(2, minmax(8.5rem, 13rem));
+  }
+
   .cifra-valor {
     font-size: 1.25rem;
   }
@@ -4113,6 +4149,12 @@
   color: var(--color-tinta-suave);
 }
 
+/* En el resultado de un caso anterior es lo unico visible del bloque de cifras: ocupa todas sus
+   columnas (antes quedaba en una columna estrecha, en siete lineas a 640 x 360) */
+#resultado-archivo {
+  grid-column: 1 / -1;
+}
+
 /* Lista de casos: hoja inferior por defecto (< 600 px o < 500 px de alto) */
 #casos {
   position: fixed;
@@ -4435,9 +4477,10 @@
   padding-block: 6px;
 }
 
-/* Destellos de sirena (solo en la bloqueada): detras de todo, sin recibir toques */
+/* Destellos de sirena (solo en la bloqueada): detras de todo, sin recibir toques. Fijos a la ventana
+   (no a la columna de 72rem): cubren todo el fondo en pantallas anchas */
 .caja-sirena {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
@@ -4450,6 +4493,8 @@
 /* Cabecera: volver | "LA CAJA FUERTE · Caso N.º 41" / chip "Normal · intento 4/8" */
 .caja-cabecera {
   grid-area: cab;
+  position: relative;
+  z-index: 2; /* por encima de la puerta en perspectiva durante la animacion de abierta */
   min-width: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -4882,6 +4927,14 @@
   line-height: 1;
 }
 
+/* Vertical bajo con 10 filas (Facil): algo mas bajas, para que quepan enteras aunque el titulo del
+   registro ocupe dos lineas (espanol) o haya aviso de vista previa (360 x 640) */
+@media (orientation: portrait) and (max-height: 700px) {
+  #caja-registro:has(> :nth-child(10)) {
+    --alto-fila: clamp(22px, 3.9dvh, 32px);
+  }
+}
+
 /* ---------- Ordenador (>= 900 x 560, R23): dos columnas, caja grande con el LCD dentro ---------- */
 @media (min-width: 900px) and (min-height: 560px) {
   #pantalla-caja:not([hidden]) {
@@ -4963,6 +5016,17 @@
     gap: clamp(2px, 0.5dvh, 4px);
   }
 
+  /* Las filas crecen hasta 1,5 veces su alto para repartir el sitio libre (Normal y Extremo dejaban
+     un hueco grande sobre el teclado); con 10 filas (Facil) no bajan de --alto-fila y, si aun asi
+     no cupieran, desliza solo el registro (R67) */
+  #caja-registro .caja-fila {
+    flex: 1 1 0;
+    height: auto;
+    min-height: var(--alto-fila);
+    max-height: calc(var(--alto-fila) * 1.5);
+    font-size: clamp(0.9375rem, calc(var(--alto-fila) * 0.55), 1.25rem);
+  }
+
   .caja-tecla {
     font-size: 1.75rem;
   }
@@ -5002,8 +5066,9 @@
     display: contents;
   }
 
+  /* Filas mas bajas: 10 filas + 9 huecos = ~220 px a 640 x 360 (caben aun con el aviso de vista previa) */
   #caja-panel {
-    --alto-fila: clamp(20px, 6dvh, 28px);
+    --alto-fila: clamp(19px, 5.6dvh, 26px);
   }
 
   .caja-cabecera {
@@ -5011,8 +5076,32 @@
     grid-template-areas: "volver titulo chip";
   }
 
+  /* Cabecera de una sola linea: "volver" solo con la flecha (el texto sigue para lectores de pantalla)
+     y el titulo con elipsis si no cabe ("LA CAJA FUERTE · Caso N.º 3 (archivo)") */
+  .caja-cabecera .boton-volver {
+    padding: 0 var(--espacio-2);
+  }
+
+  .caja-cabecera .boton-volver .boton-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #caja-titulo {
+    font-size: 1.125rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .caja-dibujo {
-    --ancho-caja: clamp(64px, 25dvh, 96px);
+    --ancho-caja: clamp(60px, 22dvh, 90px);
     align-self: start;
   }
 
@@ -5025,9 +5114,20 @@
     font-size: 0.875rem;
   }
 
+  /* Por si la caja llegara a bajar hasta su fila, la leyenda queda por encima y nunca tapada */
+  #caja-leyenda {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Una sola linea, con elipsis (la regla completa esta en las instrucciones) */
   #caja-registro-titulo {
     grid-area: tit;
     align-self: end;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   #caja-registro {
@@ -5361,6 +5461,101 @@
 /* Con las estadisticas de la caja (solo hoy), cuatro columnas de cifras */
 #app[data-reto="caja"] #resultado-rachas:has(#resultado-abiertas:not([hidden])) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Horizontal bajo (640 x 360): todo a la vista sin deslizar.
+   - Tablon: el codigo a la izquierda (en dos lineas, "Codigo:" / "4218") y el registro a su lado,
+     con filas de 20 px: las 5 filas por columna caben enteras.
+   - Pie: las cifras en una linea ("RACHA 1  MEJOR RACHA 1  ABIERTAS 1/1 · 100 %  PROXIMO CASO EN ...")
+     y debajo los dos botones de 44 px a todo el ancho, con el texto en una linea. */
+@media (orientation: landscape) and (max-height: 420px) {
+  #app[data-reto="caja"] #resultado-reto {
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+  }
+
+  #app[data-reto="caja"] #resultado-caja {
+    flex-direction: row;
+    gap: var(--espacio-3);
+  }
+
+  #app[data-reto="caja"] #resultado-codigo {
+    width: min-content;
+    padding: 2px var(--espacio-3);
+    font-size: 1.125rem;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  #resultado-registro {
+    --alto-fila: 20px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-height: 100%;
+    gap: 2px var(--espacio-2);
+  }
+
+  #resultado-registro .caja-fila {
+    grid-template-columns: 1.5em minmax(0, 1fr) auto;
+    column-gap: 6px;
+    padding: 0 6px;
+    font-size: 0.8125rem;
+  }
+
+  #resultado-registro .caja-fila-cifras {
+    letter-spacing: 0.2em;
+  }
+
+  #resultado-registro .caja-fila-pistas {
+    gap: 0.5em;
+  }
+
+  #app[data-reto="caja"] #resultado-pie {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  #app[data-reto="caja"] #resultado-rachas,
+  #app[data-reto="caja"] #resultado-rachas:has(#resultado-abiertas:not([hidden])) {
+    flex: none;
+    max-width: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--espacio-4);
+  }
+
+  #app[data-reto="caja"] #resultado-rachas .cifra {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.4em;
+    white-space: nowrap;
+  }
+
+  #app[data-reto="caja"] #resultado-rachas .cifra-etiqueta {
+    font-size: 0.6875rem;
+    letter-spacing: 0;
+  }
+
+  #app[data-reto="caja"] #resultado-pie .cifra-valor {
+    font-size: 0.9375rem;
+    line-height: 1.25;
+  }
+
+  #app[data-reto="caja"] #resultado-pie .acciones {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espacio-3);
+  }
+
+  #app[data-reto="caja"] #resultado-pie .acciones .boton {
+    height: var(--tactil-min);
+    min-height: var(--tactil-min);
+    padding-block: 0;
+    font-size: 1rem;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
 }
 
 #ya-jugado-codigo {
