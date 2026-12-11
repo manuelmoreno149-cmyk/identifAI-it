@@ -53,6 +53,21 @@
   --color-cinta: #f5c518;
   --color-cinta-negro: #15120a;
 
+  /* La caja fuerte (15.7.0): colores fijos del dibujo, de la pantallita y de las pistas */
+  --color-caja-acero: #59606d;
+  --color-caja-acero-claro: #7b8291;
+  --color-caja-marco: #2b3039;
+  --color-lcd: #1a1206;
+  --color-lcd-cifra: #f2a93b;    /* ambar sobre el LCD: 9:1 */
+  --color-luz-reposo: #3a3f4a;
+  --color-luz-roja: #d64545;
+  --color-luz-verde: #4fa173;
+  --color-pista-exacta: #4fa173; /* sobre --color-superficie: 5:1 (objeto grafico, 3:1 minimo) */
+  --color-pista-desplazada: #f2a93b;
+  --color-pista-ausente: #8f98a8;
+  --color-probar: #9b1c1c;       /* "Probar codigo": blanco encima, 7:1 */
+  --color-sirena: rgba(214, 69, 69, 0.9);
+
   /* Foco */
   --color-foco: #ffd166;
 
@@ -95,6 +110,10 @@
   --duracion-media: 240ms;
   --duracion-sello: 380ms;
   --curva-sello: cubic-bezier(0.2, 1.4, 0.4, 1);
+  /* Animaciones de la caja (ANIMACION_MS de js/caja.js: 1200, 2000 y 2000) */
+  --duracion-caja-fallo: 1200ms;
+  --duracion-caja-abierta: 2000ms;
+  --duracion-caja-bloqueada: 2000ms;
 
   /* Tamanos de texto */
   --texto-base: 1rem;

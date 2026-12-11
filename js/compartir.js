@@ -1,5 +1,7 @@
-// Texto para compartir y envío (share, portapapeles o manual); imagen PNG para compartir [14.3].
-// No importa nada: las funciones puras no tocan DOM, navigator, document ni Date.now().
+// Texto para compartir y envío (share, portapapeles o manual); imagen PNG para compartir [14.3, 15.8].
+// Solo importa funciones puras de la caja: las funciones puras no tocan DOM, navigator, document ni Date.now().
+import { fraseCaja, esPlenoCaja, filaEmoji } from './caja.js';
+import { retoValido } from './juego.js';
 
 export const CUADROS = { A: '🟩', F: '🟥' };
 
@@ -26,9 +28,9 @@ export function urlDelJuego(ubicacion = location) {
   return ubicacion.origin + ubicacion.pathname.replace(/index\.html$/, '');
 }
 
-// Dirección de un caso anterior para compartir [12.6.4].
-export function urlDeCaso(base, n) {
-  return Number.isInteger(n) && n >= 1 ? `${base}?caso=${n}` : base;
+// Dirección de un caso anterior para compartir: ?reto=R&caso=N [16.7, D-313].
+export function urlDeCaso(base, n, reto) {
+  return retoValido(reto) && Number.isInteger(n) && n >= 1 ? `${base}?reto=${reto}&caso=${n}` : base;
 }
 
 export async function compartir(texto, nav = globalThis.navigator) {
@@ -112,6 +114,23 @@ export const DISENO = congelar({
       mal: [[[-18, -18], [18, 18]], [[18, -18], [-18, 18]]]
     }
   },
+  // Registro de la caja [15.8.2]: una cápsula por intento con sus pastillas ● ◐ ○ (nunca cifras).
+  // El conjunto (sello + frase + registro) se centra en vertical entre contenido.arriba y abajo.
+  registro: {
+    abajo: 876,
+    alto: 52,
+    radio: 26,
+    paso: 58,
+    relleno: 12,
+    borde: 1,
+    pastilla: 40,
+    separacion: 10,
+    anillo: 4,
+    porColumna: 5,
+    columnas: { una: [540], dos: [380, 700], tres: [300, 540, 780] },
+    margenBloque: 32,
+    notaTamMin: 110
+  },
   pie: { yCentro: 995, izquierda: 64, derecha: 1016, rachaTam: 28, rachaTamMin: 20, webTam: 30, cajaAlto: 58, cajaBorde: 3, cajaRellenoH: 20, separacion: 32 },
   confeti: [
     { x: 24, y: 300, lado: 16, giro: 20, color: 'oro' },
@@ -133,7 +152,20 @@ export const DISENO = congelar({
     marca: '#ffffff',
     web: '#f2a93b',
     oro: '#f2a93b',
-    crema: '#e9dcc0'
+    crema: '#e9dcc0',
+    capsula: '#f3ead6',
+    capsulaPleno: '#f6dc8c',
+    capsulaBorde: '#cdbf9f',
+    exacta: '#4fa173',
+    desplazada: '#f2a93b',
+    desplazadaBorde: '#c4841f',
+    ausente: '#8f98a8'
+  },
+  // Color del sello de la caja (sin color, el de la paleta).
+  sellos: {
+    verde: '#1e5d3a',
+    rojo: '#9b1c1c',
+    dorado: '#9a6a08'
   },
   paletas: {
     normal: {
@@ -159,23 +191,76 @@ export const DISENO = congelar({
   }
 });
 
-const RETOS_TARJETA = ['imagenes', 'afirmaciones'];
+const RETOS_TARJETA = ['imagenes', 'afirmaciones', 'caja'];
 const RE_RESULTADOS = /^[AF-]{5}$/;
+// Longitud del código según el máximo de intentos del modo (Fácil 12, Normal 8, Extremo 6) [15.1, 3.4b].
+const LONGITUD_POR_MAX = { 12: 4, 8: 4, 6: 5 };
+
+// Comprueba la partida de la caja que se comparte: solo números (pistas por intento), nunca cifras del código.
+function cajaValida(caja) {
+  if (caja === null || typeof caja !== 'object') return false;
+  const { final, usados, max, pistas } = caja;
+  const longitud = LONGITUD_POR_MAX[max];
+  if (final !== 'abierta' && final !== 'bloqueada') return false;
+  // [3.4b] cierre: null (o sin él) o 'medianoche', este solo con la caja bloqueada.
+  const cierre = caja.cierre ?? null;
+  if (cierre !== null && (cierre !== 'medianoche' || final !== 'bloqueada')) return false;
+  if (!longitud || !Number.isInteger(usados) || usados < 0 || usados > max) return false;
+  if (!Array.isArray(pistas) || pistas.length !== usados) return false;
+  if (final === 'abierta' && usados < 1) return false;
+  return pistas.every(
+    (p) => Array.isArray(p) && p.length === 3 && p.every((x) => Number.isInteger(x) && x >= 0) && p[0] + p[1] + p[2] === longitud
+  );
+}
+
+function pieTarjeta(textos, { archivo, pleno, racha }) {
+  if (archivo) return pleno ? textos.archivo_pleno : textos.archivo;
+  if (racha === 1) return pleno ? textos.racha_pleno_uno : textos.racha_uno;
+  return rellenar(pleno ? textos.racha_pleno : textos.racha, { racha });
+}
+
+// Tarjeta de la caja [15.5.4]: sello abierta/bloqueada (dorado en pleno), frase y registro de pistas; sin tema.
+function datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, locale, textos, frases }) {
+  if (!cajaValida(caja)) throw new TypeError('caja no válida');
+  if (!Array.isArray(frases) || frases.length !== 7) throw new TypeError('frases no válidas');
+  const may = (s) => String(s).toLocaleUpperCase(locale);
+  const { final, usados, max } = caja;
+  const cierre = caja.cierre ?? null;
+  const pleno = esPlenoCaja({ final, usados });
+  const enArchivo = archivo === true;
+  return {
+    pleno,
+    paleta: pleno ? 'pleno' : 'normal',
+    logo: 'identifAI-it',
+    caso: rellenar(enArchivo ? textos.caja_archivo : textos.caja, { n, fecha: may(fechaTexto) }),
+    pestana: rellenar(textos.pestana_caja, { modo: may(nombreModo ?? '') }),
+    tema: null,
+    sello: {
+      titulo: final === 'abierta' ? textos.sello_caja_abierta : textos.sello_caja_bloqueada,
+      estrellas: pleno,
+      nota: `${usados}/${max}`,
+      color: pleno ? 'dorado' : final === 'abierta' ? 'verde' : 'rojo'
+    },
+    frase: may(frases[fraseCaja({ final, usados, max, cierre })]),
+    polaroids: null,
+    registro: caja.pistas.map(([e, d, a]) => [e, d, a]),
+    pie: { izquierda: pieTarjeta(textos, { archivo: enArchivo, pleno, racha }), derecha: textos.web }
+  };
+}
 
 // Datos de la tarjeta: solo acierto o fallo por posición, nunca la verdad de una prueba [14.3.6].
-export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados, racha, archivo, locale, textos }) {
+// Con la caja, `caja: {final, usados, max, pistas, cierre}` y `frases` (caja.frases, 7) en lugar de `resultados`.
+export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados, racha, archivo, locale, textos, caja, frases }) {
   if (!RETOS_TARJETA.includes(reto)) throw new TypeError('reto no válido');
+  if (reto === 'caja') return datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, locale, textos, frases });
   if (typeof resultados !== 'string' || !RE_RESULTADOS.test(resultados)) throw new TypeError('resultados no válidos');
   const may = (s) => String(s).toLocaleUpperCase(locale);
   const polaroids = [...resultados].map((c) => c === 'A');
   const aciertos = polaroids.filter(Boolean).length;
   const pleno = aciertos === 5;
   const enArchivo = archivo === true;
-  const frases = reto === 'imagenes' ? textos.frases_imagenes : textos.frases_afirmaciones;
-  let izquierda;
-  if (enArchivo) izquierda = pleno ? textos.archivo_pleno : textos.archivo;
-  else if (racha === 1) izquierda = pleno ? textos.racha_pleno_uno : textos.racha_uno;
-  else izquierda = rellenar(pleno ? textos.racha_pleno : textos.racha, { racha });
+  const frasesReto = reto === 'imagenes' ? textos.frases_imagenes : textos.frases_afirmaciones;
+  const izquierda = pieTarjeta(textos, { archivo: enArchivo, pleno, racha });
   const conTema = typeof tema === 'string' && tema.trim() !== '';
   return {
     pleno,
@@ -193,7 +278,7 @@ export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados
       estrellas: pleno,
       nota: rellenar(textos.nota, { aciertos })
     },
-    frase: may(frases[aciertos]),
+    frase: may(frasesReto[aciertos]),
     polaroids,
     pie: { izquierda, derecha: textos.web }
   };
@@ -216,6 +301,12 @@ export function partirLineas(texto, medir, anchoMax, maxLineas = 2) {
   }
   if (actual) lineas.push(actual);
   return lineas.length <= maxLineas ? lineas : null;
+}
+
+// Reserva de solo texto de la caja [15.8.3]: una fila de 🟢🟡⚪ por intento, nunca cifras.
+export function textoCompartirCaja({ plantilla, caso, modo, estado, usados, max, filas, racha, url }) {
+  const lineas = (Array.isArray(filas) ? filas : []).map((f) => (typeof f === 'string' ? f : filaEmoji(f)));
+  return rellenar(plantilla, { caso, modo, estado, usados, max, filas: lineas.join('\n'), racha, url });
 }
 
 export function nombrePng({ reto, n, archivo }) {
@@ -372,8 +463,9 @@ function dibujarSello(ctx, datos, paleta, cy, notaTam, medida) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(s.giro * RAD);
-  ctx.strokeStyle = paleta.sello;
-  ctx.fillStyle = paleta.sello;
+  const color = DISENO.sellos[datos.sello.color] ?? paleta.sello;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
   ctx.lineWidth = s.borde;
   ctx.strokeRect(-w / 2 + s.borde / 2, -h / 2 + s.borde / 2, w - s.borde, h - s.borde);
   const yTitulo = -h / 2 + s.borde + s.rellenoV + s.tituloLinea / 2;
@@ -393,8 +485,9 @@ function dibujarSello(ctx, datos, paleta, cy, notaTam, medida) {
   ctx.restore();
 }
 
-// Tema, sello y frase, centrados en vertical en la zona superior del papel.
-function dibujarBloque(ctx, datos, paleta) {
+// Medidas del bloque (tema, sello y frase) para caber en `disponible` px de alto.
+// Con `girado`, el hueco del sello es el de su caja ya girada (la frase nunca toca la esquina más baja).
+function planBloque(ctx, datos, disponible, { notaTamMin = DISENO.sello.notaTamMin, girado = false } = {}) {
   const c = DISENO.contenido;
   const t = DISENO.tema;
   const s = DISENO.sello;
@@ -424,11 +517,12 @@ function dibujarBloque(ctx, datos, paleta) {
   const lineaFrase = (tam) => Math.round((f.linea * tam) / f.tam);
   // Ajuste de reserva: primero la nota, después la frase.
   const altoTema = datos.tema ? t.linea + c.separacion : 0;
-  const disponible = c.abajoBloque - c.arriba;
   let notaTam = s.notaTam;
   let medida = medirSello(ctx, datos, notaTam);
-  const total = () => altoTema + medida.alto + c.separacion + lineas.length * lineaFrase(fraseTam);
-  while (total() > disponible && notaTam > s.notaTamMin) {
+  const giro = Math.abs(s.giro * RAD);
+  const altoSello = () => (girado ? medida.alto * Math.cos(giro) + medida.ancho * Math.sin(giro) : medida.alto);
+  const total = () => altoTema + altoSello() + c.separacion + lineas.length * lineaFrase(fraseTam);
+  while (total() > disponible && notaTam > notaTamMin) {
     notaTam -= s.notaPaso;
     medida = medirSello(ctx, datos, notaTam);
   }
@@ -436,7 +530,16 @@ function dibujarBloque(ctx, datos, paleta) {
     fraseTam -= f.paso;
     lineas = partir(fraseTam, f.maxLineas) ?? lineas;
   }
-  let y = c.arriba + (disponible - total()) / 2;
+  return { temaTam, fraseTam, lineas, notaTam, medida, altoTema, altoSello: altoSello(), alto: total() };
+}
+
+function pintarBloque(ctx, datos, paleta, plan, yArriba) {
+  const c = DISENO.contenido;
+  const t = DISENO.tema;
+  const f = DISENO.frase;
+  const { temaTam, fraseTam, lineas, notaTam, medida, altoTema, altoSello } = plan;
+  const lineaFrase = (tam) => Math.round((f.linea * tam) / f.tam);
+  let y = yArriba;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (datos.tema) {
@@ -445,8 +548,8 @@ function dibujarBloque(ctx, datos, paleta) {
     textoCentrado(ctx, datos.tema, c.centroX, y + t.linea / 2);
     y += altoTema;
   }
-  dibujarSello(ctx, datos, paleta, y + medida.alto / 2, notaTam, medida);
-  y += medida.alto + c.separacion;
+  dibujarSello(ctx, datos, paleta, y + altoSello / 2, notaTam, medida);
+  y += altoSello + c.separacion;
   ctx.font = fuenteTitulos(fraseTam);
   ctx.fillStyle = paleta.frase;
   ctx.textAlign = 'center';
@@ -456,6 +559,14 @@ function dibujarBloque(ctx, datos, paleta) {
     textoCentrado(ctx, linea, c.centroX, y + lf / 2);
     y += lf;
   }
+}
+
+// Tema, sello y frase, centrados en vertical en la zona superior del papel.
+function dibujarBloque(ctx, datos, paleta, abajo = DISENO.contenido.abajoBloque) {
+  const c = DISENO.contenido;
+  const disponible = abajo - c.arriba;
+  const plan = planBloque(ctx, datos, disponible);
+  pintarBloque(ctx, datos, paleta, plan, c.arriba + (disponible - plan.alto) / 2);
 }
 
 function dibujarPolaroids(ctx, datos, paleta) {
@@ -494,6 +605,94 @@ function dibujarPolaroids(ctx, datos, paleta) {
     }
     ctx.restore();
   });
+}
+
+// Alto del registro: hasta 5 cápsulas por columna.
+export function altoRegistro(usados) {
+  const r = DISENO.registro;
+  const filas = Math.min(usados, r.porColumna);
+  if (filas <= 0) return 0;
+  return filas * r.alto + (filas - 1) * (r.paso - r.alto);
+}
+
+function pastilla(ctx, tipo, cx, cy) {
+  const r = DISENO.registro;
+  const col = DISENO.colores;
+  const radio = r.pastilla / 2;
+  const interior = radio - r.anillo / 2;
+  if (tipo === 'exacta') {
+    ctx.fillStyle = col.exacta;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radio, 0, 2 * Math.PI);
+    ctx.fill();
+    return;
+  }
+  if (tipo === 'desplazada') {
+    // Mitad izquierda rellena y anillo.
+    ctx.fillStyle = col.desplazada;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radio, Math.PI / 2, (3 * Math.PI) / 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = tipo === 'desplazada' ? col.desplazadaBorde : col.ausente;
+  ctx.lineWidth = r.anillo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, interior, 0, 2 * Math.PI);
+  ctx.stroke();
+}
+
+function capsula(ctx, x, y, ancho, color) {
+  const r = DISENO.registro;
+  const rad = r.radio;
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + ancho - rad, y);
+  ctx.arcTo(x + ancho, y, x + ancho, y + rad, rad);
+  ctx.arcTo(x + ancho, y + r.alto, x + ancho - rad, y + r.alto, rad);
+  ctx.lineTo(x + rad, y + r.alto);
+  ctx.arcTo(x, y + r.alto, x, y + rad, rad);
+  ctx.arcTo(x, y, x + rad, y, rad);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = DISENO.colores.capsulaBorde;
+  ctx.lineWidth = r.borde;
+  ctx.stroke();
+}
+
+// Una cápsula por intento hecho, con sus pastillas ordenadas ● ◐ ○; 1 columna hasta 5, 2 de 6 a 10 y
+// [3.4b] 3 con 11 o 12 (solo Fácil), alineadas arriba: el bloque sigue midiendo 5 filas [15.8.2, D-300].
+function dibujarRegistro(ctx, datos, arriba) {
+  const r = DISENO.registro;
+  const filas = datos.registro;
+  if (!Array.isArray(filas) || filas.length === 0) return;
+  const longitud = filas[0][0] + filas[0][1] + filas[0][2];
+  const ancho = 2 * r.relleno + longitud * r.pastilla + (longitud - 1) * r.separacion;
+  const { una, dos, tres } = r.columnas;
+  const centros = filas.length > 2 * r.porColumna ? tres : filas.length > r.porColumna ? dos : una;
+  const fondo = datos.pleno ? DISENO.colores.capsulaPleno : DISENO.colores.capsula;
+  filas.forEach(([e, d, a], k) => {
+    const cx = centros[Math.floor(k / r.porColumna)];
+    const y = arriba + (k % r.porColumna) * r.paso;
+    const x = cx - ancho / 2;
+    capsula(ctx, x, y, ancho, fondo);
+    const tipos = [...Array(e).fill('exacta'), ...Array(d).fill('desplazada'), ...Array(a).fill('ausente')];
+    tipos.forEach((tipo, i) => {
+      pastilla(ctx, tipo, x + r.relleno + r.pastilla / 2 + i * (r.pastilla + r.separacion), y + r.alto / 2);
+    });
+  });
+}
+
+function dibujarCaja(ctx, datos, paleta) {
+  const c = DISENO.contenido;
+  const r = DISENO.registro;
+  const alto = r.abajo - c.arriba;
+  const altoReg = altoRegistro(datos.registro.length);
+  const plan = planBloque(ctx, datos, alto - altoReg - r.margenBloque, { notaTamMin: r.notaTamMin, girado: true });
+  const yArriba = c.arriba + (alto - (plan.alto + r.margenBloque + altoReg)) / 2;
+  pintarBloque(ctx, datos, paleta, plan, yArriba);
+  dibujarRegistro(ctx, datos, yArriba + plan.alto + r.margenBloque);
 }
 
 function dibujarPie(ctx, datos, paleta) {
@@ -543,8 +742,13 @@ export function dibujarTarjeta(ctx, datos) {
   dibujarCinta(ctx, paleta.cinta);
   dibujarCabecera(ctx, datos);
   dibujarCarpeta(ctx, datos, paleta);
-  dibujarBloque(ctx, datos, paleta);
-  dibujarPolaroids(ctx, datos, paleta);
+  if (Array.isArray(datos.registro)) {
+    // La caja: sello, frase y registro se centran juntos en vertical en el papel [15.8.2].
+    dibujarCaja(ctx, datos, paleta);
+  } else {
+    dibujarBloque(ctx, datos, paleta);
+    dibujarPolaroids(ctx, datos, paleta);
+  }
   dibujarPie(ctx, datos, paleta);
   if (datos.pleno) dibujarConfeti(ctx);
   ctx.restore();

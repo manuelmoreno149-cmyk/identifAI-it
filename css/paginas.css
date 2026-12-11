@@ -453,6 +453,147 @@ body[data-pagina="no-encontrada"] main::before {
   border-left: 3px solid var(--color-tinta-suave);
 }
 
+/* La caja fuerte (15.10.1): el codigo del dia, en la pantallita LCD de la caja (ambar sobre #1a1206: 9:1) */
+.archivo-codigo {
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--espacio-2) var(--espacio-4);
+  font-family: var(--fuente-datos);
+  font-size: 1.125rem;
+  line-height: 1.4;
+  color: var(--color-lcd-cifra);
+  background: var(--color-lcd);
+  border: 4px solid var(--color-caja-marco);
+  border-radius: var(--radio-2);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8), 0 2px 0 rgba(0, 0, 0, 0.25);
+  overflow-wrap: anywhere;
+}
+
+/* [3.4b] Dos codigos por dia (data-longitud 4 y 5), uno bajo otro como un solo bloque: mas juntos que
+   los parrafos de la hoja y con un ancho minimo comun, para que no queden escalonados */
+.hoja section > .archivo-codigo + .archivo-codigo {
+  margin-top: var(--espacio-2);
+}
+
+.hoja section > .archivo-codigo {
+  min-width: min(100%, 24rem);
+}
+
+.archivo-codigo strong {
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 6px rgba(242, 169, 59, 0.45);
+}
+
+/* Pagina de la caja (16.9.2): tabla de cajas terminadas, la mas reciente arriba.
+   Cuatro columnas legibles en 360 px sin desbordar: cabeceras y fechas pueden partir en dos lineas,
+   los codigos van en pantallita LCD compacta (ambar sobre #1a1206: 9:1) */
+.hoja table.archivo-cajas {
+  width: 100%;
+  max-width: none;
+  margin-top: var(--espacio-4);
+  border-collapse: separate;
+  border-spacing: 0 var(--espacio-1);
+  table-layout: auto;
+  font-size: 1rem;
+  line-height: 1.3;
+  color: var(--color-tinta);
+}
+
+.archivo-cajas caption {
+  padding-bottom: var(--espacio-2);
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1.125rem;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.archivo-cajas th,
+.archivo-cajas td {
+  padding: var(--espacio-1) var(--espacio-2);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.archivo-cajas thead th {
+  font-family: var(--fuente-datos);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.2;
+  vertical-align: bottom;
+  color: var(--color-tinta-suave);
+  border-bottom: 2px solid var(--color-tinta-suave);
+}
+
+.archivo-cajas tbody th {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.archivo-cajas tbody tr:nth-child(odd) > th,
+.archivo-cajas tbody tr:nth-child(odd) > td:not(.archivo-codigo) {
+  background: rgba(74, 63, 42, 0.08);
+}
+
+.archivo-cajas time {
+  font-family: var(--fuente-datos);
+}
+
+.archivo-cajas td.archivo-codigo {
+  width: auto;
+  min-width: 0;
+  padding: var(--espacio-1) var(--espacio-2);
+  font-size: 1.0625rem;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  text-align: center;
+  border-width: 2px;
+  border-radius: var(--radio-1);
+}
+
+@media (max-width: 479px) {
+  .archivo-cajas th,
+  .archivo-cajas td {
+    padding-inline: 4px;
+  }
+
+  .archivo-cajas td.archivo-codigo {
+    font-size: 0.9375rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (min-width: 600px) {
+  .archivo-cajas th,
+  .archivo-cajas td {
+    padding: var(--espacio-2) var(--espacio-3);
+  }
+
+  .archivo-cajas td.archivo-codigo {
+    font-size: 1.25rem;
+    letter-spacing: 0.14em;
+  }
+}
+
+/* Sin cajas terminadas: ficha vacia, sin tabla */
+.hoja p.archivo-caja-vacia {
+  padding: var(--espacio-3) var(--espacio-4);
+  font-family: var(--fuente-datos);
+  background: rgba(74, 63, 42, 0.08);
+  border: 2px dashed var(--color-tinta-suave);
+  border-radius: var(--radio-2);
+}
+
+.hoja .archivo-caja-intro {
+  font-size: 1rem;
+}
+
 .hoja .archivo-detalles {
   margin-top: var(--espacio-2);
   font-size: 1rem;

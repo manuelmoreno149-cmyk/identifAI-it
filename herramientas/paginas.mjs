@@ -15,9 +15,13 @@ import {
   desofuscar,
   desofuscarFicha,
   desofuscarAfirmacion,
-  desofuscarAclaracion
+  desofuscarAclaracion,
+  fechaDeReto
 } from '../js/diario.js';
+import { desofuscarCodigo } from '../js/caja.js';
+
 import { contienePalabraProhibida, analizarAnunciosActivos } from './temas.mjs';
+import { leerCajas } from './caja.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -71,7 +75,7 @@ export const PAGINAS = Object.freeze([
 // Páginas cuyo cuerpo sale de herramientas/contenido/{idioma}/{clave}.html (créditos las escribe creditos.mjs).
 export const CLAVES_CONTENIDO = Object.freeze(PAGINAS.filter((c) => c !== 'creditos'));
 const GUIAS = Object.freeze(['guia_imagenes', 'guia_desinformacion']);
-const PLANTILLAS = Object.freeze(['juego', 'raiz', 'pagina', 'archivo-dia', 'archivo-indice', '404']);
+const PLANTILLAS = Object.freeze(['juego', 'raiz', 'pagina', 'archivo-dia', 'archivo-indice', 'archivo-caja', '404']);
 const NOMBRE_IDIOMA = Object.freeze({ en: 'English', es: 'Español' });
 const LOCALE_OG = Object.freeze({ en: 'en_US', es: 'es_ES' });
 const SUFIJO_TITULO = ' · identifAI-it';
@@ -184,7 +188,8 @@ export const DESOFUSCADORES = Object.freeze({
   bit: desofuscar,
   ficha: desofuscarFicha,
   afirmacion: desofuscarAfirmacion,
-  aclaracion: desofuscarAclaracion
+  aclaracion: desofuscarAclaracion,
+  codigo: desofuscarCodigo
 });
 
 // ---------- Rutas ----------
@@ -307,8 +312,8 @@ function jsonLd(obj) {
 
 const ORGANIZACION = { '@type': 'Organization', name: 'identifAI-it', url: DOMINIO };
 
-function jsonLdWebSite(inLanguage) {
-  return { '@context': 'https://schema.org', '@type': 'WebSite', name: 'identifAI-it', alternateName: ['identifaiit', 'IdentifAI-it', 'identifai it', 'IdentifAI'], url: DOMINIO, inLanguage };
+function jsonLdWebSite(inLanguage, description) {
+  return { '@context': 'https://schema.org', '@type': 'WebSite', name: 'identifAI-it', alternateName: ['identifaiit', 'IdentifAI-it', 'identifai it', 'IdentifAI'], url: DOMINIO, inLanguage, description };
 }
 
 export function cabecera({ idioma, titulo, descripcion, ruta: rutaCanonica, alternativas, xDefault, noindex = false, og = 'website', pref, css, jsonld = null, editor = null }) {
@@ -451,6 +456,7 @@ function diasDeMeses(meses) {
   return (meses ?? []).flatMap((m) => (Array.isArray(m?.dias) ? m.dias : []));
 }
 
+// Unión de los días de Images y Fact or Fake [16.9.1]; la caja tiene su propia página (cajasTerminadas).
 export function diasArchivables({ calendario, meses, ahoraMs }) {
   const lanzamiento = calendario?.lanzamiento ?? null;
   if (lanzamiento === null) return [];
@@ -495,7 +501,9 @@ export function datosDelDia({ calendario, meses, n, desofuscadores = DESOFUSCADO
       return { verdad: tipo(desofuscadores.bit(dFact.clave, n, i)), texto, aclaracion };
     });
   }
-  return { n, fecha, tema: (dImg ?? dFact)?.tema ?? null, imagenes, afirmaciones };
+  const tema = (dImg ?? dFact)?.tema ?? null;
+  if (tema === null) throw new Error(`El día ${n} no tiene imágenes ni afirmaciones (sin tema): no se puede archivar.`);
+  return { n, fecha, tema, imagenes, afirmaciones };
 }
 
 // ---------- Páginas ----------
@@ -654,7 +662,7 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS }) {
     xDefault: '',
     pref: prefijo(1),
     css: ['variables', 'base', 'componentes'],
-    jsonld: jsonLdWebSite(idioma),
+    jsonld: jsonLdWebSite(idioma, T.seo.descripcion_juego),
     editor: ajustes.editor
   });
   const html = llenar(plantillas.juego, {
@@ -703,7 +711,7 @@ export function generarRaiz({ plantillas, ajustes = AJUSTES_NULOS }) {
     xDefault: '',
     pref: '',
     css: ['variables', 'base', 'paginas'],
-    jsonld: jsonLdWebSite(['en', 'es']),
+    jsonld: jsonLdWebSite(['en', 'es'], T.seo.descripcion_raiz),
     editor: ajustes.editor
   });
   return conSaltoFinal(llenar(plantillas.raiz, { idioma: 'en', carpeta: '', valores: { cabecera: cab, pie_raiz: pieRaiz(ajustes) } }));
@@ -802,6 +810,69 @@ function seccionAfirmaciones(datos, idioma) {
   return `<section>\n<h2>${e(T.portada.reto_afirmaciones)}</h2>\n<ol class="archivo-pruebas">\n${items}\n</ol>\n</section>`;
 }
 
+// ---------- La caja fuerte: una sola página con todas las cajas terminadas [16.9.2] ----------
+
+// Cajas con su día ya terminado en Madrid (n < nHoyCaja), de la más reciente a la más antigua. Descifra solo esas.
+export function cajasTerminadas({ cajas = [], ahoraMs, desofuscadores = DESOFUSCADORES }) {
+  const ultimo = ultimoDiaArchivable(ahoraMs);
+  const filas = [];
+  for (const m of cajas) {
+    if (m?.version !== 3) continue;
+    for (const d of diasDeMeses([m])) {
+      const fecha = fechaDeReto('caja', d.n);
+      if (fecha === null || fecha > ultimo) continue;
+      const codigo4 = desofuscadores.codigo(d.bloque4, d.clave, d.n, 4);
+      const codigo5 = desofuscadores.codigo(d.bloque5, d.clave, d.n, 5);
+      if (codigo4 === null || codigo5 === null) throw new Error(`No se puede descifrar el código de la caja ${d.n}.`);
+      filas.push({ n: d.n, fecha, codigo4, codigo5 });
+    }
+  }
+  return filas.sort((a, b) => b.n - a.n);
+}
+
+export function generarArchivoCaja({ idioma, filas, plantillas, ajustes = AJUSTES_NULOS }) {
+  const T = TEXTOS[idioma];
+  const A = T.archivo;
+  const e = escaparHtml;
+  const carpeta = ruta(idioma, 'archivo_caja');
+  let tabla;
+  if (filas.length === 0) {
+    tabla = `<p class="archivo-vacio archivo-caja-vacia">${e(A.caja_vacia)}</p>`;
+  } else {
+    const trs = filas
+      .map(
+        (f) =>
+          `    <tr data-caja="${f.n}"><th scope="row">${e(rellenar(A.caja_fila, { n: f.n }))}</th><td><time datetime="${f.fecha}">${e(fechaVisible(f.fecha, idioma))}</time></td><td class="archivo-codigo" data-longitud="4">${f.codigo4}</td><td class="archivo-codigo" data-longitud="5">${f.codigo5}</td></tr>`
+      )
+      .join('\n');
+    tabla = `<table class="archivo-cajas">\n  <caption>${e(A.caja_tabla)}</caption>\n  <thead><tr><th scope="col">${e(A.caja_col_n)}</th><th scope="col">${e(A.caja_col_fecha)}</th><th scope="col">${e(A.caja_col_4)}</th><th scope="col">${e(A.caja_col_5)}</th></tr></thead>\n  <tbody>\n${trs}\n  </tbody>\n</table>`;
+  }
+  const cuerpo = llenar(plantillas['archivo-caja'], {
+    idioma,
+    carpeta,
+    valores: {
+      h1: e(A.caja_h1),
+      intro: e(A.caja_intro),
+      tabla,
+      enlace_juego: relativa(carpeta, ruta(idioma, 'juego')),
+      jugar: e(A.caja_jugar),
+      enlace_indice: relativa(carpeta, ruta(idioma, 'archivo')),
+      volver: e(A.caja_volver)
+    }
+  });
+  return generarPagina({
+    idioma,
+    clave: 'archivo_caja',
+    titulo: T.seo.titulo_archivo_caja,
+    descripcion: T.seo.descripcion_archivo_caja,
+    cuerpo,
+    plantillas,
+    dataPagina: 'archivo',
+    noindex: filas.length === 0,
+    ajustes
+  });
+}
+
 // Introducción propia de cada día: tema, fecha, cuántas fueron IA y falsas, un bulo puesto en su sitio y enlaces a las guías.
 function introduccionDia({ datos, idioma, carpeta }) {
   const T = TEXTOS[idioma].archivo;
@@ -897,6 +968,8 @@ export function generarIndiceArchivo({ idioma, dias, texto, plantillas, ajustes 
       })
       .join('\n');
   }
+  const apartadoCaja = `<section class="archivo-apartado" data-serie="caja">\n<h2>${e(T.portada.reto_caja)}</h2>\n<p>${e(T.archivo.caja_indice)}</p>\n<p><a href="${relativa(carpeta, ruta(idioma, 'archivo_caja'))}">${e(T.archivo.caja_enlace)}</a></p>\n</section>`;
+  lista = `<section class="archivo-apartado" data-serie="casos">\n<h2>${e(T.archivo.apartado_casos)}</h2>\n${lista}\n</section>\n${apartadoCaja}`;
   const cuerpo = llenar(plantillas['archivo-indice'], {
     idioma,
     carpeta,
@@ -943,6 +1016,8 @@ export function generarEjemplos({ idioma, ejemplos, carpeta }) {
 export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscadores = DESOFUSCADORES }) {
   if (!Number.isFinite(ahoraMs)) throw new TypeError('generarSitio necesita ahoraMs.');
   const { plantillas, contenido, calendario, meses } = entradas;
+  const cajas = entradas.cajas ?? [];
+  const filasCaja = cajasTerminadas({ cajas, ahoraMs, desofuscadores });
   const ajustes = ajustesDe(entradas);
   const { editor } = ajustes;
   const archivados = diasArchivables({ calendario, meses, ahoraMs }).filter((d) => d.n <= limiteN);
@@ -987,6 +1062,7 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
         mapa.set(destino, generarPaginaContenido({ idioma, clave, texto, plantillas, ajustes }));
       }
     }
+    mapa.set(`${ruta(idioma, 'archivo_caja')}index.html`, generarArchivoCaja({ idioma, filas: filasCaja, plantillas, ajustes }));
     ns.forEach((n, k) => {
       mapa.set(
         `${ruta(idioma, 'archivo_dia', n)}index.html`,
@@ -1004,6 +1080,7 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
     for (const clave of paginasPublicadas(ajustes.publicable)) if (!(clave === 'archivo' && vacio)) urls.push(ruta(idioma, clave));
   }
   for (const n of ns) for (const idioma of IDIOMAS) urls.push(ruta(idioma, 'archivo_dia', n));
+  if (filasCaja.length > 0) for (const idioma of IDIOMAS) urls.push(ruta(idioma, 'archivo_caja'));
   mapa.set('sitemap.xml', generarSitemap(urls));
   return mapa;
 }
@@ -1296,7 +1373,7 @@ export function leerEntradas(raiz = RAIZ) {
         .sort()
         .map((f) => JSON.parse(fs.readFileSync(path.join(dirFacts, f), 'utf8')))
     : [];
-  return { plantillas: leerPlantillas(raiz), contenido, calendario, meses, adsense, anunciosActivos };
+  return { plantillas: leerPlantillas(raiz), contenido, calendario, meses, cajas: leerCajas(raiz), adsense, anunciosActivos };
 }
 
 // Mayor número de caso con página en disco (0 si no hay).
@@ -1425,7 +1502,7 @@ export function ejecutar(argv, { raiz = RAIZ, ahoraMs = Date.now(), log = consol
       error('No se escribe nada.');
       return 1;
     }
-    mapa =generarSitio({ entradas, ahoraMs: args.ahora ?? ahoraMs });
+    mapa = generarSitio({ entradas, ahoraMs: args.ahora ?? ahoraMs });
   } catch (e) {
     error(`No se pueden generar las páginas: ${e.message}`);
     return 1;

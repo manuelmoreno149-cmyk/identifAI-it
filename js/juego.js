@@ -7,6 +7,15 @@ import {
   idiomaValido,
   IDIOMA_POR_DEFECTO
 } from './diario.js';
+import {
+  CAJA_MODOS,
+  MODO_CAJA_POR_DEFECTO,
+  bloqueDeModo,
+  modoCajaValido,
+  partidaCajaNueva,
+  reanudarCaja,
+  transicionCaja
+} from './caja.js';
 
 // Milisegundos de observación por prueba; null = sin límite [D-81].
 export const MODOS = Object.freeze({ investigador: null, normal: 3000, perro: 1000 });
@@ -14,7 +23,7 @@ export const MODO_POR_DEFECTO = 'normal';
 export const VOTOS = { autentica: 0, generada: 1 };
 
 // Retos [D-98].
-export const RETOS = Object.freeze(['imagenes', 'afirmaciones']);
+export const RETOS = Object.freeze(['imagenes', 'afirmaciones', 'caja']);
 export const RETO_POR_DEFECTO = 'imagenes';
 
 // Teclas de voto por idioma y reto [D-122, D-156]. Congelada en profundidad.
@@ -45,21 +54,23 @@ export function retoValido(reto) {
 // Voto de una tecla en el reto y el idioma, o null [D-122, D-156].
 export function votoDeTecla(reto, tecla, idioma = IDIOMA_POR_DEFECTO) {
   if (!idiomaValido(idioma) || !retoValido(reto) || typeof tecla !== 'string' || tecla.length !== 1) return null;
-  const minuscula = tecla.toLowerCase();
   const tabla = TECLAS[idioma][reto];
+  if (!tabla) return null; // la caja no tiene teclas de voto
+  const minuscula = tecla.toLowerCase();
   return Object.hasOwn(tabla, minuscula) ? tabla[minuscula] : null;
 }
 
 // Tecla en mayúscula de un voto en el reto y el idioma, o null.
 export function teclaDeVoto(reto, voto, idioma = IDIOMA_POR_DEFECTO) {
   if (!idiomaValido(idioma) || !retoValido(reto) || typeof voto !== 'string') return null;
+  if (!TECLAS[idioma][reto]) return null;
   const par = Object.entries(TECLAS[idioma][reto]).find(([, v]) => v === voto);
   return par ? par[0].toUpperCase() : null;
 }
 
 // Conjunto de mensajes finales del reto [D-134].
 export function mensajesDelReto(reto, final) {
-  if (!retoValido(reto) || final === null || typeof final !== 'object' || Array.isArray(final)) return null;
+  if (!retoValido(reto) || reto === 'caja' || final === null || typeof final !== 'object' || Array.isArray(final)) return null;
   return reto === 'afirmaciones' ? final.mensajes_afirmaciones : final.mensajes;
 }
 
@@ -132,16 +143,18 @@ export function recortarFicha(texto, max = 90) {
   return { texto: corte.join('').trimEnd() + '…', recortada: true };
 }
 
-export function estadoInicial({ modo, reto, idioma } = {}) {
+export function estadoInicial({ modo, modoCaja, reto, idioma } = {}) {
   return {
     pantalla: 'iniciando',
     fase: null,
     reto: retoValido(reto) ? reto : RETO_POR_DEFECTO,
     modo: modoValido(modo) ? modo : MODO_POR_DEFECTO,
+    modoCaja: modoCajaValido(modoCaja) ? modoCaja : MODO_CAJA_POR_DEFECTO,
     idioma: idiomaValido(idioma) ? idioma : IDIOMA_POR_DEFECTO,
     retos: {
       imagenes: { caso: null, jugado: false },
-      afirmaciones: { caso: null, jugado: false }
+      afirmaciones: { caso: null, jugado: false },
+      caja: { caso: null, jugado: false, enCurso: null }
     },
     archivo: false,
     fecha: null,
@@ -151,6 +164,8 @@ export function estadoInicial({ modo, reto, idioma } = {}) {
     textos: null,
     clave: null,
     fichas: null,
+    bloque: null, // solo el bloque ofuscado del modo de la partida de la caja (bloqueDeModo) [D-294]
+    caja: null, // partida de la caja (pantallas caja, resultado y ya-jugado de la caja) [15.4.2]
     indice: 0,
     resultados: '-----',
     activo: false,
@@ -168,7 +183,10 @@ function copiarCaso(retos, reto) {
   const caso = retos[reto].caso;
   const imagenes = reto === 'imagenes';
   if (!caso) {
-    return { n: null, tema: null, pruebas: imagenes ? [] : null, textos: null, clave: null, fichas: null };
+    return { n: null, tema: null, pruebas: imagenes ? [] : null, textos: null, clave: null, fichas: null, bloque: null };
+  }
+  if (reto === 'caja') {
+    return { n: caso.n, tema: caso.tema ?? null, pruebas: null, textos: null, clave: caso.clave, fichas: null, bloque: null };
   }
   return {
     n: caso.n,
@@ -176,13 +194,32 @@ function copiarCaso(retos, reto) {
     pruebas: imagenes ? caso.pruebas : null,
     textos: imagenes ? null : (caso.textos ?? null),
     clave: caso.clave,
-    fichas: caso.fichas ?? null
+    fichas: caso.fichas ?? null,
+    bloque: null
   };
+}
+
+// Partida en curso de la caja que se puede reanudar: {modo, intentos, pistas, notas} o null.
+function enCursoValido(x) {
+  if (x === null || typeof x !== 'object' || !modoCajaValido(x.modo)) return null;
+  if (!Array.isArray(x.intentos) || !Array.isArray(x.pistas) || typeof x.notas !== 'string') return null;
+  return { modo: x.modo, intentos: [...x.intentos], pistas: x.pistas.map((p) => [...p]), notas: x.notas };
 }
 
 function normalizarRetos(retos) {
   const uno = (r) => ({ caso: r?.caso ?? null, jugado: r?.jugado === true });
-  return { imagenes: uno(retos?.imagenes), afirmaciones: uno(retos?.afirmaciones) };
+  const caja = uno(retos?.caja);
+  caja.enCurso = caja.jugado ? null : enCursoValido(retos?.caja?.enCurso);
+  return { imagenes: uno(retos?.imagenes), afirmaciones: uno(retos?.afirmaciones), caja };
+}
+
+// Lo que se guarda de una partida de la caja sin terminar (para reanudarla).
+function resumenCaja(caja) {
+  return { modo: caja.modo, intentos: [...caja.intentos], pistas: caja.pistas.map((p) => [...p]), notas: caja.notas };
+}
+
+function conRetoCaja(estado, cambios) {
+  return { ...estado.retos, caja: { ...estado.retos.caja, ...cambios } };
 }
 
 const LIMPIO = { fase: null, activo: false, tapada: false, texto: null, revelada: null, ficha: null, motivo: null };
@@ -216,34 +253,65 @@ function resolverPrueba(estado, codigo, motivo = null) {
   };
 }
 
+// Otra pestaña tomó la partida de la caja (enCurso: la sigue jugando allí) o la terminó (enCurso: null).
+// Con la partida abierta aquí, pasa a ya-jugado; la pestaña puede recuperarla desde la portada [15.6.3, D-283].
+function otraPestanaCaja(estado, evento) {
+  const enCurso = enCursoValido(evento.enCurso ?? null);
+  const cambios = enCurso ? { jugado: false, enCurso } : { jugado: true, enCurso: null };
+  const retos = conRetoCaja(estado, cambios);
+  const { pantalla } = estado;
+  if (estado.reto === 'caja' && (pantalla === 'caja' || (pantalla === 'instrucciones' && !enCurso))) {
+    return { ...estado, ...LIMPIO, retos, caja: null, bloque: null, pantalla: 'ya-jugado' };
+  }
+  const antes = estado.retos.caja;
+  if (!enCurso && antes.jugado && antes.enCurso === null) return estado;
+  return { ...estado, retos };
+}
+
 export function transicion(estado, evento) {
   const { pantalla, fase } = estado;
   switch (evento?.tipo) {
     case 'CARGADO': {
       if (pantalla !== 'iniciando') return estado;
       const retos = normalizarRetos(evento.retos);
-      const base = { ...estado, ...LIMPIO, retos, error: null, archivo: evento.archivo === true };
-      if (!retos.imagenes.caso && !retos.afirmaciones.caso) {
+      const base = { ...estado, ...LIMPIO, caja: null, retos, error: null, archivo: evento.archivo === true };
+      if (!RETOS.some((r) => retos[r].caso)) {
         return { ...base, ...copiarCaso(retos, estado.reto), pantalla: 'sin-casos' };
       }
       let reto = retoValido(evento.reto) ? evento.reto : estado.reto;
-      if (!retos[reto].caso) reto = reto === 'imagenes' ? 'afirmaciones' : 'imagenes';
-      return { ...base, ...copiarCaso(retos, reto), reto, pantalla: 'portada', resultados: '-----', indice: 0 };
+      if (!retos[reto].caso) reto = RETOS.find((r) => retos[r].caso);
+      const portada = { ...base, ...copiarCaso(retos, reto), reto, pantalla: 'portada', resultados: '-----', indice: 0 };
+      // Modo archivo: se entra directo en el reto pedido, como ABRIR_RETO desde la portada [16.3.3].
+      if (retoValido(evento.abrir) && retos[evento.abrir].caso) {
+        return transicion(portada, { tipo: 'ABRIR_RETO', reto: evento.abrir });
+      }
+      return portada;
     }
     case 'ERROR_CALENDARIO':
       return pantalla === 'iniciando' ? { ...estado, pantalla: 'error', error: 'calendario' } : estado;
     case 'ABRIR_RETO': {
       // Portada -> instrucciones (o ya-jugado si el intento está gastado). No gasta el intento [D-153].
       if (pantalla !== 'portada' || !retoValido(evento.reto) || !estado.retos[evento.reto].caso) return estado;
-      const base = { ...estado, ...LIMPIO, ...copiarCaso(estado.retos, evento.reto), reto: evento.reto, fecha: null };
+      const base = { ...estado, ...LIMPIO, ...copiarCaso(estado.retos, evento.reto), reto: evento.reto, fecha: null, caja: null };
       if (estado.retos[evento.reto].jugado) return { ...base, pantalla: 'ya-jugado' };
+      if (evento.reto === 'caja' && estado.retos.caja.enCurso) {
+        // Partida en curso: se reanuda sin pasar por las instrucciones [15.4.3, DP-132].
+        const caja = reanudarCaja(estado.retos.caja.enCurso);
+        const bloque = bloqueDeModo(estado.retos.caja.caso, caja.modo);
+        return { ...base, pantalla: 'caja', caja, bloque, fecha: estado.retos.caja.caso.fecha ?? null };
+      }
       return { ...base, pantalla: 'instrucciones', indice: 0, resultados: '-----' };
     }
     case 'CAMBIAR_IDIOMA':
       if ((pantalla !== 'portada' && pantalla !== 'instrucciones') || !idiomaValido(evento.idioma)) return estado;
       return evento.idioma === estado.idioma ? estado : { ...estado, idioma: evento.idioma };
     case 'ELEGIR_MODO':
-      if (pantalla !== 'instrucciones' || estado.reto !== 'imagenes') return estado;
+      if (pantalla !== 'instrucciones') return estado;
+      if (estado.reto === 'caja') {
+        if (!modoCajaValido(evento.modo) || evento.modo === estado.modoCaja) return estado;
+        return { ...estado, modoCaja: evento.modo };
+      }
+      if (estado.reto !== 'imagenes') return estado;
       if (!modoValido(evento.modo) || evento.modo === estado.modo) return estado;
       return { ...estado, modo: evento.modo };
     case 'EMPEZAR': {
@@ -252,6 +320,14 @@ export function transicion(estado, evento) {
       if (!caso) return estado;
       if (jugado) return { ...estado, ...LIMPIO, pantalla: 'ya-jugado' };
       if (estado.reto === 'imagenes') return { ...estado, pantalla: 'cargando' };
+      if (estado.reto === 'caja') {
+        // Gasta el intento: main.js guarda la partida en_curso antes de pintar. Si otra pestaña
+        // la empezó mientras se leían las instrucciones, se reanuda esa [D-283].
+        const enCurso = estado.retos.caja.enCurso;
+        const caja = enCurso ? reanudarCaja(enCurso) : partidaCajaNueva(estado.modoCaja);
+        const bloque = bloqueDeModo(caso, caja.modo);
+        return { ...estado, ...LIMPIO, pantalla: 'caja', caja, bloque, fecha: evento.fecha ?? null };
+      }
       // Fact or Fake: sin modos ni cuenta atrás; main.js guarda la partida en_curso antes de pintar [D-100].
       return {
         ...estado,
@@ -304,7 +380,22 @@ export function transicion(estado, evento) {
       if (estado.reto !== 'afirmaciones' || pantalla !== 'caso' || fase !== 'pregunta' || !estado.activo) return estado;
       if (evento.indice !== estado.indice || !ocultacionEsFallo(evento.ocultoMs)) return estado;
       return resolverPrueba(estado, 'F', 'oculta');
+    case 'CAJA_CIFRA':
+    case 'CAJA_BORRAR':
+    case 'CAJA_NOTAS':
+    case 'CAJA_PROBAR':
+    case 'FIN_ANIMACION': {
+      if (pantalla !== 'caja' || estado.reto !== 'caja' || !estado.caja) return estado;
+      const caja = transicionCaja(estado.caja, evento, { clave: estado.clave, bloque: estado.bloque, n: estado.n });
+      if (caja === null) return { ...estado, pantalla: 'error', error: 'calendario', caja: null };
+      return caja === estado.caja ? estado : { ...estado, caja };
+    }
     case 'SIGUIENTE':
+      if (pantalla === 'caja') {
+        const caja = estado.caja;
+        if (estado.reto !== 'caja' || !caja || caja.final === null || caja.animacion !== null) return estado;
+        return { ...estado, pantalla: 'resultado', retos: conRetoCaja(estado, { jugado: true, enCurso: null }) };
+      }
       if (pantalla !== 'caso' || fase !== 'veredicto') return estado;
       if (estado.indice < 4) {
         const indice = estado.indice + 1;
@@ -326,19 +417,37 @@ export function transicion(estado, evento) {
         pantalla: 'resultado',
         retos: { ...estado.retos, [estado.reto]: { ...estado.retos[estado.reto], jugado: true } }
       };
-    case 'VOLVER_PORTADA':
-      if (pantalla !== 'instrucciones' && pantalla !== 'resultado' && pantalla !== 'ya-jugado') return estado;
+    case 'VOLVER_PORTADA': {
+      let retos = estado.retos;
+      if (pantalla === 'caja') {
+        if (estado.reto !== 'caja' || !estado.caja) return estado;
+        // Sin terminar, la partida sigue en curso y se reanuda; ya terminada, cuenta como jugada [D-283].
+        retos =
+          estado.caja.final === null
+            ? conRetoCaja(estado, { enCurso: resumenCaja(estado.caja) })
+            : conRetoCaja(estado, { jugado: true, enCurso: null });
+      } else if (pantalla !== 'instrucciones' && pantalla !== 'resultado' && pantalla !== 'ya-jugado') {
+        return estado;
+      }
+      if (estado.archivo === true) {
+        // En archivo no hay portada de casos anteriores: se recarga hoy [16.3.3].
+        return { ...estado, ...LIMPIO, retos, caja: null, bloque: null, archivo: false, pantalla: 'iniciando', fecha: null, indice: 0, resultados: '-----' };
+      }
       return {
         ...estado,
         ...LIMPIO,
-        ...copiarCaso(estado.retos, estado.reto),
+        ...copiarCaso(retos, estado.reto),
+        retos,
+        caja: null,
         pantalla: 'portada',
         fecha: null,
         indice: 0,
         resultados: '-----'
       };
+    }
     case 'OTRA_PESTANA': {
       if (['iniciando', 'error', 'sin-casos'].includes(pantalla) || !retoValido(evento.reto)) return estado;
+      if (evento.reto === 'caja') return otraPestanaCaja(estado, evento);
       const retos = estado.retos[evento.reto].jugado
         ? estado.retos
         : { ...estado.retos, [evento.reto]: { ...estado.retos[evento.reto], jugado: true } };
@@ -348,10 +457,12 @@ export function transicion(estado, evento) {
       return retos === estado.retos ? estado : { ...estado, retos };
     }
     case 'ELEGIR_CASO':
-      // Solo en portada, con n entero >= 1 o null (hoy). main.js recarga el caso [12.4].
-      if (pantalla !== 'portada') return estado;
+      // Desde portada (Atrás/Adelante), instrucciones, resultado y ya-jugado, con reto válido y
+      // n entero >= 1 o null (hoy). main.js recarga el caso [16.3.3].
+      if (!['portada', 'instrucciones', 'resultado', 'ya-jugado'].includes(pantalla)) return estado;
+      if (!retoValido(evento.reto)) return estado;
       if (evento.n !== null && !(Number.isInteger(evento.n) && evento.n >= 1)) return estado;
-      return { ...estado, ...LIMPIO, pantalla: 'iniciando', indice: 0, resultados: '-----', fecha: null };
+      return { ...estado, ...LIMPIO, reto: evento.reto, caja: null, bloque: null, pantalla: 'iniciando', indice: 0, resultados: '-----', fecha: null };
     case 'MEDIANOCHE':
       if (!['portada', 'instrucciones', 'ya-jugado', 'sin-casos'].includes(pantalla)) return estado;
       return { ...estado, ...LIMPIO, pantalla: 'iniciando', indice: 0, resultados: '-----', fecha: null };
@@ -370,4 +481,22 @@ export function estadoEnLista(partidaDia, partidaArchivo) {
     if (partidaArchivo.estado === 'en_curso') return { situacion: 'curso', aciertos: null };
   }
   return { situacion: 'pendiente', aciertos: null };
+}
+
+// Situación de la caja en la lista de casos [15.5.2]: misma prioridad que estadoEnLista
+// (primero la partida del día, después la del archivo). Nunca toca el código.
+export function estadoEnListaCaja(partidaDia, partidaArchivo) {
+  const valida = (p) => p !== null && typeof p === 'object' && Array.isArray(p.intentos) && modoCajaValido(p.modo);
+  const jugado = (p) => ({
+    situacion: 'jugado',
+    final: p.final === 'abierta' ? 'abierta' : 'bloqueada',
+    usados: p.intentos.length,
+    max: CAJA_MODOS[p.modo].intentos
+  });
+  for (const p of [partidaDia, partidaArchivo]) {
+    if (!valida(p)) continue;
+    if (p.estado === 'terminada') return jugado(p);
+    if (p.estado === 'en_curso') return { situacion: 'curso' };
+  }
+  return { situacion: 'pendiente' };
 }

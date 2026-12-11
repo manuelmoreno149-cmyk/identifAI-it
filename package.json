@@ -15,7 +15,8 @@
     "og": "node herramientas/og.mjs",
     "creditos": "node herramientas/creditos.mjs",
     "lanzamiento": "node herramientas/lanzamiento.mjs",
-    "afirmaciones": "node herramientas/importar-afirmaciones.mjs"
+    "afirmaciones": "node herramientas/importar-afirmaciones.mjs",
+    "caja": "node herramientas/caja.mjs"
   },
   "devDependencies": {
     "sharp": "^0.33.5"

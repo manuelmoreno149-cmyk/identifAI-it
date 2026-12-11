@@ -1,5 +1,6 @@
 // Almacenamiento local con clave versionada. Ninguna función lanza.
-import { sumarDias, idiomaValido } from './diario.js';
+import { sumarDias, idiomaValido, LANZAMIENTOS } from './diario.js';
+import { CAJA_MODOS, MODO_CAJA_POR_DEFECTO, cifrasDistintas, modoCajaValido } from './caja.js';
 
 export const CLAVE = 'identifaiit.v3';
 export const VERSION = 3;
@@ -382,6 +383,267 @@ export function partidaDeCaso(datosDia, datosArchivo, reto, fecha) {
   const delDia = datosDia ? partidaDe(datosDia, reto, fecha) : null;
   if (delDia) return { partida: delDia, origen: 'dia' };
   const delArchivo = datosArchivo ? partidaDe(datosArchivo, reto, fecha) : null;
+  if (delArchivo) return { partida: delArchivo, origen: 'archivo' };
+  return null;
+}
+
+// ---- La caja fuerte [15.6, D-270, D-271] ----
+// Almacenes propios: identifaiit.caja.v1 (el día, con racha) e identifaiit.caja.archivo.v1 (casos
+// anteriores, sin racha). Ninguna función de aquí lee ni escribe identifaiit.v3 ni identifaiit.archivo.v1.
+// El código solo entra en una partida al terminarla (registrarIntentoCaja con final).
+export const CLAVE_CAJA = 'identifaiit.caja.v1';
+export const CLAVE_CAJA_ARCHIVO = 'identifaiit.caja.archivo.v1';
+export const VERSION_CAJA = 1;
+
+const RE_NOTAS_CAJA = /^[012]{10}$/;
+
+export function cajaInicial() {
+  return { version: VERSION_CAJA, ajustes: { modo: MODO_CAJA_POR_DEFECTO }, partidas: {}, racha: 0, mejorRacha: 0 };
+}
+
+export function cajaArchivoInicial() {
+  return { version: VERSION_CAJA, partidas: {} };
+}
+
+function pistaCajaValida(p, longitud) {
+  return Array.isArray(p) && p.length === 3 && p.every((x) => Number.isInteger(x) && x >= 0) && p[0] + p[1] + p[2] === longitud;
+}
+
+// Copia limpia de una partida de la caja, o null si su forma no es válida [15.6.1, 3.4b]: intentos de cifras
+// distintas y sin repetir, como mucho max; cierre null o 'medianoche' (solo bloqueada y sin código).
+// Una bloqueada sin código y sin campo cierre (así se cerraban en la 3.4) se lee como cerrada a medianoche.
+function partidaCajaLimpia(p) {
+  if (!esObjeto(p) || !Number.isInteger(p.n) || p.n < 1 || !modoCajaValido(p.modo)) return null;
+  if (p.estado !== 'en_curso' && p.estado !== 'terminada') return null;
+  const { longitud, intentos: max } = CAJA_MODOS[p.modo];
+  if (!Array.isArray(p.intentos) || !Array.isArray(p.pistas) || p.intentos.length !== p.pistas.length) return null;
+  if (p.intentos.length > max) return null;
+  if (!p.intentos.every((x) => cifrasDistintas(x, longitud))) return null;
+  if (new Set(p.intentos).size !== p.intentos.length) return null;
+  if (!p.pistas.every((x) => pistaCajaValida(x, longitud))) return null;
+  // [3.4b] Una partida en curso no tiene ningún intento acertado ni ha agotado los intentos (como reanudarCaja).
+  if (p.estado === 'en_curso' && (p.intentos.length >= max || p.pistas.some((x) => x[0] >= longitud))) return null;
+  if (typeof p.notas !== 'string' || !RE_NOTAS_CAJA.test(p.notas) || typeof p.sesion !== 'string') return null;
+  let cierre = Object.hasOwn(p, 'cierre') ? p.cierre : null;
+  if (cierre !== null && cierre !== 'medianoche') return null;
+  if (p.estado === 'en_curso') {
+    if (p.final !== null || p.codigo !== null || cierre !== null) return null;
+  } else {
+    if (p.final !== 'abierta' && p.final !== 'bloqueada') return null;
+    if (p.codigo !== null && !cifrasDistintas(p.codigo, longitud)) return null;
+    if (!Object.hasOwn(p, 'cierre') && p.final === 'bloqueada' && p.codigo === null) cierre = 'medianoche';
+    if (cierre === 'medianoche' && (p.final !== 'bloqueada' || p.codigo !== null)) return null;
+  }
+  return {
+    n: p.n,
+    modo: p.modo,
+    estado: p.estado,
+    intentos: [...p.intentos],
+    pistas: p.pistas.map((x) => [...x]),
+    notas: p.notas,
+    final: p.final,
+    cierre,
+    codigo: p.codigo,
+    sesion: p.sesion
+  };
+}
+
+function partidasCajaLimpias(crudas) {
+  const partidas = {};
+  if (esObjeto(crudas)) {
+    for (const [fecha, p] of Object.entries(crudas)) {
+      // Se descartan las partidas anteriores al lanzamiento de la caja (restos de pruebas) [16.6, D-312].
+      const limpia = RE_FECHA_ARCHIVO.test(fecha) && fecha >= LANZAMIENTOS.caja ? partidaCajaLimpia(p) : null;
+      if (limpia) partidas[fecha] = limpia;
+    }
+  }
+  return partidas;
+}
+
+function normalizarCaja(crudo) {
+  if (!esObjeto(crudo) || crudo.version !== VERSION_CAJA || !esObjeto(crudo.partidas)) return null;
+  const base = cajaInicial();
+  const modo = esObjeto(crudo.ajustes) && modoCajaValido(crudo.ajustes.modo) ? crudo.ajustes.modo : base.ajustes.modo;
+  const entero = (x) => (Number.isInteger(x) && x >= 0 ? x : 0);
+  return {
+    version: VERSION_CAJA,
+    ajustes: { modo },
+    partidas: partidasCajaLimpias(crudo.partidas),
+    racha: entero(crudo.racha),
+    mejorRacha: entero(crudo.mejorRacha)
+  };
+}
+
+function normalizarCajaArchivo(crudo) {
+  if (!esObjeto(crudo) || crudo.version !== VERSION_CAJA || !esObjeto(crudo.partidas)) return null;
+  return { version: VERSION_CAJA, partidas: partidasCajaLimpias(crudo.partidas) };
+}
+
+// Lectura genérica de una clave con sondeo y respaldo en sessionStorage. Nunca lanza.
+function leerClaveGenerica(almacen, clave, normalizarFn) {
+  try {
+    const texto = almacen.getItem(clave);
+    if (texto === null || texto === undefined) return null;
+    return normalizarFn(JSON.parse(texto));
+  } catch {
+    return null;
+  }
+}
+
+function sondear(almacen) {
+  try {
+    almacen.setItem(CLAVE_PRUEBA, '1');
+    almacen.removeItem(CLAVE_PRUEBA);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function leerGenerico(local, sesion, clave, normalizarFn, inicial) {
+  if (sondear(local)) {
+    return { datos: leerClaveGenerica(local, clave, normalizarFn) ?? inicial(), disponible: true, respaldo: false };
+  }
+  const copia = leerClaveGenerica(sesion, clave, normalizarFn);
+  if (copia) return { datos: copia, disponible: false, respaldo: true };
+  return { datos: inicial(), disponible: false, respaldo: false };
+}
+
+function guardarClave(almacen, clave, datos) {
+  try {
+    almacen.setItem(clave, JSON.stringify(datos));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function actualizarGenerico(cambio, enMemoria, local, sesion, clave, normalizarFn, inicial) {
+  const disponible = sondear(local);
+  const base = disponible ? (leerClaveGenerica(local, clave, normalizarFn) ?? inicial()) : (enMemoria ?? inicial());
+  let nuevos;
+  try {
+    nuevos = cambio(base);
+  } catch {
+    nuevos = base;
+  }
+  if (disponible && nuevos === base) return { datos: base, guardado: true };
+  const guardado = guardarClave(local, clave, nuevos);
+  guardarClave(sesion, clave, nuevos);
+  return { datos: nuevos, guardado };
+}
+
+export function leerCajaConRespaldo(local = almacenGlobal(), sesion = respaldoGlobal()) {
+  return leerGenerico(local, sesion, CLAVE_CAJA, normalizarCaja, cajaInicial);
+}
+
+export function actualizarCaja(cambio, enMemoria, local = almacenGlobal(), sesion = respaldoGlobal()) {
+  return actualizarGenerico(cambio, enMemoria, local, sesion, CLAVE_CAJA, normalizarCaja, cajaInicial);
+}
+
+export function leerCajaArchivoConRespaldo(local = almacenGlobal(), sesion = respaldoGlobal()) {
+  return leerGenerico(local, sesion, CLAVE_CAJA_ARCHIVO, normalizarCajaArchivo, cajaArchivoInicial);
+}
+
+export function actualizarCajaArchivo(cambio, enMemoria, local = almacenGlobal(), sesion = respaldoGlobal()) {
+  return actualizarGenerico(cambio, enMemoria, local, sesion, CLAVE_CAJA_ARCHIVO, normalizarCajaArchivo, cajaArchivoInicial);
+}
+
+function partidaCaja(datos, fecha) {
+  return esObjeto(datos?.partidas) ? (datos.partidas[fecha] ?? null) : null;
+}
+
+function conPartidaCaja(datos, fecha, partida, extra = {}) {
+  return { ...datos, ...extra, partidas: { ...datos.partidas, [fecha]: partida } };
+}
+
+// El almacén del día lleva racha; el del archivo, no.
+function esAlmacenDelDia(datos) {
+  return Object.hasOwn(datos, 'racha');
+}
+
+export function conAjustesCaja(datos, cambios) {
+  if (!esObjeto(datos) || !esAlmacenDelDia(datos)) return datos;
+  const modo = modoCajaValido(cambios?.modo) ? cambios.modo : datos.ajustes?.modo;
+  return { ...datos, ajustes: { ...datos.ajustes, modo } };
+}
+
+// Partida en_curso vacía; no hace nada si ya existe una para esa fecha.
+export function registrarInicioCaja(datos, { fecha, n, modo, sesion } = {}) {
+  if (!esObjeto(datos) || !RE_FECHA_ARCHIVO.test(fecha ?? '') || partidaCaja(datos, fecha)) return datos;
+  if (!Number.isInteger(n) || !modoCajaValido(modo) || typeof sesion !== 'string') return datos;
+  return conPartidaCaja(datos, fecha, {
+    n,
+    modo,
+    estado: 'en_curso',
+    intentos: [],
+    pistas: [],
+    notas: '0000000000',
+    final: null,
+    cierre: null,
+    codigo: null,
+    sesion
+  });
+}
+
+// Reanudar en esta pestaña: la partida en_curso pasa a ser de `sesion`.
+export function tomarCaja(datos, fecha, sesion) {
+  const p = partidaCaja(datos, fecha);
+  if (!p || p.estado !== 'en_curso' || typeof sesion !== 'string' || p.sesion === sesion) return datos;
+  return conPartidaCaja(datos, fecha, { ...p, sesion });
+}
+
+function editableCaja(p, sesion) {
+  return Boolean(p) && p.estado === 'en_curso' && p.sesion === sesion;
+}
+
+export function registrarIntentoCaja(datos, fecha, { intento, pistas, final = null, codigo = null } = {}, sesion) {
+  const p = partidaCaja(datos, fecha);
+  if (!editableCaja(p, sesion) || !modoCajaValido(p.modo)) return datos;
+  const { longitud, intentos: max } = CAJA_MODOS[p.modo];
+  // [3.4b] Cifras distintas y nunca un intento ya probado (el repetido no gasta intento ni se guarda).
+  if (!cifrasDistintas(intento, longitud) || p.intentos.includes(intento)) return datos;
+  if (!pistaCajaValida(pistas, longitud) || p.intentos.length >= max) return datos;
+  const siguiente = { ...p, intentos: [...p.intentos, intento], pistas: [...p.pistas, [...pistas]] };
+  if (final !== 'abierta' && final !== 'bloqueada') return conPartidaCaja(datos, fecha, siguiente);
+  if (!cifrasDistintas(codigo, longitud)) return datos;
+  const terminada = { ...siguiente, estado: 'terminada', final, cierre: null, codigo };
+  const partidas = { ...datos.partidas, [fecha]: terminada };
+  if (!esAlmacenDelDia(datos)) return { ...datos, partidas };
+  const racha = calcularRacha(partidas, fecha);
+  return { ...datos, partidas, racha, mejorRacha: Math.max(datos.mejorRacha ?? 0, racha) };
+}
+
+export function registrarNotasCaja(datos, fecha, notas, sesion) {
+  const p = partidaCaja(datos, fecha);
+  if (!editableCaja(p, sesion) || typeof notas !== 'string' || !RE_NOTAS_CAJA.test(notas) || p.notas === notas) return datos;
+  return conPartidaCaja(datos, fecha, { ...p, notas });
+}
+
+// Al cargar: toda partida en_curso de una fecha anterior a hoy se cierra como bloqueada, sin código y con
+// cierre 'medianoche' (frase "Se acabó el turno") [15.6.3, 3.4b, D-298].
+export function cerrarCajaPasada(datos, hoyISO) {
+  if (!esObjeto(datos) || !esObjeto(datos.partidas) || typeof hoyISO !== 'string') return datos;
+  let partidas = datos.partidas;
+  const cerradas = [];
+  for (const [fecha, p] of Object.entries(datos.partidas)) {
+    if (p?.estado === 'en_curso' && fecha < hoyISO) {
+      if (partidas === datos.partidas) partidas = { ...datos.partidas };
+      partidas[fecha] = { ...p, estado: 'terminada', final: 'bloqueada', cierre: 'medianoche', codigo: null };
+      cerradas.push(fecha);
+    }
+  }
+  if (cerradas.length === 0) return datos;
+  if (!esAlmacenDelDia(datos)) return { ...datos, partidas };
+  const mejorRacha = Math.max(datos.mejorRacha ?? 0, ...cerradas.map((f) => calcularRacha(partidas, f)));
+  return { ...datos, partidas, mejorRacha };
+}
+
+// La partida de la caja de un caso: la del almacén del día o la del archivo; si no, null.
+export function partidaCajaDeCaso(datosDia, datosArchivo, fecha) {
+  const delDia = partidaCaja(datosDia, fecha);
+  if (delDia) return { partida: delDia, origen: 'dia' };
+  const delArchivo = partidaCaja(datosArchivo, fecha);
   if (delArchivo) return { partida: delArchivo, origen: 'archivo' };
   return null;
 }

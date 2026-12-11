@@ -33,17 +33,36 @@ import {
   pruebaActiva,
   diasDePrueba,
   diaDePrueba,
-  casoPedido,
+  leerPedido,
+  pedidoValido,
+  urlConPedido,
   listaDeCasos,
-  urlConCaso,
+  listaDeCajas,
+  mesDeFecha,
+  LANZAMIENTOS,
+  serieDeReto,
+  numeroDeReto,
+  mesDeReto,
   LOCALES
 } from './diario.js';
+import {
+  CAJA_MODOS,
+  ANIMACION_MS,
+  cargarCaja,
+  cajaDeNumero,
+  intentoVisible,
+  teclasUsadas,
+  fraseCaja,
+  filaEmoji,
+  estadisticasCaja
+} from './caja.js';
 import {
   MODOS,
   RETOS,
   estadoInicial,
   transicion,
   estadoEnLista,
+  estadoEnListaCaja,
   contarAciertos,
   estadoDeCodigo,
   votoDicho,
@@ -76,7 +95,20 @@ import {
   terminarSinRacha,
   cerrarAbandonadaArchivo,
   partidaDeCaso,
-  CLAVE_ARCHIVO
+  CLAVE_ARCHIVO,
+  CLAVE_CAJA,
+  CLAVE_CAJA_ARCHIVO,
+  leerCajaConRespaldo,
+  actualizarCaja,
+  leerCajaArchivoConRespaldo,
+  actualizarCajaArchivo,
+  conAjustesCaja,
+  registrarInicioCaja,
+  tomarCaja,
+  registrarIntentoCaja,
+  registrarNotasCaja,
+  cerrarCajaPasada,
+  partidaCajaDeCaso
 } from './almacen.js';
 import {
   crearTemporizador,
@@ -94,7 +126,8 @@ import {
   datosTarjeta,
   crearPng,
   compartirPng,
-  nombrePng
+  nombrePng,
+  textoCompartirCaja
 } from './compartir.js';
 
 const PRUEBAS_ABIERTAS = false; // Modo prueba [D-71]: poner false antes de la fecha de lanzamiento.
@@ -141,13 +174,27 @@ let ausencia = null; // Fact or Fake [D-115]: {perf, fecha, indice} desde que se
 let diasPrueba = null; // días del desplegable del modo prueba
 let diaPrueba = null; // día abierto en el modo prueba
 let datosArchivo = null; // identifaiit.archivo.v1: partidas de casos anteriores [12.7]
-let nHoy = null; // número del caso de hoy (null sin lanzamiento)
-let nPedido = null; // caso anterior abierto (null = hoy) [12.3]
+let nHoyCasos = null; // número del caso de hoy de Images y Fact or Fake (null sin lanzamiento)
+let nHoyCaja = null; // número de la caja de hoy (null antes del 2026-12-12) [16.1.2]
+let pedido = null; // {reto, n} del caso anterior abierto (null = hoy) [16.3.1]
+let abrir = null; // reto que se abre tras cargar (modo archivo o elegir hoy en la lista) [16.3.4]
+let botonCasos = null; // botón que abrió dialog#casos, para anclarlo y devolverle el foco [R22]
 let mesCargado = null; // archivo mensual de Fact or Fake cargado (para la lista)
 let cargaId = 0; // descarta cargas antiguas si se pide otro caso mientras se carga
 let historialListo = false;
 let pngPreparado = null; // {clave, promesa}: PNG para compartir, preparado al entrar en resultado o ya-jugado [14.3.2]
 let compartiendo = false; // evita dos hojas de compartir a la vez
+// La caja fuerte [15.5.5]: almacenes propios; nunca identifaiit.v3.
+let datosCaja = null; // identifaiit.caja.v1 (el día, con racha)
+let datosCajaArchivo = null; // identifaiit.caja.archivo.v1 (casos anteriores)
+let cajaMesCargado = null; // data/caja/{mes}.json del caso abierto (para la lista)
+let sesionCaja = null; // sesión de esta pestaña para la caja (tomarCaja la hace suya al reanudar)
+let terminadaCajaAqui = false;
+let relojAnimacion = null; // FIN_ANIMACION tras ANIMACION_MS[tipo]
+let falloFijo = false; // movimiento reducido: "Clic · clic · cerrada" se queda hasta la siguiente tecla
+
+// Retos de cinco pruebas (Images y Fact or Fake); la caja va aparte.
+const RETOS_PRUEBAS = ['imagenes', 'afirmaciones'];
 
 // Para el foco al cambiar de pantalla, fase o prueba.
 let ultima = { pantalla: null, fase: null, indice: -1 };
@@ -226,6 +273,34 @@ function aplicar(cambio) {
   marcarAlmacen(r.guardado);
 }
 
+// ---- Almacenes de la caja [15.6] ----
+function aplicarCaja(archivo, cambio) {
+  if (archivo) {
+    const r = actualizarCajaArchivo(cambio, datosCajaArchivo, almacenLocal, almacenSesion);
+    datosCajaArchivo = r.datos;
+    marcarAlmacen(r.guardado);
+  } else {
+    const r = actualizarCaja(cambio, datosCaja, almacenLocal, almacenSesion);
+    datosCaja = r.datos;
+    marcarAlmacen(r.guardado);
+  }
+}
+
+// La partida de la caja de una fecha: en modo archivo, la del día o la del archivo.
+function partidaCajaGuardada(archivo, fecha) {
+  if (archivo) return partidaCajaDeCaso(datosCaja, datosCajaArchivo, fecha)?.partida ?? null;
+  return datosCaja?.partidas?.[fecha] ?? null;
+}
+
+// Lo que se reanuda de una partida guardada (nunca lleva el código).
+function resumenPartidaCaja(p) {
+  return p && p.estado === 'en_curso' ? { modo: p.modo, intentos: p.intentos, pistas: p.pistas, notas: p.notas } : null;
+}
+
+function nombreModoCaja(modo) {
+  return t().caja[`modo_${modo}`] ?? '';
+}
+
 function nombreReto(reto) {
   return t().portada[`reto_${reto}`];
 }
@@ -234,6 +309,9 @@ function selloDe(reto, verdad) {
   const grupo = reto === 'afirmaciones' ? t().afirmaciones : t().partida;
   return verdad === 1 ? grupo.sello_generada : grupo.sello_autentica;
 }
+
+// Pantallas desde las que se elige un caso anterior [16.5].
+const PANTALLAS_CASOS = ['instrucciones', 'resultado', 'ya-jugado'];
 
 // ---- Despacho ----
 function despachar(evento) {
@@ -246,8 +324,8 @@ function despachar(evento) {
   if (fichaAbierta() && !(nuevo.pantalla === previo.pantalla && nuevo.fase === previo.fase)) {
     cerrarFicha(false);
   }
-  // La lista de casos solo existe sobre la portada: cualquier otro contexto la cierra antes de pintar.
-  if (casosAbiertos() && nuevo.pantalla !== 'portada') cerrarCasos(false);
+  // La lista de casos solo existe sobre las instrucciones, el resultado y el ya jugado: otro contexto la cierra antes de pintar.
+  if (casosAbiertos() && !PANTALLAS_CASOS.includes(nuevo.pantalla)) cerrarCasos(false);
   render(nuevo);
   despuesDeRender(previo, nuevo, evento);
   // Una ausencia solo puede estar abierta durante una pregunta.
@@ -257,10 +335,19 @@ function despachar(evento) {
 // Efectos que deben ocurrir antes de pintar nada (guardar la partida, elegir textos).
 function antesDeRender(previo, nuevo, evento) {
   if (evento.tipo === 'ELEGIR_MODO') {
-    aplicar((d) => conAjustes(d, { modo: nuevo.modo }));
+    if (nuevo.reto === 'caja') aplicarCaja(false, (d) => conAjustesCaja(d, { modo: nuevo.modoCaja }));
+    else aplicar((d) => conAjustes(d, { modo: nuevo.modo }));
   }
-  if (evento.tipo === 'ABRIR_RETO') {
+  // La caja no se apunta en identifaiit.v3: jugarla no cambia ese almacén ni un byte [D-284].
+  if (evento.tipo === 'ABRIR_RETO' && nuevo.reto !== 'caja') {
     aplicar((d) => conAjustes(d, { reto: nuevo.reto }));
+  }
+  antesDeRenderCaja(previo, nuevo, evento);
+  if (evento.tipo === 'VOLVER_PORTADA' && previo.archivo && nuevo.pantalla === 'iniciando') {
+    // "Volver" desde un caso anterior lleva a la portada de hoy [16.3.3].
+    pedido = null;
+    abrir = null;
+    historia('pushState', null);
   }
   if (evento.tipo === 'CAMBIAR_IDIOMA') {
     // Solo cambia lo que se muestra: no toca el progreso ni las partidas [D-154].
@@ -308,6 +395,8 @@ function despuesDeRender(previo, nuevo) {
     restablecerTemporizadorVisual();
   }
 
+  despuesDeRenderCaja(previo, nuevo);
+
   if (nuevo.pantalla === 'caso' && nuevo.fase === 'pregunta') {
     const nuevaPrueba =
       previo.pantalla !== 'caso' || previo.fase !== 'pregunta' || previo.indice !== nuevo.indice;
@@ -316,6 +405,310 @@ function despuesDeRender(previo, nuevo) {
       else iniciarPrueba();
     }
   }
+}
+
+// ---- La caja fuerte: guardado, animaciones y entrada [15.5.5, 15.6.3] ----
+function antesDeRenderCaja(previo, nuevo, evento) {
+  if (typeof evento.tipo === 'string' && evento.tipo.startsWith('CAJA_')) falloFijo = false;
+  if (nuevo.reto !== 'caja' || nuevo.pantalla !== 'caja' || !nuevo.caja) return;
+  const fecha = nuevo.fecha;
+  // Reanudar desde la portada: la partida pasa a esta pestaña.
+  if (previo.pantalla !== 'caja') {
+    terminadaCajaAqui = false;
+    falloFijo = false;
+    aplicarCaja(nuevo.archivo, (d) => tomarCaja(d, fecha, sesionCaja));
+    return;
+  }
+  const antes = previo.caja;
+  const ahora = nuevo.caja;
+  if (!antes) return;
+  // Cada intento se guarda antes de pintar su animación: recargar no lo pierde ni lo repite.
+  if (ahora.intentos.length > antes.intentos.length) {
+    const intento = ahora.intentos.at(-1);
+    const pistasIntento = ahora.pistas.at(-1);
+    aplicarCaja(nuevo.archivo, (d) =>
+      registrarIntentoCaja(d, fecha, { intento, pistas: pistasIntento, final: ahora.final, codigo: ahora.codigo }, sesionCaja)
+    );
+    if (ahora.final !== null) terminadaCajaAqui = true;
+  }
+  if (ahora.notas !== antes.notas) {
+    aplicarCaja(nuevo.archivo, (d) => registrarNotasCaja(d, fecha, ahora.notas, sesionCaja));
+  }
+  if (evento.tipo === 'FIN_ANIMACION' && antes.animacion === 'fallo' && movimientoReducido()) falloFijo = true;
+}
+
+function movimientoReducido() {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+// "Probar código" se desactiva al probar y el foco cae al body: al acabar el fallo vuelve al título de la
+// pantalla (su foco inicial), no a una tecla: con el foco en una tecla, Enter la pulsaría en vez de probar.
+function focoTrasFallo() {
+  const foco = document.activeElement;
+  if (foco && foco !== document.body && !foco.disabled) return;
+  ponerFoco($('caja-titulo'));
+}
+
+function pararAnimacion() {
+  if (relojAnimacion !== null) {
+    clearTimeout(relojAnimacion);
+    relojAnimacion = null;
+  }
+}
+
+function despuesDeRenderCaja(previo, nuevo) {
+  const enCaja = nuevo.pantalla === 'caja' && nuevo.caja;
+  if (!enCaja) {
+    pararAnimacion();
+    falloFijo = false;
+    return;
+  }
+  const antes = previo.pantalla === 'caja' ? previo.caja : null;
+  if (!antes) {
+    // Recién abierta o reanudada: si otra pestaña la terminó o no se pudo tomar, no se juega aquí.
+    const registro = partidaCajaGuardada(nuevo.archivo, nuevo.fecha);
+    if (registro && (registro.estado === 'terminada' || registro.sesion !== sesionCaja)) {
+      despachar({ tipo: 'OTRA_PESTANA', reto: 'caja', enCurso: resumenPartidaCaja(registro) });
+      return;
+    }
+  }
+  const tipo = nuevo.caja.animacion;
+  const empieza = tipo !== null && (antes?.animacion !== tipo || antes?.intentos.length !== nuevo.caja.intentos.length);
+  if (empieza) {
+    pararAnimacion();
+    const intentos = nuevo.caja.intentos.length;
+    // Con movimiento reducido, 0 ms: se pinta el fotograma final al instante [15.7.3.4].
+    relojAnimacion = setTimeout(() => {
+      relojAnimacion = null;
+      if (estado.pantalla === 'caja' && estado.caja?.animacion === tipo && estado.caja.intentos.length === intentos) {
+        despachar({ tipo: 'FIN_ANIMACION' });
+      }
+    }, movimientoReducido() ? 0 : ANIMACION_MS[tipo]);
+  }
+  if (tipo === null && antes && antes.animacion !== null) {
+    pararAnimacion();
+    anunciarIntento(nuevo.caja);
+    if (nuevo.caja.final !== null) ponerFoco($('pantalla-caja').querySelector('[data-accion="siguiente"]'));
+    else focoTrasFallo();
+  }
+}
+
+// Anuncio accesible del último intento al acabar su animación.
+function anunciarIntento(caja) {
+  const g = t().caja;
+  let mensaje;
+  if (caja.final === 'abierta') mensaje = g.anim_abierta;
+  else if (caja.final === 'bloqueada') mensaje = rellenar(g.anim_codigo, { codigo: caja.codigo ?? '' });
+  else {
+    const [exactas, desplazadas, ausentes] = caja.pistas.at(-1) ?? [0, 0, 0];
+    mensaje = rellenar(g.anuncio_intento, { k: caja.intentos.length, exactas, desplazadas, ausentes });
+  }
+  $('caja-anuncio').textContent = mensaje;
+}
+
+// Empezar la caja desde las instrucciones: el intento se gasta ya [15.4.3].
+function empezarCaja(caso) {
+  const archivo = estado.archivo;
+  const fecha = caso.fecha;
+  aplicarCaja(archivo, (d) => registrarInicioCaja(d, { fecha, n: caso.n, modo: estado.modoCaja, sesion: sesionCaja }));
+  let guardada = partidaCajaGuardada(archivo, fecha);
+  if (guardada?.estado === 'terminada') {
+    despachar({ tipo: 'OTRA_PESTANA', reto: 'caja' });
+    return;
+  }
+  if (guardada && guardada.sesion !== sesionCaja) {
+    // Otra pestaña la empezó mientras se leían las instrucciones: se reanuda aquí [D-283].
+    aplicarCaja(archivo, (d) => tomarCaja(d, fecha, sesionCaja));
+    guardada = partidaCajaGuardada(archivo, fecha);
+    despachar({ tipo: 'OTRA_PESTANA', reto: 'caja', enCurso: resumenPartidaCaja(guardada) });
+  }
+  terminadaCajaAqui = false;
+  despachar({ tipo: 'EMPEZAR', fecha });
+}
+
+// Cifras del LCD: "4 7 · ·" (huecos con ·).
+function cifrasLcd(cifras, longitud) {
+  return [...cifras.padEnd(longitud, '·')].join(' ');
+}
+
+function crearFilaCaja() {
+  const li = document.createElement('li');
+  li.className = 'caja-fila';
+  const pistasFila = crearSpan('caja-fila-pistas', undefined, false);
+  for (const tipo of ['exacta', 'desplazada', 'ausente']) {
+    const span = crearSpan('pista', undefined, false);
+    span.dataset.pista = tipo;
+    span.append(crearSpan('pista-icono'), document.createTextNode(''));
+    pistasFila.append(span);
+  }
+  li.append(
+    crearSpan('caja-fila-numero', '', false),
+    crearSpan('caja-fila-cifras', '', false),
+    pistasFila,
+    crearSpan('solo-lectores', '', false)
+  );
+  return li;
+}
+
+// Pinta una fila: hecha (con pistas), actual (lo tecleado) o vacía.
+function pintarFilaCaja(li, k, { tipo, cifras, pistasFila, longitud, pendiente }) {
+  li.dataset.fila = tipo;
+  if (pendiente !== undefined) li.dataset.pendiente = pendiente ? 'si' : 'no';
+  const [numero, textoCifras, pistasEl, lector] = li.children;
+  numero.textContent = String(k);
+  textoCifras.textContent = tipo === 'hecha' ? cifras : cifras.padEnd(longitud, '·');
+  const valores = tipo === 'hecha' ? pistasFila : null;
+  [...pistasEl.children].forEach((span, i) => {
+    span.lastChild.textContent = valores ? String(valores[i]) : '';
+    span.hidden = !valores;
+  });
+  // Lectores: las filas hechas se leen enteras; la actual y las vacías aparte (aria-hidden).
+  if (valores) {
+    li.removeAttribute('aria-hidden');
+    lector.textContent = rellenar(t().caja.fila_lector, {
+      k,
+      cifras,
+      exactas: valores[0],
+      desplazadas: valores[1],
+      ausentes: valores[2]
+    });
+    for (const hijo of [numero, textoCifras, pistasEl]) hijo.setAttribute('aria-hidden', 'true');
+  } else {
+    lector.textContent = '';
+    li.setAttribute('aria-hidden', 'true');
+  }
+}
+
+function pintarRegistroCaja(lista, caja, { soloHechas = false } = {}) {
+  const total = soloHechas ? caja.intentos.length : caja.max;
+  while (lista.children.length > total) lista.lastElementChild.remove();
+  while (lista.children.length < total) lista.append(crearFilaCaja());
+  const pendiente = caja.animacion === 'fallo';
+  [...lista.children].forEach((li, i) => {
+    let tipo = 'vacia';
+    if (i < caja.intentos.length) tipo = 'hecha';
+    else if (i === caja.intentos.length && caja.final === null) tipo = 'actual';
+    pintarFilaCaja(li, i + 1, {
+      tipo,
+      cifras: tipo === 'hecha' ? caja.intentos[i] : tipo === 'actual' ? caja.entrada : '',
+      pistasFila: caja.pistas[i],
+      longitud: caja.longitud,
+      pendiente: soloHechas ? undefined : pendiente && i === caja.intentos.length - 1
+    });
+  });
+}
+
+function renderPantallaCaja(e) {
+  const caja = e.caja;
+  const seccion = $('pantalla-caja');
+  const g = t().caja;
+  seccion.dataset.animacion = caja.animacion ?? 'no';
+  seccion.dataset.final = caja.final ?? 'no';
+  seccion.dataset.notas = caja.notasActivas ? 'si' : 'no';
+  poner('caja-titulo-caso', rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n }));
+  poner('caja-chip', rellenar(g.chip, { modo: nombreModoCaja(caja.modo), k: intentoVisible(caja), max: caja.max }));
+  // LCD: lo tecleado; durante el fallo, el intento probado; con final, el código revelado.
+  let cifras;
+  if (caja.final !== null) cifras = caja.codigo ?? '';
+  else if (caja.animacion === 'fallo') cifras = caja.intentos.at(-1) ?? '';
+  else cifras = caja.entrada;
+  const lcd = cifrasLcd(cifras, caja.longitud);
+  // Un <p> sin rol no admite aria-label: el texto para lectores va en un span oculto y las cifras, aria-hidden.
+  const lector = document.createElement('span');
+  lector.className = 'solo-lectores';
+  lector.textContent = rellenar(g.lcd_etiqueta, { cifras: cifras || '-' });
+  const visibles = document.createElement('span');
+  visibles.setAttribute('aria-hidden', 'true');
+  visibles.textContent = lcd;
+  $('caja-lcd').replaceChildren(lector, visibles);
+  const dibujo = seccion.querySelector('.caja-lcd-dibujo');
+  if (dibujo) dibujo.textContent = lcd;
+  let textoAnim = '';
+  if (caja.final === 'abierta') textoAnim = g.anim_abierta;
+  else if (caja.final === 'bloqueada') textoAnim = rellenar(g.anim_codigo, { codigo: caja.codigo ?? '' });
+  else if (caja.animacion === 'fallo' || falloFijo) textoAnim = g.anim_fallo;
+  poner('caja-texto-animacion', textoAnim);
+  pintarAvisoCaja(caja);
+  pintarRegistroCaja($('caja-registro'), caja);
+  // [3.4b] La cifra ya tecleada en el intento actual queda con aria-disabled (nunca disabled: conserva el
+  // foco y el orden de tabulación); pulsarla despacha CAJA_CIFRA y transicionCaja la ignora [15.5.5, punto 8].
+  const usadas = teclasUsadas(caja);
+  for (const tecla of seccion.querySelectorAll('.caja-tecla')) {
+    const cifra = tecla.dataset.cifra;
+    const nota = caja.notas[Number(cifra)];
+    tecla.dataset.nota = nota === '1' ? 'tachada' : nota === '2' ? 'marcada' : 'no';
+    const etiqueta = nota === '1' ? g.tecla_tachada : nota === '2' ? g.tecla_marcada : '{cifra}';
+    tecla.setAttribute('aria-label', rellenar(etiqueta, { cifra }));
+    if (usadas[Number(cifra)] === '1') tecla.setAttribute('aria-disabled', 'true');
+    else tecla.removeAttribute('aria-disabled');
+  }
+  const terminada = caja.final !== null;
+  $('caja-teclado').hidden = terminada;
+  const boton = (accion) => seccion.querySelector(`[data-accion="${accion}"]`);
+  boton('caja-notas').setAttribute('aria-pressed', caja.notasActivas ? 'true' : 'false');
+  for (const accion of ['caja-notas', 'caja-borrar', 'caja-probar']) boton(accion).hidden = terminada;
+  boton('caja-probar').disabled = caja.entrada.length < caja.longitud;
+  boton('siguiente').hidden = !terminada;
+}
+
+// [3.4b] Aviso de código repetido en #caja-aviso (role="status"): el texto solo se escribe al pasar de
+// null a 'repetido', para no reanunciarlo; con cualquier otro aviso, vacío y oculto [15.5.5, punto 9].
+function pintarAvisoCaja(caja) {
+  const aviso = $('caja-aviso');
+  if (!aviso) return;
+  if (caja?.aviso === 'repetido') {
+    if (aviso.dataset.visible !== 'si') {
+      aviso.textContent = t().caja.repetido;
+      aviso.dataset.visible = 'si';
+    }
+  } else if (aviso.dataset.visible !== 'no' || aviso.textContent !== '') {
+    aviso.textContent = '';
+    aviso.dataset.visible = 'no';
+  }
+}
+
+// Fuera de su pantalla no queda nada de la partida de la caja en el DOM.
+function limpiarCaja() {
+  const seccion = $('pantalla-caja');
+  if (!seccion) return;
+  seccion.dataset.animacion = 'no';
+  seccion.dataset.final = 'no';
+  seccion.dataset.notas = 'no';
+  pintarAvisoCaja(null);
+  for (const tecla of seccion.querySelectorAll('.caja-tecla')) tecla.removeAttribute('aria-disabled');
+  for (const id of ['caja-lcd', 'caja-texto-animacion', 'caja-anuncio', 'caja-chip', 'caja-titulo-caso']) poner(id, '');
+  const dibujo = seccion.querySelector('.caja-lcd-dibujo');
+  if (dibujo) dibujo.textContent = '';
+  $('caja-registro').replaceChildren();
+}
+
+// Ejemplo de las instrucciones: ●◐○ dibujados con CSS y su nombre para lectores [15.7.2, D-282].
+function pintarEjemploCaja() {
+  const p = $('instrucciones-ejemplo-caja');
+  if (!p) return;
+  const g = t().caja;
+  const iconos = { '●': ['exacta', g.leyenda_exacta], '◐': ['desplazada', g.leyenda_desplazada], '○': ['ausente', g.leyenda_ausente] };
+  // [3.4b] Primero la regla de cifras distintas y, tras un espacio, el ejemplo.
+  const nodos = [document.createTextNode(`${t().instrucciones.cifras_caja} `)];
+  let tramo = '';
+  for (const letra of t().instrucciones.ejemplo_caja) {
+    if (Object.hasOwn(iconos, letra)) {
+      if (tramo) nodos.push(document.createTextNode(tramo));
+      tramo = '';
+      const [tipo, nombre] = iconos[letra];
+      const icono = crearSpan('pista-icono');
+      icono.dataset.pista = tipo;
+      nodos.push(icono, crearSpan('solo-lectores', `${nombre} `, false));
+    } else {
+      tramo += letra;
+    }
+  }
+  if (tramo) nodos.push(document.createTextNode(tramo));
+  p.replaceChildren(...nodos);
 }
 
 // ---- Carga del día ----
@@ -329,11 +722,19 @@ async function cargarDia() {
     marcarAlmacen(lectura.disponible);
     const lecturaArchivo = leerArchivoConRespaldo(almacenLocal, almacenSesion);
     datosArchivo = lecturaArchivo.disponible || lecturaArchivo.respaldo ? lecturaArchivo.datos : (datosArchivo ?? lecturaArchivo.datos);
+    const lecturaCaja = leerCajaConRespaldo(almacenLocal, almacenSesion);
+    datosCaja = lecturaCaja.disponible || lecturaCaja.respaldo ? lecturaCaja.datos : (datosCaja ?? lecturaCaja.datos);
+    const lecturaCajaArchivo = leerCajaArchivoConRespaldo(almacenLocal, almacenSesion);
+    datosCajaArchivo =
+      lecturaCajaArchivo.disponible || lecturaCajaArchivo.respaldo ? lecturaCajaArchivo.datos : (datosCajaArchivo ?? lecturaCajaArchivo.datos);
 
     let casoImagenes = null;
     let casoAfirmaciones = null;
+    let mesCaja = null; // data/caja/{mes}.json del caso abierto
+    let nCajaCaso = null; // número de la caja abierta (hoy o anterior)
     let dia = null;
-    let n = null; // caso anterior que se juega (null = hoy)
+    let valido = null; // caso anterior que se juega ({reto, n}); null = hoy
+    let abrirAhora = null;
     if (modoPrueba) {
       calendario = await cargarCalendario(deRaiz('data/calendario.json'));
       const meses = await cargarAfirmacionesPrueba(calendario.lanzamiento, undefined, RAIZ);
@@ -346,52 +747,76 @@ async function cargarDia() {
         casoImagenes = casoDeNumero(calendario, elegido.n);
         const mes = afirmacionesDelMes(meses, mesDeNumero(calendario.lanzamiento, elegido.n));
         casoAfirmaciones = afirmacionesDeNumero(mes, calendario.lanzamiento, elegido.n);
+        nCajaCaso = numeroDeReto('caja', fechaPrueba);
+        if (nCajaCaso !== null) mesCaja = await cargarCaja(mesDeFecha(fechaPrueba), undefined, RAIZ);
       }
-      nHoy = null;
+      nHoyCasos = null;
+      nHoyCaja = null;
       mesCargado = null;
       prepararModoPrueba(dias, elegido);
     } else {
       dia = hoy();
-      // Hoy: calendario y mes en paralelo. Caso anterior: primero el calendario, después el mes de ese caso [12.2.2].
+      // Hoy: calendario, mes de afirmaciones y mes de la caja en paralelo. Caso anterior: primero el calendario,
+      // después solo los datos de la serie pedida [16.3.2].
+      const quiereArchivo = pedido !== null;
       const peticionCal = cargarCalendario(deRaiz('data/calendario.json'));
-      const peticionMes = nPedido === null ? cargarAfirmaciones(dia, undefined, RAIZ) : null;
+      const peticionMes = quiereArchivo ? null : cargarAfirmaciones(dia, undefined, RAIZ);
+      const peticionCaja = quiereArchivo ? null : cargarCaja(mesDeFecha(dia), undefined, RAIZ);
       let cal;
       let mes = null;
-      if (peticionMes) [cal, mes] = await Promise.all([peticionCal, peticionMes]);
-      else cal = await peticionCal;
+      if (quiereArchivo) cal = await peticionCal;
+      else [cal, mes, mesCaja] = await Promise.all([peticionCal, peticionMes, peticionCaja]);
       if (mio !== cargaId) return;
       calendario = cal;
-      nHoy = numeroDelDia(dia, cal.lanzamiento);
-      // Solo se puede abrir un día ya terminado (n < nHoy); si no vale, se juega hoy [12.3].
-      n = nPedido !== null && nHoy !== null && nPedido < nHoy ? nPedido : null;
-      if (n !== null) {
-        mes = await cargarAfirmaciones(fechaDelDia(cal.lanzamiento, n), undefined, RAIZ);
-        if (mio !== cargaId) return;
-        casoImagenes = casoDeNumero(cal, n);
-        casoAfirmaciones = afirmacionesDeNumero(mes, cal.lanzamiento, n);
-        if (!casoImagenes && !casoAfirmaciones) {
-          n = null;
+      nHoyCasos = numeroDelDia(dia, cal.lanzamiento);
+      nHoyCaja = numeroDeReto('caja', dia);
+      // Solo se puede abrir un día ya terminado (n < nHoy de su serie); si no vale, se juega hoy [16.3.1].
+      if (quiereArchivo) {
+        const deCaja = serieDeReto(pedido.reto) === 'caja';
+        if (pedidoValido(pedido, deCaja ? nHoyCaja : nHoyCasos)) {
+          if (deCaja) {
+            mesCaja = await cargarCaja(mesDeReto('caja', pedido.n), undefined, RAIZ);
+            if (mio !== cargaId) return;
+            if (cajaDeNumero(mesCaja, LANZAMIENTOS.caja, pedido.n)) {
+              valido = pedido;
+              nCajaCaso = pedido.n;
+            }
+          } else {
+            mes = await cargarAfirmaciones(fechaDelDia(cal.lanzamiento, pedido.n), undefined, RAIZ);
+            if (mio !== cargaId) return;
+            casoImagenes = casoDeNumero(cal, pedido.n);
+            casoAfirmaciones = afirmacionesDeNumero(mes, cal.lanzamiento, pedido.n);
+            if (casoImagenes || casoAfirmaciones) valido = pedido;
+          }
+        }
+        if (valido === null) {
           casoImagenes = null;
           casoAfirmaciones = null;
+          nCajaCaso = null;
           mes = null;
+          mesCaja = null;
         }
       }
-      if (n === null) {
-        if (!mes) mes = await cargarAfirmaciones(dia, undefined, RAIZ);
+      if (valido === null) {
+        if (!mes) [mes, mesCaja] = await Promise.all([cargarAfirmaciones(dia, undefined, RAIZ), cargarCaja(mesDeFecha(dia), undefined, RAIZ)]);
         if (mio !== cargaId) return;
         casoImagenes = casoDelDia(cal, dia);
         casoAfirmaciones = afirmacionesDelDia(mes, cal.lanzamiento, dia);
+        nCajaCaso = nHoyCaja;
       }
       mesCargado = mes;
-      nPedido = n;
+      cajaMesCargado = mesCaja;
+      pedido = valido;
+      abrirAhora = abrir ?? (valido ? valido.reto : null);
+      abrir = null;
       prepararHistorial();
     }
     fechaCarga = dia;
 
-    const archivo = n !== null;
+    const archivo = valido !== null;
     const casos = { imagenes: casoImagenes, afirmaciones: casoAfirmaciones };
     const retos = {};
-    for (const reto of RETOS) {
+    for (const reto of RETOS_PRUEBAS) {
       const caso = casos[reto];
       if (caso) {
         // Partida abandonada: las pruebas pendientes cuentan como fallo [D-79].
@@ -417,7 +842,13 @@ async function cargarDia() {
             : partidaDe(datos, reto, caso.fecha)?.estado === 'terminada'
       };
     }
-    despachar({ tipo: 'CARGADO', retos, reto: estado.reto, archivo });
+    retos.caja = retoCajaCargado({ mesCaja, nCajaCaso, archivo });
+    // Con un caso anterior se entra directo en el reto: el pedido o, sin caso ese día, el otro de la serie [16.3.4].
+    let abrirReto = abrirAhora && retos[abrirAhora]?.caso ? abrirAhora : null;
+    if (archivo && abrirReto === null && valido && serieDeReto(valido.reto) === 'casos') {
+      abrirReto = RETOS_PRUEBAS.find((r) => retos[r].caso) ?? null;
+    }
+    despachar({ tipo: 'CARGADO', retos, reto: abrirReto ?? estado.reto, archivo, abrir: abrirReto });
   } catch (e) {
     if (mio !== cargaId) return;
     console.error(e);
@@ -426,40 +857,57 @@ async function cargarDia() {
   }
 }
 
-// ---- Historial y dirección de los casos anteriores [12.9, D-232] ----
-// Dirección del juego en el idioma activo, con ?caso=n (o sin él con null).
-function direccion(n) {
-  const base = urlDeIdioma(location.href, estado.idioma) ?? location.href;
-  return urlConCaso(base, n) ?? base;
+// La caja del caso abierto: su bloque ofuscado (nunca se descifra aquí) y si está jugada o en curso. Sin tema [16.1.2].
+function retoCajaCargado({ mesCaja, nCajaCaso, archivo }) {
+  const base = Number.isInteger(nCajaCaso) && mesCaja ? cajaDeNumero(mesCaja, LANZAMIENTOS.caja, nCajaCaso) : null;
+  // Al cargar, la partida en curso de un día ya pasado se cierra como bloqueada [15.6.3].
+  aplicarCaja(false, (d) => cerrarCajaPasada(d, hoy()));
+  if (!base) return { caso: null, jugado: false, enCurso: null };
+  const caso = { ...base, tema: null };
+  const partida = partidaCajaGuardada(archivo, caso.fecha);
+  return {
+    caso,
+    jugado: partida?.estado === 'terminada',
+    enCurso: resumenPartidaCaja(partida)
+  };
 }
 
-function historia(accion, n) {
+// ---- Historial y dirección de los casos anteriores [16.3.1, 12.9] ----
+// Dirección del juego en el idioma activo, con ?reto=R&caso=N (o sin ellos con null).
+function direccion(p) {
+  const base = urlDeIdioma(location.href, estado.idioma) ?? location.href;
+  return urlConPedido(base, p) ?? base;
+}
+
+function historia(accion, p) {
   try {
-    history[accion]({ caso: n }, '', direccion(n));
+    history[accion]({ reto: p?.reto ?? null, caso: p?.n ?? null }, '', direccion(p));
   } catch {
     // sin historial: no pasa nada
   }
 }
 
-// Una vez, tras la primera carga: deja el historial como [hoy, caso] si se entra con ?caso=N válido,
-// y quita ?caso= de la dirección si no vale (también en cargas posteriores).
+const mismoPedido = (a, b) => (a === null || b === null ? a === b : a.reto === b.reto && a.n === b.n);
+
+// Una vez, tras la primera carga: deja el historial como [hoy, caso] si se entra con un pedido válido,
+// y quita reto y caso de la dirección si no valen (también en cargas posteriores).
 function prepararHistorial() {
-  const traeCaso = new URLSearchParams(location.search).has('caso');
+  const traePedido = new URLSearchParams(location.search).has('caso') || new URLSearchParams(location.search).has('reto');
   if (!historialListo) {
     historialListo = true;
-    if (nPedido !== null) {
+    if (pedido !== null) {
       historia('replaceState', null);
-      historia('pushState', nPedido);
-    } else if (traeCaso) {
+      historia('pushState', pedido);
+    } else if (traePedido) {
       historia('replaceState', null);
     } else {
       try {
-        history.replaceState({ caso: null }, '', location.href);
+        history.replaceState({ reto: null, caso: null }, '', location.href);
       } catch {
         // sin historial
       }
     }
-  } else if (nPedido === null && traeCaso) {
+  } else if (pedido === null && traePedido) {
     historia('replaceState', null);
   }
 }
@@ -571,6 +1019,10 @@ function empezar() {
   if (estado.pantalla !== 'instrucciones') return;
   const { caso, jugado } = estado.retos[estado.reto];
   if (!caso) return;
+  if (estado.reto === 'caja' && !jugado) {
+    empezarCaja(caso);
+    return;
+  }
   if (estado.reto === 'afirmaciones' && !jugado) {
     // Fact or Fake: el intento se gasta ya, antes de pintar la primera afirmación [D-100].
     const fecha = caso.fecha;
@@ -698,7 +1150,8 @@ function renderCuadros(elemento, resultados, aciertos) {
 function ponerPasos(reto) {
   const lista = $('instrucciones-pasos');
   if (!lista) return;
-  const pasos = reto === 'afirmaciones' ? t().instrucciones.pasos_afirmaciones : t().instrucciones.pasos_imagenes;
+  const g = t().instrucciones;
+  const pasos = reto === 'caja' ? g.pasos_caja : reto === 'afirmaciones' ? g.pasos_afirmaciones : g.pasos_imagenes;
   lista.replaceChildren(
     ...pasos.map((paso) => {
       const li = document.createElement('li');
@@ -725,49 +1178,105 @@ function temaActual(e) {
   return e.tema?.[e.idioma] ?? '';
 }
 
-// Aviso de caso del archivo y "volver a hoy" [12.5.1]; solo en modo archivo.
-function pintarAvisoArchivo(e) {
-  const aviso = $('portada-archivo');
-  if (!aviso) return;
-  const fecha = e.archivo && calendario ? fechaDelDia(calendario.lanzamiento, e.n) : null;
-  aviso.hidden = !(e.archivo && fecha);
-  $('portada-archivo-texto').textContent = fecha
-    ? rellenar(t().casos.aviso, { fecha: formatearFecha(fecha, e.idioma) })
-    : '';
+// Número de caso o de caja de hoy, por serie [16.1.2].
+function nHoyDe(reto) {
+  return serieDeReto(reto) === 'caja' ? nHoyCaja : nHoyCasos;
 }
 
-// Etiqueta del caso: "Today's case: No. 40 · Spain" o "Archived case: No. 12 · Tema" [14.1.2].
-function pintarEtiquetaPortada(e) {
-  const etiqueta = $('portada-etiqueta');
-  if (etiqueta) etiqueta.hidden = !e.n;
-  poner('portada-etiqueta-tipo', e.n ? (e.archivo ? t().portada.caso_archivo : t().portada.caso_hoy) : '');
-  poner('portada-caso', e.n ? rellenar(t().portada.numero_caso, { n: e.n }) : '');
-  const tema = poner('portada-tema', e.n ? temaActual(e) : '');
-  if (tema) tema.hidden = modoPrueba || !e.n || temaActual(e) === '';
+// La caja antes de su n.º 1 [16.4.3]: se compara con el día con el que se cargaron los casos.
+function cajaProxima() {
+  return (fechaCarga ?? hoy()) < LANZAMIENTOS.caja;
+}
+
+// Número de cada tarjeta, encima de su nombre: "Caso n.º 44 · Perros" / "Caja n.º 3" [16.4.2].
+function numeroDeTarjeta(e, reto) {
+  if (reto === 'caja') {
+    if (cajaProxima()) return rellenar(t().portada.tarjeta_caja_proxima, { fecha: formatearFecha(LANZAMIENTOS.caja, e.idioma) });
+    const caso = e.retos.caja.caso;
+    return caso ? rellenar(t().portada.tarjeta_caja, { n: caso.n }) : '';
+  }
+  const caso = e.retos[reto].caso;
+  return caso ? rellenar(t().portada.tarjeta_caso, { n: caso.n, tema: caso.tema?.[e.idioma] ?? '' }) : '';
+}
+
+// Estado de la tarjeta de la caja [15.7.1]: abierta, bloqueada, en curso o nada.
+function estadoDeCaja(e) {
+  const { caso } = e.retos.caja;
+  if (!caso) return e.archivo ? t().portada.estado_sin_caso_archivo : t().portada.estado_sin_caso;
+  const p = partidaCajaGuardada(e.archivo, caso.fecha);
+  if (!p) return '';
+  const max = CAJA_MODOS[p.modo].intentos;
+  if (p.estado === 'terminada') {
+    const plantilla = p.final === 'abierta' ? t().portada.estado_caja_abierta : t().portada.estado_caja_bloqueada;
+    return rellenar(plantilla, { usados: p.intentos.length, max });
+  }
+  return rellenar(t().portada.estado_caja_en_curso, { k: Math.min(p.intentos.length + 1, max), max });
 }
 
 function renderPortada(e) {
-  pintarEtiquetaPortada(e);
-  $('portada-dia-boton').hidden = modoPrueba;
-  pintarAvisoArchivo(e);
   for (const reto of RETOS) {
-    poner(`reto-${reto}-estado`, estadoDeReto(e, reto));
+    const proxima = reto === 'caja' && cajaProxima();
+    poner(`reto-${reto}-numero`, numeroDeTarjeta(e, reto));
+    poner(`reto-${reto}-estado`, proxima ? t().portada.proximamente : reto === 'caja' ? estadoDeCaja(e) : estadoDeReto(e, reto));
     const tarjeta = app.querySelector(`#pantalla-portada [data-reto-boton="${reto}"]`);
-    if (tarjeta) tarjeta.disabled = !e.retos[reto].caso;
+    if (tarjeta) {
+      tarjeta.disabled = !e.retos[reto].caso || proxima;
+      if (reto === 'caja') tarjeta.dataset.proxima = proxima ? 'si' : 'no';
+    }
   }
   pintarSelectorPrueba();
 }
 
+// Número del caso cargado de un reto: "Caso n.º 44" / "Caja n.º 3" (también en archivo) [16.5.1].
+function textoNumeroDeCaso(reto, n) {
+  return rellenar(reto === 'caja' ? t().caja.caso : t().casos.boton_caso, { n });
+}
+
+// Desplegable "Caso n.º X ▾" de las instrucciones [16.5.1].
+function pintarBotonCasosInstrucciones(e) {
+  const boton = $('instrucciones-casos-boton');
+  if (!boton) return;
+  const caso = e.retos[e.reto].caso;
+  boton.hidden = modoPrueba || !caso;
+  if (!caso) return;
+  const numero = textoNumeroDeCaso(e.reto, e.n);
+  poner('instrucciones-casos-texto', numero);
+  boton.setAttribute('aria-label', rellenar(t().casos.boton_aria, { numero }));
+}
+
+// "Jugar un caso anterior" del resultado y del ya jugado: oculto sin casos anteriores [16.5.2].
+function pintarBotonCasosAnterior(id, ocultoExtra = false) {
+  const boton = $(id);
+  if (!boton) return;
+  const n = nHoyDe(estado.reto);
+  boton.hidden = modoPrueba || ocultoExtra || !Number.isInteger(n) || n < 2;
+}
+
 function renderInstrucciones(e) {
   const imagenes = e.reto === 'imagenes';
-  const membrete = e.archivo ? t().instrucciones.membrete_archivo : t().instrucciones.membrete;
+  const caja = e.reto === 'caja';
+  const g = t().instrucciones;
+  // La caja no usa el tema del día [DP-135].
+  const membrete = caja
+    ? (e.archivo ? g.membrete_archivo_caja : g.membrete_caja)
+    : (e.archivo ? g.membrete_archivo : g.membrete);
   poner('instrucciones-membrete', rellenar(membrete, { n: e.n ?? '', tema: temaActual(e) }));
   ponerPasos(e.reto);
   const modos = $('instrucciones-modos');
   if (modos) modos.hidden = !imagenes;
+  const modosCaja = $('instrucciones-modos-caja');
+  if (modosCaja) modosCaja.hidden = !caja;
   const reglas = $('instrucciones-reglas');
-  if (reglas) reglas.hidden = imagenes;
+  if (reglas) reglas.hidden = imagenes || caja;
+  const ejemplo = $('instrucciones-ejemplo-caja');
+  if (ejemplo) {
+    ejemplo.hidden = !caja;
+    if (caja) pintarEjemploCaja();
+    else ejemplo.replaceChildren();
+  }
+  pintarBotonCasosInstrucciones(e);
   for (const radio of app.querySelectorAll('input[name="modo"]')) radio.checked = radio.value === e.modo;
+  for (const radio of app.querySelectorAll('input[name="modo-caja"]')) radio.checked = radio.value === e.modoCaja;
 }
 
 // Detalles de una aclaración como <li> sin atributos; sin detalles, la lista queda vacía y oculta.
@@ -983,7 +1492,53 @@ function crearMiniaturas(e) {
   }
 }
 
+// Resultado de la caja [15.7.4]: código revelado, intentos, registro, racha y estadísticas (sin tema).
+function renderResultadoCaja(e) {
+  const caja = e.caja;
+  const usados = caja.intentos.length;
+  const g = t().caja;
+  $('resultado-reto').textContent = etiquetaResultado([
+    nombreReto('caja'),
+    rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n }),
+    nombreModoCaja(caja.modo)
+  ]);
+  $('resultado-aciertos').textContent = `${usados}/${caja.max}`;
+  $('resultado-mensaje').textContent = g.frases[fraseCaja({ final: caja.final, usados, max: caja.max, cierre: caja.cierre ?? null })];
+  $('resultado-sello').textContent = caja.final === 'abierta' ? g.sello_abierta : g.sello_bloqueada;
+  $('resultado-revision').replaceChildren();
+  $('resultado-caja').hidden = false;
+  $('resultado-codigo').textContent = caja.codigo ? rellenar(g.codigo_revelado, { codigo: caja.codigo }) : '';
+  $('resultado-codigo').hidden = !caja.codigo;
+  pintarRegistroCaja($('resultado-registro'), caja, { soloHechas: true });
+  $('resultado-racha').textContent = String(datosCaja.racha);
+  $('resultado-mejor-racha').textContent = String(datosCaja.mejorRacha);
+  $('resultado-racha').closest('.cifra').hidden = e.archivo;
+  $('resultado-mejor-racha').closest('.cifra').hidden = e.archivo;
+  // Estadísticas solo con la caja de hoy [DP-138].
+  const { jugadas, abiertas, porcentaje } = estadisticasCaja(datosCaja.partidas);
+  $('resultado-abiertas').hidden = e.archivo;
+  $('resultado-abiertas-valor').textContent = `${abiertas}/${jugadas} · ${porcentaje} %`;
+  $('resultado-archivo').hidden = !e.archivo;
+  $('resultado-proximo').hidden = e.archivo;
+  $('resultado-nuevo-caso').hidden = true;
+  pintarBotonCasosAnterior('resultado-casos-boton');
+}
+
+function vaciarResultadoCaja() {
+  $('resultado-caja').hidden = true;
+  $('resultado-codigo').textContent = '';
+  $('resultado-registro').replaceChildren();
+  $('resultado-abiertas').hidden = true;
+  $('resultado-abiertas-valor').textContent = '';
+}
+
 function renderResultado(e) {
+  if (e.reto === 'caja') {
+    if (e.caja) renderResultadoCaja(e);
+    return;
+  }
+  vaciarResultadoCaja();
+  $('resultado-sello').textContent = t().resultado.sello_cerrado;
   const aciertos = contarAciertos(e.resultados);
   const retoDatos = datos.retos[e.reto];
   const afirmaciones = e.reto === 'afirmaciones';
@@ -1003,11 +1558,54 @@ function renderResultado(e) {
   $('resultado-archivo').hidden = !e.archivo;
   $('resultado-proximo').hidden = e.archivo;
   $('resultado-nuevo-caso').hidden = true;
+  pintarBotonCasosAnterior('resultado-casos-boton');
   crearMiniaturas(e);
+}
+
+// Ya jugado de la caja [15.7.4]: filas de 🟢🟡⚪ y el código revelado.
+function renderYaJugadoCaja() {
+  const fecha = estado.retos.caja.caso?.fecha ?? fechaCarga;
+  const partida = partidaCajaGuardada(estado.archivo, fecha);
+  if (!partida) return;
+  const archivo = estado.archivo;
+  const enCurso = partida.estado !== 'terminada';
+  const g = t().caja;
+  $('ya-jugado-reto').textContent = etiquetaResultado([nombreReto('caja'), rellenar(archivo ? g.caso_archivo : g.caso, { n: partida.n })]);
+  pintarBotonCasosAnterior('ya-jugado-casos-boton', enCurso);
+  $('ya-jugado-texto').textContent = enCurso ? t().avisos.otra_pestana : archivo ? t().ya_jugado.texto_archivo : t().ya_jugado.texto;
+  for (const id of ['ya-jugado-aciertos', 'ya-jugado-modo', 'ya-jugado-cuadros', 'ya-jugado-racha']) {
+    $(id).hidden = enCurso || (archivo && id === 'ya-jugado-racha');
+  }
+  $('ya-jugado-codigo').hidden = enCurso || !partida.codigo;
+  $('ya-jugado-codigo').textContent = !enCurso && partida.codigo ? rellenar(g.codigo_revelado, { codigo: partida.codigo }) : '';
+  $('ya-jugado-archivo').hidden = !archivo || enCurso;
+  $('ya-jugado-cuenta-atras').hidden = archivo;
+  for (const b of $('pantalla-ya-jugado').querySelectorAll('[data-accion="compartir"]')) b.hidden = enCurso;
+  if (enCurso) return;
+  const usados = partida.intentos.length;
+  const max = CAJA_MODOS[partida.modo].intentos;
+  const plantilla = partida.final === 'abierta' ? t().portada.estado_caja_abierta : t().portada.estado_caja_bloqueada;
+  $('ya-jugado-aciertos').textContent = rellenar(plantilla, { usados, max });
+  $('ya-jugado-modo').textContent = rellenar(t().ya_jugado.modo, { modo: nombreModoCaja(partida.modo) });
+  const cuadrosEl = $('ya-jugado-cuadros');
+  cuadrosEl.textContent = partida.pistas.map(filaEmoji).join('\n');
+  cuadrosEl.setAttribute(
+    'aria-label',
+    partida.final === 'abierta' ? rellenar(g.cuadros_etiqueta, { usados, max }) : rellenar(usados === 1 ? g.cuadros_etiqueta_bloqueada_uno : g.cuadros_etiqueta_bloqueada, { usados, max })
+  );
+  if (!archivo) {
+    $('ya-jugado-racha').textContent = rellenar(t().final.racha, { racha: calcularRacha(datosCaja.partidas, fecha) });
+  }
 }
 
 function renderYaJugado() {
   const reto = estado.reto;
+  if (reto === 'caja') {
+    renderYaJugadoCaja();
+    return;
+  }
+  $('ya-jugado-codigo').hidden = true;
+  $('ya-jugado-codigo').textContent = '';
   const fecha = estado.retos[reto].caso?.fecha ?? fechaCarga;
   const partida = partidaVista(reto, fecha);
   if (!partida) return;
@@ -1023,6 +1621,7 @@ function renderYaJugado() {
   $('ya-jugado-archivo').hidden = !archivo || enCurso;
   $('ya-jugado-cuenta-atras').hidden = archivo;
   for (const b of $('pantalla-ya-jugado').querySelectorAll('[data-accion="compartir"]')) b.hidden = enCurso;
+  pintarBotonCasosAnterior('ya-jugado-casos-boton', enCurso);
   if (enCurso) return;
   const aciertos = contarAciertos(partida.resultados);
   $('ya-jugado-aciertos').textContent = rellenar(t().final.aciertos, { aciertos });
@@ -1043,12 +1642,21 @@ function render(e) {
   mostrarPantalla(e.pantalla);
   app.dataset.pantalla = e.pantalla;
   app.dataset.reto = e.reto;
-  app.dataset.modo = e.modo;
+  app.dataset.modo = e.reto === 'caja' ? e.modoCaja : e.modo;
   app.dataset.archivo = e.archivo ? 'si' : 'no';
   actualizarSelectorIdioma(e.idioma);
 
   if (e.pantalla !== 'caso') limpiarCaso();
-  if (e.pantalla !== 'resultado') $('resultado-revision').replaceChildren();
+  if (e.pantalla !== 'caja') limpiarCaja();
+  if (e.pantalla !== 'resultado') {
+    $('resultado-revision').replaceChildren();
+    vaciarResultadoCaja();
+  }
+  if (e.pantalla !== 'ya-jugado') {
+    $('ya-jugado-codigo').textContent = '';
+    $('ya-jugado-codigo').hidden = true;
+  }
+  if (e.pantalla === 'caja' && e.caja) renderPantallaCaja(e);
   if (e.pantalla === 'portada') renderPortada(e);
   if (e.pantalla === 'instrucciones') renderInstrucciones(e);
   if (e.pantalla === 'caso') renderCaso(e);
@@ -1229,6 +1837,14 @@ function detenerBucleMedianoche() {
 function partidaActual() {
   const reto = estado.reto;
   const fecha = estado.pantalla === 'resultado' ? estado.fecha : (estado.retos[reto].caso?.fecha ?? fechaCarga);
+  if (reto === 'caja') {
+    // La caja: la partida de sus almacenes (nunca identifaiit.v3); solo números al compartir.
+    const pc = estado.archivo
+      ? partidaCajaDeCaso(datosCaja, datosCajaArchivo, fecha)
+      : (datosCaja?.partidas?.[fecha] ? { partida: datosCaja.partidas[fecha], origen: 'dia' } : null);
+    if (!pc) return null;
+    return { ...pc.partida, reto, fechaISO: fecha, origen: estado.archivo ? pc.origen : 'dia' };
+  }
   const partida = partidaVista(reto, fecha);
   if (!partida) return null;
   const origen = estado.archivo ? (partidaDeCaso(datos, datosArchivo, reto, fecha)?.origen ?? 'archivo') : 'dia';
@@ -1245,14 +1861,28 @@ function datosCompartidos(partida) {
   const deArchivo = partida.origen === 'archivo';
   return {
     deArchivo,
-    racha: deArchivo ? 0 : calcularRacha(datos.retos[partida.reto].partidas, partida.fechaISO),
+    racha: deArchivo
+      ? 0
+      : calcularRacha(partida.reto === 'caja' ? datosCaja.partidas : datos.retos[partida.reto].partidas, partida.fechaISO),
     // desde /es/ o /en/ da la dirección del idioma, sin ?lang= ni ?prueba= [DP-81]
-    url: deArchivo ? urlDeCaso(urlDelJuego(), partida.n) : urlDelJuego()
+    url: deArchivo ? urlDeCaso(urlDelJuego(), partida.n, partida.reto) : urlDelJuego()
   };
 }
 
 function clavePng(partida) {
-  return [partida.reto, partida.n, estado.idioma, partida.resultados].join('|');
+  const huella = partida.reto === 'caja' ? JSON.stringify([partida.final, partida.cierre ?? null, partida.pistas]) : partida.resultados;
+  return [partida.reto, partida.n, estado.idioma, huella].join('|');
+}
+
+// Lo que la tarjeta y el texto de la caja necesitan: pistas por intento, nunca cifras [15.8.1].
+function cajaCompartida(partida) {
+  return {
+    final: partida.final,
+    usados: partida.intentos.length,
+    max: CAJA_MODOS[partida.modo].intentos,
+    pistas: partida.pistas,
+    cierre: partida.cierre ?? null
+  };
 }
 
 // Prepara el PNG al entrar en resultado o ya-jugado, para que share vaya pegado al clic [14.3.2].
@@ -1264,7 +1894,20 @@ function prepararPng() {
   try {
     const { deArchivo, racha } = datosCompartidos(partida);
     const imagenes = partida.reto === 'imagenes';
-    datosPng = datosTarjeta({
+    datosPng = partida.reto === 'caja'
+      ? datosTarjeta({
+          reto: 'caja',
+          n: partida.n,
+          fechaTexto: formatearFecha(partida.fechaISO, estado.idioma),
+          nombreModo: nombreModoCaja(partida.modo),
+          caja: cajaCompartida(partida),
+          frases: t().caja.frases,
+          racha,
+          archivo: deArchivo,
+          locale: LOCALES[estado.idioma],
+          textos: t().tarjeta
+        })
+      : datosTarjeta({
       reto: partida.reto,
       n: partida.n,
       fechaTexto: formatearFecha(partida.fechaISO, estado.idioma),
@@ -1306,6 +1949,24 @@ async function compartirTexto(partida) {
   const afirmaciones = partida.reto === 'afirmaciones';
   const { deArchivo, racha, url } = datosCompartidos(partida);
   const g = t().compartir;
+  if (partida.reto === 'caja') {
+    const c = cajaCompartida(partida);
+    const mensajeCaja = textoCompartirCaja({
+      plantilla: deArchivo ? g.plantilla_caja_archivo : g.plantilla_caja,
+      caso: partida.n,
+      modo: nombreModoCaja(partida.modo),
+      estado: c.final === 'abierta' ? t().caja.estado_abierta_texto : t().caja.estado_bloqueada_texto,
+      usados: c.usados,
+      max: c.max,
+      filas: c.pistas,
+      racha,
+      url
+    });
+    const r = await compartir(mensajeCaja);
+    if (r === 'copiado') mostrarAvisoCompartir(t().compartir.copiado);
+    else if (r === 'manual') mostrarCompartirManual(mensajeCaja);
+    return;
+  }
   const plantilla = deArchivo
     ? afirmaciones
       ? g.plantilla_afirmaciones_archivo
@@ -1340,7 +2001,7 @@ async function accionCompartir(boton) {
       return;
     }
     const { deArchivo, url } = datosCompartidos(partida);
-    const texto = rellenar(t().compartir.texto_png, { url });
+    const texto = rellenar(partida.reto === 'caja' ? t().compartir.texto_png_caja : t().compartir.texto_png, { url });
     const resultado = await compartirPng({
       blob,
       nombre: nombrePng({ reto: partida.reto, n: partida.n, archivo: deArchivo }),
@@ -1364,10 +2025,38 @@ async function accionCompartir(boton) {
 const EVENTOS_ACCION = {
   siguiente: 'SIGUIENTE',
   reintentar: 'REINTENTAR',
-  'volver-portada': 'VOLVER_PORTADA'
+  'volver-portada': 'VOLVER_PORTADA',
+  'caja-notas': 'CAJA_NOTAS',
+  'caja-borrar': 'CAJA_BORRAR',
+  'caja-probar': 'CAJA_PROBAR'
 };
 
+// Durante una animación de la caja, un toque en la escena o el panel la salta y no hace nada más [15.7.3.4].
+app.addEventListener(
+  'click',
+  (e) => {
+    if (estado.pantalla !== 'caja' || !estado.caja || estado.caja.animacion === null) return;
+    if (!e.target.closest('#caja-escena, #caja-panel')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    despachar({ tipo: 'FIN_ANIMACION' });
+  },
+  true
+);
+
+// Con el ratón, las teclas y botones de la caja no se quedan el foco: Enter en un botón hace lo suyo
+// (teclaCaja), y quien pulsa con el ratón y luego escribe y da Enter espera probar el código.
+app.addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || estado.pantalla !== 'caja') return;
+  if (e.target.closest('#pantalla-caja .caja-tecla, #pantalla-caja [data-accion^="caja-"]')) e.preventDefault();
+});
+
 app.addEventListener('click', (e) => {
+  const tecla = e.target.closest('.caja-tecla[data-cifra]');
+  if (tecla && app.contains(tecla)) {
+    despachar({ tipo: 'CAJA_CIFRA', cifra: tecla.dataset.cifra });
+    return;
+  }
   const boton = e.target.closest('[data-voto], [data-accion]');
   if (!boton || !app.contains(boton)) return;
   const accion = boton.dataset.accion;
@@ -1380,7 +2069,7 @@ app.addEventListener('click', (e) => {
     return;
   }
   if (accion === 'abrir-casos') {
-    abrirCasos();
+    abrirCasos(boton);
     return;
   }
   if (accion === 'cerrar-casos') {
@@ -1389,10 +2078,6 @@ app.addEventListener('click', (e) => {
   }
   if (accion === 'elegir-caso') {
     elegirCaso(Number(boton.dataset.caso));
-    return;
-  }
-  if (accion === 'volver-hoy') {
-    elegirCaso(nHoy);
     return;
   }
   if (accion === 'empezar') {
@@ -1420,14 +2105,14 @@ app.addEventListener('click', (e) => {
     const desde = estado.pantalla;
     despachar({ tipo });
     // Pasada la medianoche con el resultado o las instrucciones abiertos, la portada recarga el día nuevo [D-145].
-    if (tipo === 'VOLVER_PORTADA' && (desde === 'resultado' || desde === 'instrucciones') && hoy() !== fechaCarga) {
+    if (tipo === 'VOLVER_PORTADA' && ['resultado', 'instrucciones', 'caja'].includes(desde) && hoy() !== fechaCarga) {
       despachar({ tipo: 'MEDIANOCHE' });
     }
   }
 });
 
 app.addEventListener('change', (e) => {
-  if (e.target.matches('input[name="modo"]')) {
+  if (e.target.matches('input[name="modo"], input[name="modo-caja"]')) {
     despachar({ tipo: 'ELEGIR_MODO', modo: e.target.value });
   } else if (modoPrueba && e.target.id === 'selector-prueba-dia') {
     location.assign('?prueba=1&dia=' + e.target.value);
@@ -1438,6 +2123,10 @@ document.addEventListener('keydown', (e) => {
   // Con Ctrl, Alt o Meta no se trata ninguna tecla del juego (Ctrl+F y Ctrl+K son del navegador).
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   if (fichaAbierta() || casosAbiertos()) return; // con un diálogo abierto no hay atajos (Escape lo cierra de forma nativa)
+  if (estado.pantalla === 'caja') {
+    teclaCaja(e);
+    return;
+  }
   if (estado.pantalla === 'caso' && estado.fase === 'pregunta') {
     const voto = votoDeTecla(estado.reto, e.key, estado.idioma);
     if (voto !== null) despachar({ tipo: 'VOTO', voto });
@@ -1449,6 +2138,67 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// Teclado físico de la caja [15.5.5, DP-136]: cifras (fila y numérico), Retroceso, Enter y N.
+const TECLAS_NEUTRAS = new Set(['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'Escape']);
+
+function teclaCaja(e) {
+  const caja = estado.caja;
+  if (!caja) return;
+  if (caja.animacion !== null) {
+    // Cualquier tecla salta la animación y se consume (no teclea).
+    if (TECLAS_NEUTRAS.has(e.key)) return;
+    e.preventDefault();
+    despachar({ tipo: 'FIN_ANIMACION' });
+    return;
+  }
+  // Teclado numérico con Bloq Num apagado: e.key no es la cifra, pero e.code sí la dice.
+  const numerico = /^Numpad([0-9])$/.exec(e.code ?? '');
+  if (/^[0-9]$/.test(e.key) || numerico) {
+    e.preventDefault();
+    despachar({ tipo: 'CAJA_CIFRA', cifra: /^[0-9]$/.test(e.key) ? e.key : numerico[1] });
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    despachar({ tipo: 'CAJA_BORRAR' });
+  } else if (e.key === 'Enter') {
+    // Sobre un botón (tecla, Notas, Borrar, Volver) o un enlace, Enter hace lo suyo; solo se intercepta
+    // con el foco fuera de los controles (body, la pantalla, el título) o en "Probar código" / "Ver resultado".
+    const foco = document.activeElement;
+    const control = foco?.closest?.('button, a, input, select, textarea, summary, [role="button"]');
+    if (control && !control.matches('[data-accion="caja-probar"], [data-accion="siguiente"]')) return;
+    e.preventDefault();
+    despachar({ tipo: caja.final !== null ? 'SIGUIENTE' : 'CAJA_PROBAR' });
+  } else if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    despachar({ tipo: 'CAJA_NOTAS' });
+  }
+}
+
+// La caja ante cambios de otra pestaña [15.6.3]: si toma mi partida o la termina, paso a ya-jugado;
+// fuera de la partida, solo se actualiza si está jugada o en curso.
+function sincronizarCaja() {
+  const lc = leerCajaConRespaldo(almacenLocal, almacenSesion);
+  if (lc.disponible) datosCaja = lc.datos;
+  const la = leerCajaArchivoConRespaldo(almacenLocal, almacenSesion);
+  if (la.disponible) datosCajaArchivo = la.datos;
+  const p = estado.pantalla;
+  const { caso, jugado, enCurso } = estado.retos.caja;
+  if (!caso || !['caja', 'portada', 'instrucciones'].includes(p)) return;
+  const registro = partidaCajaGuardada(estado.archivo, caso.fecha);
+  if (!registro) return;
+  if (p === 'caja' && estado.reto === 'caja') {
+    const ajena = registro.sesion !== sesionCaja;
+    if (ajena || (registro.estado === 'terminada' && !terminadaCajaAqui)) {
+      despachar({ tipo: 'OTRA_PESTANA', reto: 'caja', enCurso: resumenPartidaCaja(registro) });
+    }
+    return;
+  }
+  if (registro.estado === 'terminada') {
+    if (!jugado) despachar({ tipo: 'OTRA_PESTANA', reto: 'caja' });
+  } else if (JSON.stringify(resumenPartidaCaja(registro)) !== JSON.stringify(enCurso)) {
+    despachar({ tipo: 'OTRA_PESTANA', reto: 'caja', enCurso: resumenPartidaCaja(registro) });
+  }
+}
+
 // Relee el almacén y reacciona, por reto, a lo que haya hecho otra pestaña [D-51, D-99].
 function sincronizar() {
   const lectura = leer(almacenLocal);
@@ -1456,13 +2206,14 @@ function sincronizar() {
   datos = lectura.datos;
   const lecturaArchivo = leerArchivo(almacenLocal);
   if (lecturaArchivo.disponible) datosArchivo = lecturaArchivo.datos;
+  sincronizarCaja();
   const p = estado.pantalla;
   if (p === 'ya-jugado') {
     renderYaJugado();
     return;
   }
-  if (!['cuenta-atras', 'caso', 'portada', 'instrucciones'].includes(p)) return;
-  for (const reto of RETOS) {
+  if (!['cuenta-atras', 'caso', 'caja', 'portada', 'instrucciones'].includes(p)) return;
+  for (const reto of RETOS_PRUEBAS) {
     const actual = estado.retos[reto];
     if (!actual.caso) continue;
     const registro = partidaGuardada(estado.archivo, reto, actual.caso.fecha);
@@ -1516,12 +2267,12 @@ document.addEventListener('visibilitychange', () => {
 
 if (!enMemoria) {
   window.addEventListener('storage', (e) => {
-    if (e.key !== null && e.key !== CLAVE && e.key !== CLAVE_ARCHIVO) return;
+    if (e.key !== null && ![CLAVE, CLAVE_ARCHIVO, CLAVE_CAJA, CLAVE_CAJA_ARCHIVO].includes(e.key)) return;
     sincronizar();
   });
 }
 
-// ---- Lista de casos: dialog#casos [12.5.2] ----
+// ---- Lista de casos de un reto: dialog#casos [16.5.3] ----
 let focoAlCerrarCasos = true;
 
 function casosAbiertos() {
@@ -1549,46 +2300,70 @@ function situacionDeFila(fila, reto) {
   return { situacion, aciertos: lista.aciertos };
 }
 
+// Estado de la caja en una fila [15.7.5]: lo guardado manda; sin partida, si ese día tiene caja.
+function textoCajaFila(fila) {
+  const dia = datosCaja?.partidas?.[fila.fecha] ?? null;
+  const archivo = datosCajaArchivo?.partidas?.[fila.fecha] ?? null;
+  const lista = estadoEnListaCaja(dia, archivo);
+  let situacion = lista.situacion;
+  if (situacion === 'pendiente' && fila.caja === false) situacion = 'sin-caso';
+  const c = t().casos;
+  let texto;
+  if (situacion === 'jugado') {
+    texto = rellenar(lista.final === 'abierta' ? c.estado_caja_abierta : c.estado_caja_bloqueada, { usados: lista.usados, max: lista.max });
+  } else {
+    texto = textoEstadoLista(situacion, null);
+  }
+  return { situacion, texto };
+}
+
 function crearFila(fila) {
+  const reto = estado.reto;
+  const deCaja = reto === 'caja';
   const li = document.createElement('li');
   const boton = document.createElement('button');
   boton.type = 'button';
   boton.className = 'caso-fila';
   boton.dataset.accion = 'elegir-caso';
   boton.dataset.caso = String(fila.n);
-  if (fila.n === (nPedido ?? nHoy)) boton.setAttribute('aria-current', 'true');
+  if (fila.n === (pedido?.n ?? nHoyDe(reto))) boton.setAttribute('aria-current', 'true');
   const cabecera = crearSpan('caso-fila-cabecera', undefined, false);
-  cabecera.append(crearSpan('caso-fila-numero', rellenar(t().portada.etiqueta_caso, { n: fila.n }), false));
+  const numero = deCaja ? rellenar(t().caja.caso, { n: fila.n }) : rellenar(t().portada.etiqueta_caso, { n: fila.n });
+  cabecera.append(crearSpan('caso-fila-numero', numero, false));
   if (fila.hoy) cabecera.append(crearSpan('caso-fila-hoy', t().casos.hoy, false));
   cabecera.append(crearSpan('caso-fila-fecha', formatearFecha(fila.fecha, estado.idioma), false));
-  const tema = crearSpan('caso-fila-tema', fila.tema?.[estado.idioma] ?? '', false);
-  if (!fila.tema) tema.hidden = true;
+  const tema = crearSpan('caso-fila-tema', deCaja ? '' : (fila.tema?.[estado.idioma] ?? ''), false);
+  if (deCaja || !fila.tema) tema.hidden = true;
   const estados = crearSpan('caso-fila-estados', undefined, false);
-  for (const reto of RETOS) {
-    const { situacion, aciertos } = situacionDeFila(fila, reto);
-    const span = crearSpan(
-      'caso-fila-estado',
-      rellenar(t().casos.estado_reto, { reto: nombreReto(reto), estado: textoEstadoLista(situacion, aciertos) }),
-      false
-    );
-    span.dataset.retoFila = reto;
-    span.dataset.situacion = situacion;
-    estados.append(span);
+  let situacion;
+  let textoEstado;
+  if (deCaja) {
+    ({ situacion, texto: textoEstado } = textoCajaFila(fila));
+  } else {
+    const s = situacionDeFila(fila, reto);
+    situacion = s.situacion;
+    textoEstado = textoEstadoLista(s.situacion, s.aciertos);
   }
+  const span = crearSpan('caso-fila-estado', rellenar(t().casos.estado_reto, { reto: nombreReto(reto), estado: textoEstado }), false);
+  span.dataset.retoFila = reto;
+  span.dataset.situacion = situacion;
+  estados.append(span);
   boton.append(cabecera, tema, estados);
   li.append(boton);
   return li;
 }
 
-// Lista pequeña bajo el botón, alineada a su borde derecho (ancho >= 600 y alto >= 500), u hoja inferior [14.1.3, R22].
+// Lista pequeña anclada al botón que la abrió (borde derecho, debajo; ancho >= 600 y alto >= 500), u hoja inferior [R22].
 // Se llama con el diálogo ya abierto, para medir su ancho.
 function posicionarCasos() {
   const dialogo = $('casos');
-  if (window.innerWidth >= 600 && window.innerHeight >= 500) {
-    const rect = $('portada-dia-boton').getBoundingClientRect();
+  if (window.innerWidth >= 600 && window.innerHeight >= 500 && botonCasos) {
+    const rect = botonCasos.getBoundingClientRect();
     const ancho = dialogo.getBoundingClientRect().width || Math.min(448, window.innerWidth - 32);
     const izquierda = Math.max(16, Math.min(rect.right - ancho, window.innerWidth - ancho - 16));
-    dialogo.style.setProperty('--casos-arriba', `${Math.round(rect.bottom + 4)}px`);
+    // Si no cabe debajo del botón, sube lo justo para caber entera.
+    const arriba = rect.bottom + 4 + 240 <= window.innerHeight ? rect.bottom + 4 : Math.max(16, window.innerHeight - 256);
+    dialogo.style.setProperty('--casos-arriba', `${Math.round(arriba)}px`);
     dialogo.style.setProperty('--casos-izquierda', `${Math.round(izquierda)}px`);
   } else {
     dialogo.style.removeProperty('--casos-arriba');
@@ -1596,33 +2371,43 @@ function posicionarCasos() {
   }
 }
 
-function abrirCasos() {
-  if (estado.pantalla !== 'portada' || modoPrueba || casosAbiertos() || !calendario) return;
-  const filas = listaDeCasos({ calendario, afirmaciones: mesCargado, nHoy });
+function abrirCasos(boton) {
+  if (!PANTALLAS_CASOS.includes(estado.pantalla) || modoPrueba || casosAbiertos() || !calendario) return;
+  const reto = estado.reto;
+  const deCaja = reto === 'caja';
+  const filas = deCaja
+    ? listaDeCajas({ caja: cajaMesCargado, nHoy: nHoyCaja })
+    : listaDeCasos({ calendario, afirmaciones: mesCargado, nHoy: nHoyCasos });
+  botonCasos = boton ?? null;
+  $('casos').dataset.reto = reto;
+  poner('casos-titulo', deCaja ? t().casos.titulo_caja : t().casos.titulo);
+  poner('casos-vacia', deCaja ? t().casos.vacia_caja : t().casos.vacia);
   $('casos-lista').replaceChildren(...filas.map(crearFila));
   $('casos-vacia').hidden = filas.length > 1;
   $('casos').showModal();
   posicionarCasos();
-  $('portada-dia-boton').setAttribute('aria-expanded', 'true');
+  botonCasos?.setAttribute('aria-expanded', 'true');
   ponerFoco($('casos-lista').querySelector('[aria-current]') ?? $('casos-lista').querySelector('.caso-fila'));
 }
 
-// conFoco: devolver el foco a la etiqueta; false cuando cambia el contexto (lo pone la pantalla nueva).
+// conFoco: devolver el foco al botón que la abrió; false cuando cambia el contexto (lo pone la pantalla nueva).
 function cerrarCasos(conFoco = true) {
   focoAlCerrarCasos = conFoco;
   if (casosAbiertos()) $('casos').close();
 }
 
 $('casos').addEventListener('close', () => {
-  $('portada-dia-boton').setAttribute('aria-expanded', 'false');
+  const opener = botonCasos;
+  botonCasos = null;
+  opener?.setAttribute('aria-expanded', 'false');
   $('casos-lista').replaceChildren();
   const conFoco = focoAlCerrarCasos;
   focoAlCerrarCasos = true;
-  if (conFoco && estado.pantalla === 'portada') {
-    ponerFoco($('portada-dia-boton'));
+  if (conFoco && opener && PANTALLAS_CASOS.includes(estado.pantalla)) {
+    ponerFoco(opener);
     // WebKit aún trata el fondo como inerte durante el evento close: se repite en el siguiente fotograma.
     requestAnimationFrame(() => {
-      if (!casosAbiertos() && estado.pantalla === 'portada' && document.activeElement === document.body) ponerFoco($('portada-dia-boton'));
+      if (!casosAbiertos() && document.activeElement === document.body) ponerFoco(opener);
     });
   }
 });
@@ -1650,51 +2435,54 @@ window.addEventListener('resize', () => {
   if (casosAbiertos()) posicionarCasos();
 });
 
-// Elegir un caso de la lista o volver a hoy (n === nHoy) [12.4, 12.9].
+// Elegir un caso de la lista del reto abierto o volver a hoy (n >= nHoy de su serie) [16.3.4, 12.9].
 function elegirCaso(n) {
-  if (estado.pantalla !== 'portada' || !Number.isInteger(n) || n < 1) return;
-  const destino = nHoy !== null && n >= nHoy ? null : n;
-  if (destino === nPedido) {
+  if (!PANTALLAS_CASOS.includes(estado.pantalla) || !Number.isInteger(n) || n < 1) return;
+  const reto = estado.reto;
+  const nHoySerie = nHoyDe(reto);
+  const destino = nHoySerie !== null && n >= nHoySerie ? null : { reto, n };
+  if (mismoPedido(destino, pedido)) {
     cerrarCasos(true); // ya es el caso cargado
     return;
   }
   cerrarCasos(false);
   if (destino === null) historia('replaceState', null);
-  else historia(nPedido === null ? 'pushState' : 'replaceState', destino);
-  nPedido = destino;
-  despachar({ tipo: 'ELEGIR_CASO', n: destino });
+  else historia(pedido === null ? 'pushState' : 'replaceState', destino);
+  pedido = destino;
+  abrir = reto;
+  despachar({ tipo: 'ELEGIR_CASO', reto, n: destino?.n ?? null });
 }
 
 // Atrás y Adelante [12.9]: vuelve a hoy o al caso de la entrada, sin recargar la página.
 window.addEventListener('popstate', (ev) => {
   if (modoPrueba) return;
   const p = estado.pantalla;
-  const enPartida = ['cuenta-atras', 'caso', 'cargando'].includes(p) || (p === 'error' && estado.error === 'imagenes');
+  const enPartida = ['cuenta-atras', 'caso', 'caja', 'cargando'].includes(p) || (p === 'error' && estado.error === 'imagenes');
   if (enPartida) {
     // La partida en curso no se abandona: se restaura la dirección del caso cargado.
-    historia('pushState', nPedido);
+    historia('pushState', pedido);
     return;
   }
-  const delEstado = ev.state?.caso;
-  const valido = (n) => Number.isInteger(n) && n >= 1 && nHoy !== null && n < nHoy;
-  const destino = valido(delEstado) ? delEstado : casoPedido(location.search, nHoy);
-  // Deja la dirección en el idioma activo y sin ?caso= erróneo.
+  const st = ev.state;
+  const deEstado = st && typeof st.reto === 'string' && Number.isInteger(st.caso) ? { reto: st.reto, n: st.caso } : null;
+  const candidato = deEstado ?? leerPedido(location.search);
+  const valido = candidato !== null && pedidoValido(candidato, nHoyDe(candidato.reto));
+  const destino = valido ? candidato : null;
+  // Deja la dirección en el idioma activo y sin reto ni caso erróneos.
   const url = direccion(destino);
   if (url !== location.href) {
     try {
-      history.replaceState({ caso: destino }, '', url);
+      history.replaceState({ reto: destino?.reto ?? null, caso: destino?.n ?? null }, '', url);
     } catch {
       // sin historial
     }
   }
-  if (destino === nPedido) return;
+  if (mismoPedido(destino, pedido)) return;
   cerrarCasos(false);
-  nPedido = destino;
-  if (p === 'portada') despachar({ tipo: 'ELEGIR_CASO', n: destino });
-  else if (p === 'resultado' || p === 'instrucciones' || p === 'ya-jugado') {
-    despachar({ tipo: 'VOLVER_PORTADA' });
-    despachar({ tipo: 'ELEGIR_CASO', n: destino });
-  } else if (p === 'error') despachar({ tipo: 'REINTENTAR' });
+  pedido = destino;
+  abrir = null; // con un pedido, cargarDia abre su reto; sin él, la portada de hoy
+  if (p === 'portada' || PANTALLAS_CASOS.includes(p)) despachar({ tipo: 'ELEGIR_CASO', reto: destino?.reto ?? estado.reto, n: destino?.n ?? null });
+  else if (p === 'error') despachar({ tipo: 'REINTENTAR' });
   else if (p === 'iniciando') cargarDia();
   else despachar({ tipo: 'MEDIANOCHE' });
 });
@@ -1771,6 +2559,9 @@ function arrancar() {
   datos = lectura.datos;
   marcarAlmacen(lectura.disponible);
   datosArchivo = leerArchivoConRespaldo(almacenLocal, almacenSesion).datos;
+  datosCaja = leerCajaConRespaldo(almacenLocal, almacenSesion).datos;
+  datosCajaArchivo = leerCajaArchivoConRespaldo(almacenLocal, almacenSesion).datos;
+  sesionCaja = sesionAleatoria();
   // Manda la dirección (<html lang> lo pone el generador) [10.3, 10.4.4]. Visitar una dirección no cambia la preferencia.
   const idiomaPagina = idiomaValido(document.documentElement.lang) ? document.documentElement.lang : 'en';
   const lang = decidirLangEnPagina({ idiomaPagina, search: location.search, href: location.href });
@@ -1787,11 +2578,10 @@ function arrancar() {
     }
   }
   const idioma = idiomaPagina;
-  // ?caso=N provisional: cargarDia lo valida contra el día de hoy [12.6.5]. En modo prueba se ignora.
-  const pedido = new URLSearchParams(location.search).get('caso');
-  nPedido = !modoPrueba && pedido !== null && /^[1-9]\d{0,5}$/.test(pedido) ? Number(pedido) : null;
+  // ?reto=R&caso=N provisional: cargarDia lo valida contra el día de hoy [16.3.1]. En modo prueba se ignora.
+  pedido = modoPrueba ? null : leerPedido(location.search);
   // estadoInicial valida modo, reto e idioma y usa los de por defecto si no valen.
-  estado = estadoInicial({ modo: datos.ajustes.modo, reto: datos.ajustes.reto, idioma });
+  estado = estadoInicial({ modo: datos.ajustes.modo, modoCaja: datosCaja.ajustes.modo, reto: datos.ajustes.reto, idioma });
   // Los textos se pintan antes de mostrar ninguna pantalla: nunca se ven los del otro idioma.
   aplicarIdioma();
   app.dataset.modo = estado.modo;

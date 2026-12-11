@@ -8,7 +8,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { TEXTOS, RUTAS } from '../js/textos.js';
-import { IDIOMAS, ZONA_JUEGO, ofuscar, ofuscarFicha, ofuscarAfirmacion, ofuscarAclaracion, desofuscar, desofuscarFicha, desofuscarAfirmacion, desofuscarAclaracion } from '../js/diario.js';
+import { ofuscarCodigo, desofuscarCodigo } from '../js/caja.js';
+import { IDIOMAS, ZONA_JUEGO, mesDeNumero, mesDeReto, ofuscar, ofuscarFicha, ofuscarAfirmacion, ofuscarAclaracion, desofuscar, desofuscarFicha, desofuscarAfirmacion, desofuscarAclaracion } from '../js/diario.js';
 import {
   DOMINIO,
   CORREO,
@@ -22,6 +23,7 @@ import {
   rutaExceptuada,
   palabraProhibidaEnRuta,
   ruta,
+  escaparHtml,
   prefijo,
   relativa,
   ultimoDiaArchivable,
@@ -54,6 +56,8 @@ const TEMAS = [
   ['Foxtrot', 'Fox tres'],
   ['Golf', 'Golfo']
 ];
+// Más allá de los 7 temas fijos (calendarios largos, criterio 453): "Theme N" / "Tema N".
+const temaDe = (n) => (TEMAS[n - 1] ? { en: TEMAS[n - 1][0], es: TEMAS[n - 1][1] } : { en: `Theme ${n}`, es: `Tema ${n}` });
 const idDe = (n, i) => `c${n}x${i}0q${n}${i}`.slice(0, 10).padEnd(10, 'z');
 const GEN = [1, 0, 0, 1, 0];
 
@@ -62,7 +66,7 @@ function diaImagenes(n, gen = GEN) {
   const texto = (g, i, idioma) => (g ? `SECRETOPROMPT-${idioma}-${n}-${i}` : TEXTOS[idioma].fichas.autentica);
   return {
     n,
-    tema: { en: TEMAS[n - 1][0], es: TEMAS[n - 1][1] },
+    tema: temaDe(n),
     pruebas: gen.map((_, i) => idDe(n, i)),
     clave,
     fichas: Object.fromEntries(IDIOMAS.map((idioma) => [idioma, gen.map((g, i) => ofuscarFicha(texto(g, i, idioma), clave, n, i, CERO, idioma))]))
@@ -75,7 +79,7 @@ function diaFacts(n, fakes = [0, 1, 0, 0, 1]) {
   const verdad = (i, idioma) => `SECRETOTRUTH-${idioma}-${n}-${i}`;
   return {
     n,
-    tema: { en: TEMAS[n - 1][0], es: TEMAS[n - 1][1] },
+    tema: temaDe(n),
     clave,
     textos: Object.fromEntries(IDIOMAS.map((idioma) => [idioma, fakes.map((_, i) => ofuscarAfirmacion(claim(i, idioma), clave, n, i, CERO, idioma))])),
     fichas: Object.fromEntries(
@@ -87,13 +91,41 @@ function diaFacts(n, fakes = [0, 1, 0, 0, 1]) {
   };
 }
 
-function entradas({ lanzamiento = LANZAMIENTO, nDias = 7, soloImagenes = [], soloFacts = [], genPorDia = {} } = {}) {
+// Códigos de prueba de La caja fuerte [3.4b] (nunca los del repositorio): dos por día, de 4 y de 5 cifras distintas,
+// sin relación entre ellos ni coincidencias con las demás pruebas.
+const CODIGOS = [
+  ['7395', '48213'],
+  ['5810', '90571'],
+  ['9462', '36148'],
+  ['1857', '71926'],
+  ['6203', '25839'],
+  ['3749', '64017'],
+  ['8516', '83592'],
+  ['2680', '07246']
+];
+const codigoPrueba = (n) => ({ c4: CODIGOS[n - 1][0], c5: CODIGOS[n - 1][1] });
+
+// data/caja/ de prueba (v3): un objeto por mes, con las cajas de `ns` (números de caja) y los dos códigos que dé `codigoDe`.
+function cajasDe(ns, codigoDe) {
+  const porMes = new Map();
+  for (const n of ns) {
+    const mes = mesDeReto('caja', n);
+    if (!porMes.has(mes)) porMes.set(mes, []);
+    const clave = `Clave${String(n).padStart(3, '0')}`;
+    const { c4, c5 } = codigoDe(n);
+    porMes.get(mes).push({ n, clave, bloque4: ofuscarCodigo(c4, clave, n, CERO), bloque5: ofuscarCodigo(c5, clave, n, CERO) });
+  }
+  return [...porMes].map(([mes, dias]) => ({ version: 3, mes, dias }));
+}
+
+function entradas({ lanzamiento = LANZAMIENTO, nDias = 7, soloImagenes = [], soloFacts = [], genPorDia = {}, cajasN = [1, 2, 3, 4, 5, 6, 7, 8], codigoDe = codigoPrueba } = {}) {
   const dias = Array.from({ length: nDias }, (_, k) => k + 1);
   return {
     ...ENTRADAS_REPO,
     adsense: { editor: null },
     calendario: { version: 5, lanzamiento, dias: dias.filter((n) => !soloFacts.includes(n)).map((n) => diaImagenes(n, genPorDia[n])) },
-    meses: [{ version: 2, mes: '2026-12', dias: dias.filter((n) => !soloImagenes.includes(n)).map((n) => diaFacts(n)) }]
+    meses: [{ version: 2, mes: '2026-12', dias: dias.filter((n) => !soloImagenes.includes(n)).map((n) => diaFacts(n)) }],
+    cajas: cajasDe(cajasN, codigoDe)
   };
 }
 
@@ -217,7 +249,7 @@ test('303 determinista: mismas entradas y mismo ahora, mismo Map; LF, sin BOM, s
 });
 
 test('313 sin lanzamiento: sin páginas de día, índice vacío con noindex, fuera del sitemap y {{ejemplos}} desaparece', () => {
-  const mapa = generarSitio({ entradas: entradas({ lanzamiento: null }), ahoraMs: ms('2030-01-01T00:00:00Z') });
+  const mapa = generarSitio({ entradas: entradas({ lanzamiento: null, cajasN: [] }), ahoraMs: ms('2030-01-01T00:00:00Z') });
   assert.deepEqual(diasArchivables({ calendario: { lanzamiento: null, dias: [{ n: 1 }] }, meses: [], ahoraMs: ms('2030-01-01T00:00:00Z') }), []);
   assert.ok(![...mapa.keys()].some((r) => /case-\d|caso-\d/.test(r)));
   for (const [idioma, r] of [['en', 'en/archive/index.html'], ['es', 'es/archivo/index.html']]) {
@@ -244,13 +276,15 @@ test('351 solo se archivan los días terminados en hora de España; nada de los 
     bit: espia('bit', desofuscar),
     ficha: espia('ficha', desofuscarFicha),
     afirmacion: espia('afirmacion', desofuscarAfirmacion),
-    aclaracion: espia('aclaracion', desofuscarAclaracion)
+    aclaracion: espia('aclaracion', desofuscarAclaracion),
+    codigo: espia('codigo', desofuscarCodigo)
   };
   const dias = (iso) => diasArchivables({ calendario: e.calendario, meses: e.meses, ahoraMs: ms(iso) }).map((d) => d.n);
   assert.deepEqual(dias('2026-12-03T22:59:59Z'), [1, 2]); // 23:59:59 del día 3 en Madrid (ya día 4 en Tokio)
   assert.deepEqual(dias('2026-12-03T23:00:00Z'), [1, 2, 3]); // aún día 3 en Nueva York
   const mapa = generarSitio({ entradas: e, ahoraMs: ms('2026-12-03T22:59:59Z'), desofuscadores });
   assert.deepEqual([...new Set(llamadas.map((l) => l[1]))].sort(), [1, 2]);
+  assert.ok(!llamadas.some((l) => l[0] === 'codigo'), 'la caja no se descifra hoy (aún no hay cajas terminadas)');
   const dias2 = [...mapa.keys()].filter((r) => /case-\d+\/index|caso-\d+\/index/.test(r));
   assert.deepEqual(dias2.sort(), ['en/archive/case-1/index.html', 'en/archive/case-2/index.html', 'es/archivo/caso-1/index.html', 'es/archivo/caso-2/index.html']);
   const texto = todo(mapa);
@@ -607,6 +641,8 @@ function raizPrueba(e) {
   fs.writeFileSync(path.join(raiz, 'herramientas/adsense.json'), JSON.stringify({ version: 1, editor: null }));
   fs.writeFileSync(path.join(raiz, 'data/calendario.json'), JSON.stringify(e.calendario));
   for (const m of e.meses) fs.writeFileSync(path.join(raiz, `data/facts/${m.mes}.json`), JSON.stringify(m));
+  fs.mkdirSync(path.join(raiz, 'data/caja'), { recursive: true });
+  for (const m of e.cajas ?? []) fs.writeFileSync(path.join(raiz, `data/caja/${m.mes}.json`), JSON.stringify(m));
   fs.mkdirSync(path.join(raiz, 'casos'));
   for (const d of e.calendario.dias) for (const id of d.pruebas) fs.writeFileSync(path.join(raiz, 'casos', `${id}.webp`), 'x');
   for (const r of ['en/credits/index.html', 'es/creditos/index.html']) {
@@ -805,4 +841,143 @@ test('avisosMeta: título de más de 60 o descripción fuera de 70-155 es un avi
   assert.match(a[0], /titulo\/index\.html: el título mide 61/);
   assert.match(a[1], /corta\/index\.html: la descripción mide 69/);
   assert.match(a[2], /larga\/index\.html: la descripción mide 156/);
+});
+
+// ---------- La caja fuerte en el archivo: una sola página (16.9, criterios 489 y 490) ----------
+
+const PAGINAS_CAJA = { en: 'en/archive/safe/index.html', es: 'es/archivo/caja/index.html' };
+const codigosSitio = (mapa, ns) => {
+  const t = todo(mapa);
+  return ns.filter((n) => t.includes(codigoPrueba(n).c4) || t.includes(codigoPrueba(n).c5));
+};
+
+test('489 hoy 2026-12-11: las páginas de la caja existen vacías, con noindex, sin tabla ni códigos y fuera del sitemap', () => {
+  const mapa = generarSitio({ entradas: entradas(), ahoraMs: ms('2026-12-11T11:00:00Z') });
+  const sitemap = html(mapa, 'sitemap.xml');
+  for (const idioma of IDIOMAS) {
+    const T = TEXTOS[idioma];
+    const pagina = html(mapa, PAGINAS_CAJA[idioma]);
+    assert.ok(pagina.includes('<meta name="robots" content="noindex">'));
+    assert.ok(pagina.includes(escaparHtml(T.archivo.caja_vacia)));
+    assert.ok(pagina.includes(escaparHtml(T.archivo.caja_intro)));
+    assert.ok(!pagina.includes('<table') && !pagina.includes('archivo-codigo') && !pagina.includes('data-caja'));
+    assert.ok(!sitemap.includes(ruta(idioma, 'archivo_caja')));
+    assert.ok(pagina.includes(`<title>${escaparHtml(T.seo.titulo_archivo_caja)}`));
+  }
+  assert.deepEqual(codigosSitio(mapa, [1, 2, 3, 4, 5, 6, 7, 8]), []);
+  assert.ok(!todo(mapa).includes('archivo-codigo'));
+});
+
+test('489 las páginas de cada día no llevan caja, archivo-codigo ni resumen; el índice tiene un apartado por juego con el enlace a la caja', () => {
+  const mapa = generarSitio({ entradas: entradas(), ahoraMs: AHORA_DIAS });
+  for (const idioma of IDIOMAS) {
+    const T = TEXTOS[idioma];
+    for (const n of [1, 2, 3, 4]) {
+      const pagina = html(mapa, `${ruta(idioma, 'archivo_dia', n)}index.html`);
+      assert.ok(!pagina.includes('archivo-codigo') && !pagina.includes(escaparHtml(T.portada.reto_caja)));
+      assert.ok(!pagina.includes(escaparHtml(T.archivo.resumen_caja.split('{codigo4}')[0])));
+    }
+    const indice = html(mapa, `${ruta(idioma, 'archivo')}index.html`);
+    assert.ok(indice.includes('data-serie="casos"') && indice.includes('data-serie="caja"'));
+    assert.ok(indice.includes(escaparHtml(T.archivo.apartado_casos)) && indice.includes(escaparHtml(T.archivo.caja_enlace)));
+    const href = /<section class="archivo-apartado" data-serie="caja">[\s\S]*?<a href="([^"]*)"/.exec(indice)[1];
+    assert.equal(href, idioma === 'en' ? 'safe/' : 'caja/');
+    assert.ok(mapa.has(`${ruta(idioma, 'archivo')}${href}index.html`));
+  }
+});
+
+test('datosDelDia ya no lleva la caja y diasArchivables solo cuenta imágenes y afirmaciones', () => {
+  const e = entradas();
+  assert.equal(Object.hasOwn(datosDelDia({ calendario: e.calendario, meses: e.meses, n: 2 }), 'caja'), false);
+  const cal = { ...e.calendario, dias: [] };
+  assert.deepEqual(diasArchivables({ calendario: cal, meses: [], cajas: e.cajas, ahoraMs: ms('2026-12-20T12:00:00Z') }), []);
+});
+
+test('490 con hoy 2026-12-13 00:30 en Madrid: una fila con la caja 1, indexable y en el sitemap; a las 23:59 del 12-12 aún vacía', () => {
+  const e = entradas();
+  const antes = generarSitio({ entradas: e, ahoraMs: ms('2026-12-12T22:59:00Z') });
+  for (const idioma of IDIOMAS) assert.ok(html(antes, PAGINAS_CAJA[idioma]).includes('noindex'));
+  assert.deepEqual(codigosSitio(antes, [1, 2, 3, 4, 5, 6, 7, 8]), []);
+  const mapa = generarSitio({ entradas: e, ahoraMs: ms('2026-12-12T23:30:00Z') });
+  const sitemap = html(mapa, 'sitemap.xml');
+  for (const idioma of IDIOMAS) {
+    const T = TEXTOS[idioma];
+    const pagina = html(mapa, PAGINAS_CAJA[idioma]);
+    assert.ok(!pagina.includes('noindex'));
+    assert.deepEqual([...pagina.matchAll(/<tr data-caja="(\d+)"/g)].map((m) => m[1]), ['1']);
+    assert.ok(pagina.includes(`<td class="archivo-codigo" data-longitud="4">${codigoPrueba(1).c4}</td><td class="archivo-codigo" data-longitud="5">${codigoPrueba(1).c5}</td>`));
+    assert.ok(pagina.includes(`<time datetime="2026-12-12">`));
+    assert.ok(pagina.includes(`<th scope="row">${escaparHtml(T.archivo.caja_fila.replace('{n}', '1'))}</th>`));
+    assert.ok(sitemap.includes(`<loc>${DOMINIO}${ruta(idioma, 'archivo_caja')}</loc>`));
+    assert.ok(pagina.includes(`hreflang="${idioma === 'en' ? 'es' : 'en'}"`));
+  }
+  assert.deepEqual(codigosSitio(mapa, [2, 3, 4, 5, 6, 7, 8]), []);
+  assert.deepEqual(codigosSitio(mapa, [1]), [1]);
+  // Dos cajas terminadas: la más reciente arriba.
+  const dos = generarSitio({ entradas: e, ahoraMs: ms('2026-12-13T23:30:00Z') });
+  assert.deepEqual([...html(dos, PAGINAS_CAJA.en).matchAll(/<tr data-caja="(\d+)"/g)].map((m) => m[1]), ['2', '1']);
+  // Un bloque que no se descifra es un error, pero solo si la caja ya terminó.
+  const rota = e.cajas.map((m) => ({ ...m, dias: m.dias.map((d) => (d.n === 1 ? { ...d, clave: 'OtraClav' } : d)) }));
+  assert.throws(() => generarSitio({ entradas: { ...e, cajas: rota }, ahoraMs: ms('2026-12-12T23:30:00Z') }), /caja 1/);
+  assert.doesNotThrow(() => generarSitio({ entradas: { ...e, cajas: rota }, ahoraMs: ms('2026-12-12T22:59:00Z') }));
+});
+
+test('con el calendario del 1 al 49 y hoy 2026-12-11 en Madrid: el caso 40 existe, el 41 no, y ninguna página lleva códigos', () => {
+  const e = entradas({ lanzamiento: '2026-11-01', nDias: 49 });
+  const mapa = generarSitio({ entradas: e, ahoraMs: ms('2026-12-11T12:00:00Z') });
+  assert.ok(mapa.has('en/archive/case-40/index.html') && mapa.has('es/archivo/caso-40/index.html'));
+  assert.ok(!mapa.has('en/archive/case-41/index.html') && !mapa.has('es/archivo/caso-41/index.html'));
+  const s = html(mapa, 'sitemap.xml');
+  assert.ok(s.includes('case-40/') && !s.includes('case-41/') && !s.includes('caso-41/'));
+  assert.ok(!todo(mapa).includes('archivo-codigo'));
+  assert.deepEqual(codigosSitio(mapa, [1, 2, 3, 4, 5, 6, 7, 8]), []);
+});
+
+test('469 JSON-LD WebSite del juego y de la raíz con description; títulos y descripciones de los días con la caja', () => {
+  const mapa = generarSitio({ entradas: entradas(), ahoraMs: AHORA_DIAS });
+  const ld = (r) => JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html(mapa, r))[1]);
+  assert.equal(ld('index.html').description, TEXTOS.en.seo.descripcion_raiz);
+  for (const idioma of IDIOMAS) {
+    const T = TEXTOS[idioma];
+    assert.equal(ld(`${idioma}/index.html`).description, T.seo.descripcion_juego);
+    assert.equal(ld(`${idioma}/index.html`)['@type'], 'WebSite');
+    const p = html(mapa, `${ruta(idioma, 'archivo_dia', 1)}index.html`);
+    const desc = T.seo.descripcion_dia.replace('{n}', '1').replace('{tema}', temaDe(1)[idioma]);
+    assert.ok(p.includes(`<meta name="description" content="${escaparHtml(desc)}">`));
+  }
+});
+
+// Sin buscar los códigos reales como texto: una coincidencia casual con una cifra del HTML o del base64
+// haría fallar el test para siempre (los códigos no se regeneran, R68 / 15.10.2). Se comprueba la estructura.
+test('el juego generado y la plantilla no llevan datos de data/caja/, y data/caja/ no lleva los códigos en claro', () => {
+  const dias = ENTRADAS_REPO.cajas.flatMap((m) => m.dias);
+  assert.ok(dias.length > 0);
+  for (const d of dias) {
+    // [3.4b] Cada bloque se descifra con su longitud y con cifras distintas (nunca se imprimen).
+    assert.ok(desofuscarCodigo(d.bloque4, d.clave, d.n, 4) !== null, `día ${d.n}: bloque4`);
+    assert.ok(desofuscarCodigo(d.bloque5, d.clave, d.n, 5) !== null, `día ${d.n}: bloque5`);
+  }
+  const juego = generarSitio({ entradas: ENTRADAS_REPO, ahoraMs: Date.now() });
+  // data/caja/ (v2): solo n, clave, bloque4 y bloque5 (base64) por día; nada de campos con los códigos o el tema.
+  for (const f of fs.readdirSync(path.join(REPO, 'data/caja'))) {
+    const mes = JSON.parse(fs.readFileSync(path.join(REPO, 'data/caja', f), 'utf8'));
+    assert.deepEqual(Object.keys(mes).sort(), ['dias', 'mes', 'version'], `${f}: campos del mes`);
+    for (const d of mes.dias) {
+      assert.deepEqual(Object.keys(d).sort(), ['bloque4', 'bloque5', 'clave', 'n'], `${f}: campos del día ${d.n}`);
+      assert.ok(Number.isInteger(d.n) && typeof d.clave === 'string', `${f}: día ${d.n}`);
+      for (const b of [d.bloque4, d.bloque5]) assert.ok(/^[A-Za-z0-9+/]{86}==$/.test(b), `${f}: bloque del día ${d.n} no mide 88 o no es base64`);
+    }
+  }
+  // El juego y la plantilla: ningún bloque de data/caja/ (88 caracteres, imposible por azar) y los huecos
+  // donde se pinta la partida de la caja llegan vacíos.
+  const bloques = dias.flatMap((d) => [d.bloque4, d.bloque5]);
+  const vacios = ['caja-lcd', 'caja-texto-animacion', 'caja-registro', 'caja-anuncio', 'caja-chip', 'caja-titulo-caso', 'ya-jugado-codigo'];
+  for (const [nombre, h] of [['en/index.html', juego.get('en/index.html')], ['es/index.html', juego.get('es/index.html')], ['plantilla', ENTRADAS_REPO.plantillas.juego]]) {
+    for (const b of bloques) assert.ok(!h.includes(b), `${nombre}: lleva un bloque de data/caja/`);
+    for (const id of vacios) {
+      const m = new RegExp(`<(\\w+)[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</\\1>`).exec(h);
+      assert.ok(m, `${nombre}: falta #${id}`);
+      assert.equal(m[2].replace(/<[^>]*>/g, '').trim(), '', `${nombre}: #${id} no llega vacío`);
+    }
+  }
 });

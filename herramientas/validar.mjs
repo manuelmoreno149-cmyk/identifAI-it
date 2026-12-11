@@ -16,10 +16,17 @@ import {
   diasEntre,
   fechaDelDia,
   fechaMadrid,
+  mesDeNumero,
+  LANZAMIENTOS,
+  mesDeReto,
+  fechaDeReto,
+  numeroDelDia,
   sumarDias,
   validarCalendario
 } from '../js/diario.js';
 import { TEXTOS } from '../js/textos.js';
+import { validarCaja, desofuscarCodigo } from '../js/caja.js';
+import { cajasConDia } from './caja.mjs';
 import {
   contienePalabraProhibida,
   contieneSubcadenaProhibida,
@@ -63,6 +70,8 @@ import {
   comprobarListaBlanca,
   comprobarSitio,
   diasArchivables,
+  escaparHtml,
+  rellenar,
   existentesDeDisco,
   generarSitio,
   leerEntradas,
@@ -109,7 +118,7 @@ function listaDias(n) {
   return `los días ${rango}`;
 }
 
-export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fechaMadrid(new Date()), ahoraMs = Date.now(), git = true } = {}) {
+export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fechaMadrid(new Date()), ahoraMs = Date.now(), git = true, comprobarLanzamientos = true } = {}) {
   const p = (...r) => join(raiz, ...r);
   const errores = [];
   const avisos = [];
@@ -312,6 +321,61 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     aviso(`Fact or Fake: ${a.replace(/^AVISO: /, '').replace(/generadas/g, 'falsas').replace(/auténticas/g, 'verdaderas')}`);
   }
 
+  // ---------- La caja fuerte: data/caja/ [15.2.1, 15.10.2, puntos 1 y 2] ----------
+  // Nunca se escribe un código, una clave ni un bloque en los mensajes.
+
+  const nsCaja = new Set();
+  const mesesCaja = [];
+  const codigosCaja = new Map(); // n → {c4, c5} (los dos se descifran bien): solo para comparar, nunca para mostrar
+  for (const nombre of listar('data/caja').filter((f) => !f.startsWith('.')).sort()) {
+    const ruta = `data/caja/${nombre}`;
+    const m = /^(\d{4}-(?:0[1-9]|1[0-2]))\.json$/.exec(nombre);
+    if (!m) {
+      error(`${ruta}: el nombre debe ser AAAA-MM.json.`);
+      continue;
+    }
+    let obj;
+    try {
+      obj = JSON.parse(leer(ruta));
+    } catch {
+      error(`${ruta}: no es JSON válido.`);
+      continue;
+    }
+    if (obj !== null && typeof obj === 'object' && (obj.version === 1 || obj.version === 2)) {
+      error(`${ruta} es de la versión ${obj.version} (numeración común): ejecuta npm run caja -- --regenerar`);
+      continue;
+    }
+    if (!validarCaja(obj, m[1])) {
+      error(`${ruta}: no tiene la estructura de la versión 3 de La caja fuerte o su mes no coincide con el nombre.`);
+      continue;
+    }
+    mesesCaja.push(m[1]);
+    for (const d of obj.dias) {
+      if (mesDeReto('caja', d.n) !== m[1]) error(`${ruta}: la caja ${d.n} no pertenece a ese mes.`);
+      if (nsCaja.has(d.n)) error(`La caja ${d.n} está en más de un archivo de data/caja/.`);
+      nsCaja.add(d.n);
+      // [3.4b] Cada bloque se descifra a su longitud con todas las cifras distintas (desofuscarCodigo da null si no).
+      const c4 = desofuscarCodigo(d.bloque4, d.clave, d.n, 4);
+      const c5 = desofuscarCodigo(d.bloque5, d.clave, d.n, 5);
+      if (c4 === null) error(`Día ${d.n}: el código de 4 cifras no es válido o repite cifras (${ruta}).`);
+      if (c5 === null) error(`Día ${d.n}: el código de 5 cifras no es válido o repite cifras (${ruta}).`);
+      if (c4 !== null && c5 !== null) codigosCaja.set(d.n, { c4, c5 });
+    }
+  }
+  // [3.4b] Aviso: dos sorteos independientes casi nunca dan el de 4 igual al principio del de 5 (1 de cada 5 040 días).
+  const prefijos = [...codigosCaja.values()].filter(({ c4, c5 }) => c5.startsWith(c4)).length;
+  if (prefijos >= 2) aviso(`${prefijos} días con el código de 4 igual al principio del de 5: comprueba que se generan por separado.`);
+  for (let k = 1; k < mesesCaja.length; k++) {
+    const siguiente = sumarDias(`${mesesCaja[k - 1]}-01`, 31).slice(0, 7);
+    if (mesesCaja[k] !== siguiente) error(`data/caja/: los meses no son consecutivos (${mesesCaja[k - 1]} y ${mesesCaja[k]}).`);
+  }
+  // [16.10.1-3] Las cajas son exactamente cajasConDia y el lanzamiento del calendario coincide con LANZAMIENTOS.
+  if (comprobarLanzamientos && lanzamiento !== null && (lanzamiento !== LANZAMIENTOS.imagenes || lanzamiento !== LANZAMIENTOS.afirmaciones)) error('calendario.lanzamiento no coincide con LANZAMIENTOS (imágenes y afirmaciones) de js/diario.js.');
+  const nsEsperadas = lanzamiento === null ? [] : cajasConDia({ calendario: { lanzamiento, dias }, mesesFacts: [{ dias: diasFact }] });
+  const setEsperadas = new Set(nsEsperadas);
+  for (const n of nsEsperadas) if (!nsCaja.has(n)) error(`Caja ${n} sin crear: ejecuta npm run caja.`);
+  for (const n of [...nsCaja].sort((a, b) => a - b)) if (!setEsperadas.has(n)) error(`La caja ${n} no corresponde a ningún día con caso (ni imágenes ni afirmaciones desde ${LANZAMIENTOS.caja}).`);
+
   // ---------- Archivos publicados ----------
 
   const REQUERIDOS = ['.nojekyll', 'index.html', '404.html', 'robots.txt', 'sitemap.xml', ...Object.values(ARCHIVOS_CREDITOS_REDIRECCION), ...Object.values(ARCHIVOS_CREDITOS)];
@@ -357,7 +421,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     }
   }
   for (const f of [...recorrer('js'), ...recorrer('herramientas')].filter((x) => /\.m?js$/.test(x))) {
-    if (leer(f).includes(FECHA_FIJA_ANTIGUA)) error(`${f}: contiene la fecha fija ${FECHA_FIJA_ANTIGUA}; el lanzamiento vive solo en data/calendario.json [D-95].`);
+    if (leer(f).replace(/export const LANZAMIENTOS = Object\.freeze\(\{[^}]*\}\);/, '').includes(FECHA_FIJA_ANTIGUA)) error(`${f}: contiene la fecha fija ${FECHA_FIJA_ANTIGUA}; el lanzamiento vive solo en data/calendario.json [D-95].`);
   }
 
   // herramientas/adsense.json y ads.txt [13.3, 13.5]
@@ -501,6 +565,73 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       else aviso(msg);
     }
     for (const a of avisosMeta(publicado)) aviso(a);
+
+    // ---------- La caja fuerte en lo publicado [16.9.4, puntos 4 a 6] ----------
+    // Una sola página por idioma con una fila por caja terminada. Nunca se escribe un código en los mensajes.
+    const ultimoCaja = sumarDias(fechaMadrid(ahoraMs), -1);
+    const terminadasCaja = [...codigosCaja.keys()].filter((n) => { const fc = fechaDeReto('caja', n); return fc !== null && fc <= ultimoCaja; }).sort((x, y) => y - x);
+    const noTerminadas = [...codigosCaja].filter(([n]) => !terminadasCaja.includes(n));
+    const publicadosCaja = ['index.html', '404.html', 'sitemap.xml', ...Object.values(ARCHIVOS_CREDITOS_REDIRECCION), ...recorrer('en'), ...recorrer('es')].filter(
+      (f) => /\.(html|xml)$/.test(f) && existsSync(p(f))
+    );
+    // [3.4b] El de 4 cifras solo se busca en el juego, el archivo y el sitemap (en guías y normas salen años de 4 cifras).
+    const buscaCuatro = (f) => /^(?:en|es)\/index\.html$|^(?:en\/archive|es\/archivo)\/|^sitemap\.xml$/.test(f);
+    const conClase = (clases) => clases.split(/\s+/).includes('archivo-codigo');
+    const PAGINAS_CAJA = { en: 'en/archive/safe/index.html', es: 'es/archivo/caja/index.html' };
+    const sitemapCaja = existsSync(p('sitemap.xml')) ? leer('sitemap.xml') : '';
+    for (const f of publicadosCaja) {
+      const t = leer(f);
+      const idiomaCaja = Object.keys(PAGINAS_CAJA).find((i) => PAGINAS_CAJA[i] === f) ?? null;
+      const marcas = [...t.matchAll(/<[a-z0-9]+\b[^>]*\bclass="([^"]*)"[^>]*>/gi)].filter((m) => conClase(m[1]));
+      if (idiomaCaja === null) {
+        if (marcas.length > 0) error(`${f}: lleva el código de La caja fuerte (archivo-codigo) y no es la página de la caja (16.9.4).`);
+      } else {
+        // Punto 5: un tr[data-caja] por caja terminada, descendente, con dos td.archivo-codigo (data-longitud 4 y 5).
+        const filas = [...t.matchAll(/<tr\b[^>]*\bdata-caja="(\d+)"[^>]*>([\s\S]*?)<\/tr>/gi)];
+        const ns = filas.map((m) => Number(m[1]));
+        if (ns.length !== terminadasCaja.length || ns.some((n, i) => n !== terminadasCaja[i])) {
+          error(`${f}: las filas de la caja (${ns.join(', ') || 'ninguna'}) no son exactamente las cajas terminadas (${terminadasCaja.join(', ') || 'ninguna'}), de la más reciente a la más antigua: ejecuta npm run paginas.`);
+        }
+        if (marcas.length !== filas.length * 2) error(`${f}: debe haber exactamente dos td.archivo-codigo por fila (16.9.4).`);
+        for (const [, nf, cuerpo] of filas) {
+          const codigos = codigosCaja.get(Number(nf));
+          const tds = [...cuerpo.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)].filter((m) => /\bclass="[^"]*"/.test(m[1]) && conClase(/\bclass="([^"]*)"/.exec(m[1])[1]));
+          if (codigos === undefined || tds.length !== 2) {
+            error(`${f}: la fila de la caja ${nf} no tiene dos td.archivo-codigo con una caja existente.`);
+            continue;
+          }
+          [['4', codigos.c4], ['5', codigos.c5]].forEach(([longitud, codigo], i) => {
+            const dl = /\bdata-longitud="([^"]*)"/.exec(tds[i][1]);
+            if (dl === null || dl[1] !== longitud) error(`${f}: el código n.º ${i + 1} de la caja ${nf} debe llevar data-longitud="${longitud}".`);
+            else if (tds[i][2].replace(/<[^>]*>/g, '').trim() !== codigo) error(`${f}: el código de ${longitud} cifras de la caja ${nf} no es el de esa caja.`);
+          });
+        }
+        // Vacía ⇔ noindex ⇔ fuera del sitemap.
+        const vacia = filas.length === 0;
+        const noindex = /<meta name="robots" content="noindex">/.test(t);
+        const enSitemap = sitemapCaja.includes(`<loc>https://identifaiit.com/${f.replace(/index\.html$/, '')}</loc>`);
+        if (vacia !== noindex || vacia === enSitemap) error(`${f}: la página de la caja debe ser (vacía ⇔ noindex ⇔ fuera del sitemap) (16.9.2).`);
+      }
+      // Aviso, nunca error: el código de hoy o de un día futuro aparece como número (puede ser una coincidencia).
+      for (const [nf, { c4, c5 }] of noTerminadas) {
+        const comoPalabra = (c) => new RegExp(`(?<![0-9])${c}(?![0-9])`).test(t);
+        if (comoPalabra(c5) || (buscaCuatro(f) && comoPalabra(c4))) {
+          aviso(`${f}: aparece como número el código de la caja ${nf} (hoy o futuro); revisa a mano, puede ser una coincidencia.`);
+        }
+      }
+    }
+    // El sitemap solo enlaza días terminados.
+    for (const m of sitemapCaja.matchAll(/\/(?:en\/archive\/case|es\/archivo\/caso)-(\d+)\//g)) {
+      if (!archivables.has(Number(m[1]))) error(`sitemap.xml: enlaza el caso n.º ${m[1]}, que no ha terminado según la hora de España.`);
+    }
+  }
+
+  // Ningún código de La caja fuerte como literal entre comillas en js/ ni en las plantillas [15.10.2, punto 5].
+  for (const f of [...recorrer('js'), ...recorrer('herramientas/plantillas')].filter((x) => /\.(m?js|html)$/.test(x))) {
+    const t = leer(f);
+    for (const [n, { c4, c5 }] of codigosCaja) {
+      if ([c4, c5].some((codigo) => new RegExp(`(['"\`])${codigo}\\1`).test(t))) error(`${f}: contiene entre comillas el código de La caja fuerte del día ${n} (15.10.2).`);
+    }
   }
 
   // ---------- Git e ignorados (no se lee entrada/) ----------
@@ -680,6 +811,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     `Días de Images: ${dias.length}${dias.length ? (ultimo ? ` (hasta ${ultimo})` : ' (sin fecha de lanzamiento)') : ''}.`
   );
   informe.push(`Días de Fact or Fake: ${diasFact.length}.`);
+  informe.push(`Días de La caja fuerte: ${nsCaja.size}.`);
   if (resumenPeso.global) {
     const kb = (b) => (b / 1024).toFixed(0);
     informe.push(

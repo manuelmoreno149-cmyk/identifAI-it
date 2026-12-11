@@ -39,7 +39,7 @@ test('408. datosTarjeta da exactamente el ejemplo de 14.3.6 (es) y sus equivalen
     paleta: 'normal',
     logo: 'identifAI-it',
     caso: 'CASO N.º 36 · 6 DIC 2026',
-    pestana: 'EXP. 01 · IMÁGENES · MODO EXTREMO',
+    pestana: 'IMÁGENES · MODO EXTREMO',
     tema: 'TEMA: BALONCESTO',
     sello: { titulo: 'CASO CERRADO', estrellas: false, nota: '4/5' },
     frase: 'ESTÁS CERCA DE SER IMBATIBLE',
@@ -48,7 +48,7 @@ test('408. datosTarjeta da exactamente el ejemplo de 14.3.6 (es) y sus equivalen
   });
   const en = datosTarjeta(base('en'));
   assert.equal(en.caso, 'CASE No. 36 · DEC 6, 2026');
-  assert.equal(en.pestana, 'FILE 01 · IMAGES · EXTREME MODE');
+  assert.equal(en.pestana, 'IMAGES · EXTREME MODE');
   assert.equal(en.pie.izquierda, 'STREAK · 5 DAYS');
   assert.equal(en.frase, "YOU'RE CLOSE TO UNBEATABLE");
   assert.equal(en.tema, 'THEME: BASKETBALL');
@@ -113,9 +113,9 @@ test('411. frases por aciertos, polaroids por posición, Fact or Fake sin modo, 
     }
   }
   const fof = datosTarjeta(base('es', { reto: 'afirmaciones', nombreModo: null, tema: null }));
-  assert.equal(fof.pestana, 'EXP. 02 · ¿DATO O BULO?');
+  assert.equal(fof.pestana, '¿DATO O BULO?');
   assert.equal(fof.tema, null);
-  assert.equal(datosTarjeta(base('en', { reto: 'afirmaciones', nombreModo: null })).pestana, 'FILE 02 · FACT OR FAKE');
+  assert.equal(datosTarjeta(base('en', { reto: 'afirmaciones', nombreModo: null })).pestana, 'FACT OR FAKE');
   assert.deepEqual(datosTarjeta(base('es', { resultados: 'A-F-A' })).polaroids, [true, false, false, false, true]);
   for (const resultados of ['AAAA', 'AAXAA', null, 'AAAAAA', undefined, 12345]) {
     assert.throws(() => datosTarjeta(base('es', { resultados })), TypeError, String(resultados));

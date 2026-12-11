@@ -216,76 +216,6 @@
   font-family: var(--fuente-datos);
 }
 
-/* Fila del caso (14.1.3, R8 3.3): etiqueta a la izquierda y "Play past cases ▾" a la derecha.
-   Si no caben juntos, el boton baja a la linea siguiente alineado a la derecha (margin-left: auto).
-   #portada-archivo, siempre en una linea propia debajo. */
-#portada-dia {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--espacio-4);
-  row-gap: 4px;
-  min-width: 0;
-}
-
-/* Etiqueta del caso: no es boton ni enfocable. Solo el tipo va en mayusculas (por CSS);
-   el numero ("No. 40") y el tema se muestran tal cual. El tema puede ir en dos lineas, nunca se recorta. */
-#portada-etiqueta {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--fuente-datos);
-  font-weight: 400;
-  font-size: 0.9375rem;
-  line-height: 1.45;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--color-ambar);
-  overflow-wrap: anywhere;
-}
-
-#portada-etiqueta-tipo {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-texto);
-}
-
-/* El numero, en una etiqueta de papel ligeramente torcida, como la de una caja de pruebas */
-#portada-caso {
-  display: inline-block;
-  padding: 0 var(--espacio-2);
-  white-space: nowrap;
-  color: var(--color-tinta);
-  background: var(--color-papel);
-  border-radius: var(--radio-1);
-  transform: rotate(-1.5deg);
-}
-
-#portada-caso:empty {
-  display: none;
-}
-
-#portada-tema {
-  color: var(--color-ambar);
-}
-
-#portada-tema:not(:empty)::before {
-  content: "\00b7\00a0";
-}
-
-/* Horizontal bajo (640 x 360): la fila del caso, mas apretada (sin bajar del tamano de antes) */
-@media (max-height: 420px) {
-  #portada-dia {
-    row-gap: 0;
-  }
-
-  #portada-etiqueta,
-  #portada-dia-boton {
-    font-size: 0.875rem;
-    line-height: 1.3;
-  }
-}
-
 #selector-prueba-dia {
   flex: 1 1 10rem;
   min-width: 0;
@@ -304,38 +234,56 @@
   outline-color: var(--color-foco);
 }
 
+/* Cuatro expedientes en cuadricula 2x2 SIEMPRE (R8 3.4, 15.7.1), en cualquier tamano */
 .retos {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
-  max-width: 62rem;
-  max-height: 40rem;
+  max-width: 72rem;
+  max-height: 44rem;
   margin-inline: auto;
   margin-block: auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: clamp(12px, 2.4dvh, var(--espacio-5));
+  gap: clamp(12px, 2.4dvh, var(--espacio-5)) clamp(8px, 2vw, var(--espacio-5));
+}
+
+/* Textos largo / corto de la portada: nunca los dos a la vez. Corto por debajo de 600 px de ancho */
+.retos .corto {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .retos .largo {
+    display: none;
+  }
+
+  .retos .corto {
+    display: inline;
+  }
 }
 
 /* Tarjeta de reto: expediente de papel con pestana; toda ella es el boton */
 .reto {
   position: relative;
   min-width: 0;
-  min-height: 0;
+  min-height: var(--tactil-min);
+  /* Vertical compacta (< 600 px): ilustracion arriba (~96 px, cede hasta 40 px), luego los textos.
+     El estado va estampado sobre la ilustracion para no gastar una fila (siempre visible) */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(3.5rem, 1fr) auto auto auto auto auto;
+  grid-template-rows: minmax(40px, 96px) auto auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "ilu"
     "exp"
     "nom"
     "desc"
-    "est"
+    "."
     "abrir";
   align-items: center;
-  row-gap: clamp(2px, 0.7dvh, 6px);
-  padding: clamp(10px, 2dvh, var(--espacio-4));
+  row-gap: clamp(1px, 0.5dvh, 4px);
+  padding: clamp(6px, 1.2dvh, 10px);
   font: inherit;
   text-align: left;
   color: var(--color-tinta);
@@ -504,67 +452,215 @@
   border-color: var(--color-hecho);
 }
 
-.reto-expediente {
+/* Ilustraciones SVG de la caja (el mismo dibujo de la partida, 15.7.0) y del mapa (expediente 04) */
+.reto-ilustracion > svg {
+  position: absolute;
+  inset: 6%;
+  width: 88%;
+  height: 88%;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+
+.ilustracion-lcd {
+  font-family: var(--fuente-datos);
+  font-size: 30px;
+  fill: var(--color-lcd-cifra);
+}
+
+.ilustracion-luz {
+  fill: var(--color-luz-reposo);
+}
+
+/* Expediente 04, desactivado (DP-145): papel algo mas oscuro y sin gris del navegador; el texto mantiene AA
+   (tinta sobre el papel al 88 %: 8:1; tinta suave: 5:1). La ilustracion, apagada, y el sello encima */
+.reto[data-reto-boton="mensaje"]:disabled {
+  opacity: 0.88;
+  filter: none;
+  background-color: var(--color-papel-2);
+}
+
+.reto[data-reto-boton="mensaje"] .reto-ilustracion > svg {
+  opacity: 0.55;
+  filter: grayscale(0.6) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+
+/* "PROXIMAMENTE" se ve una sola vez, en el sello grande: el estado de la tarjeta 04 (aria-describedby)
+   queda solo para lectores de pantalla y no ocupa el hueco del boton */
+.reto[data-reto-boton="mensaje"] .reto-estado {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sello centrado sobre la ilustracion (vertical y horizontal) */
+.reto-sello-proximo {
+  grid-area: ilu;
+  z-index: 2;
+  align-self: center;
+  justify-self: center;
+  margin-top: 0;
+  max-width: 96%;
+  padding: 0.05em 0.4em;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: clamp(0.6875rem, 9cqi, 1.5rem);
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: var(--color-sello);
+  background: rgba(242, 233, 210, 0.94);
+  border: 3px solid var(--color-sello);
+  border-radius: var(--radio-1);
+  box-shadow: inset 0 0 0 1px var(--color-papel), 0 2px 6px rgba(0, 0, 0, 0.5);
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+/* Numero del caso o de la caja (16.4.2): una linea, con elipsis si el tema es largo.
+   Lo rellena main.js; vacio no ocupa sitio, salvo en la tarjeta 04, que reserva la misma linea */
+.reto-numero,
+.reto[data-reto-boton="mensaje"]::before {
   grid-area: exp;
+  min-width: 0;
   font-family: var(--fuente-datos);
   font-size: 0.8125rem;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--color-sello);
 }
 
+.reto[data-reto-boton="mensaje"]::before {
+  content: "\00a0";
+}
+
+.reto-numero:empty {
+  display: none;
+}
+
+/* Caja antes de su numero 1 (D-310): como la tarjeta 04, desactivada y sin foco */
+.reto[data-proxima="si"],
+.reto[data-proxima="si"]:disabled {
+  cursor: default;
+  opacity: 0.88;
+  filter: none;
+  background-color: var(--color-papel-2);
+  pointer-events: none;
+}
+
+.reto[data-proxima="si"] .reto-ilustracion > svg {
+  opacity: 0.55;
+  filter: grayscale(0.6) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+
+.reto[data-proxima="si"] .reto-estado {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  box-shadow: none;
+}
+
+.reto[data-proxima="si"] .reto-abrir {
+  display: none;
+}
+
+.reto-sello-proximo {
+  display: none;
+}
+
+.reto[data-reto-boton="mensaje"] .reto-sello-proximo,
+.reto[data-proxima="si"] .reto-sello-proximo {
+  display: block;
+}
+
+/* El nombre nunca se recorta: puede ir en dos lineas ("Mensaje / interceptado") */
 .reto-nombre {
   grid-area: nom;
+  min-width: 0;
   font-family: var(--fuente-titulos);
   font-weight: 600;
-  font-size: clamp(1.5rem, min(11cqi, 7dvh), 3.25rem);
+  font-size: clamp(1rem, 11.5cqi, 1.5rem);
   line-height: 1.05;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
+  overflow-wrap: break-word;
   color: var(--color-tinta);
 }
 
+/* Descripcion corta: dos lineas como maximo */
 .reto-desc {
   grid-area: desc;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   font-family: var(--fuente-cuerpo);
-  font-size: clamp(0.9375rem, 2dvh, 1.0625rem);
-  line-height: 1.3;
+  font-size: 0.875rem;
+  line-height: 1.25;
   color: var(--color-tinta-suave);
 }
 
+/* Estado: en vertical, estampado al pie de la ilustracion; en horizontal, en la fila de "Open file" */
 .reto-estado {
-  grid-area: est;
+  grid-area: ilu;
+  z-index: 1;
+  align-self: end;
   justify-self: start;
-  min-width: 0;
-  padding: 0 var(--espacio-2);
+  max-width: calc(100% - 8px);
+  margin: 0 0 4px 4px;
+  padding: 0 var(--espacio-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--fuente-datos);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.5;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--color-tinta);
+  background: var(--color-papel);
   border: 1px dashed var(--color-tinta-suave);
   border-radius: var(--radio-1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 .reto-estado:empty {
   display: none;
 }
 
-/* "Open file ->": barra roja de sello en el pie de la tarjeta (decorativa; la tarjeta entera es el boton) */
+/* "Open ->" / "Open file ->": barra roja de sello en el pie de la tarjeta (decorativa; la tarjeta entera es el boton) */
 .reto-abrir {
   grid-area: abrir;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5em;
-  min-height: 2.25rem;
-  margin-top: clamp(2px, 0.6dvh, 6px);
-  padding: 0 var(--espacio-3);
+  gap: 0.4em;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: 0 var(--espacio-2);
   font-family: var(--fuente-titulos);
   font-weight: 600;
-  font-size: 1.0625rem;
-  letter-spacing: 0.08em;
+  font-size: 0.9375rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
   text-transform: uppercase;
   color: var(--color-papel);
   background: var(--color-sello);
@@ -638,61 +734,108 @@
   }
 }
 
-/* Vertical estrecho y bajo, u horizontal bajo: la ilustracion pasa a un lado y la tarjeta se compacta (R8) */
-@media (max-width: 599px) and (max-height: 760px), (orientation: landscape) and (max-height: 480px) {
+/* Horizontal (>= 600 px de ancho, R8 3.4): ilustracion a la izquierda (190 px desde 1280 x 720; nunca mas
+   alta que la tarjeta), a la derecha expediente, nombre, una linea de descripcion y la fila estado + "Open file" */
+@media (min-width: 600px) {
   .reto {
-    grid-template-columns: 6rem minmax(0, 1fr);
-    grid-template-rows: repeat(5, auto);
+    grid-template-columns: clamp(72px, 15vw, 190px) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto auto auto minmax(0, 1fr);
     grid-template-areas:
-      "ilu exp"
-      "ilu nom"
-      "ilu desc"
-      "ilu est"
-      "ilu abrir";
-    align-content: center;
-    column-gap: var(--espacio-3);
-    padding: 10px 12px;
+      "ilu . ."
+      "ilu exp exp"
+      "ilu nom nom"
+      "ilu desc desc"
+      "ilu est abrir"
+      "ilu . .";
+    column-gap: clamp(8px, 1.4vw, var(--espacio-4));
+    row-gap: clamp(2px, 0.6dvh, 6px);
+    padding: clamp(6px, 1.6dvh, var(--espacio-4));
+  }
+
+  .reto-ilustracion {
+    align-self: stretch;
+  }
+
+  .reto-numero,
+  .reto[data-reto-boton="mensaje"]::before {
+    font-size: clamp(0.8125rem, 2.2dvh, 1rem);
+    letter-spacing: 0.06em;
   }
 
   .reto-nombre {
-    font-size: clamp(1.375rem, min(7vw, 5.5dvh), 2rem);
+    font-size: clamp(1.125rem, min(8cqi, 5dvh), 2.25rem);
   }
 
   .reto-desc {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: clamp(0.875rem, 2dvh, 1rem);
+  }
+
+  .reto-estado {
+    grid-area: est;
+    align-self: center;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 var(--espacio-2);
+    font-size: 0.8125rem;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .reto-abrir {
+    justify-self: end;
+    min-height: 2rem;
+    padding: 0 var(--espacio-3);
+    font-size: 1rem;
+  }
+
+  .reto-sello-proximo {
+    align-self: center;
+    margin-top: 0;
+    font-size: clamp(0.625rem, 1.6vw, 1.5rem);
+  }
+
+  .ilustracion-lcd {
+    font-size: 32px;
+  }
+}
+
+/* Tarjeta 04 (sin boton ni estado visibles): su descripcion puede usar dos lineas y el nombre, que va en
+   dos ("MENSAJE / INTERCEPTADO"), es algo menor; asi la descripcion se lee entera sin elipsis */
+@media (min-width: 600px) and (min-height: 421px) {
+  .reto[data-reto-boton="mensaje"] .reto-nombre {
+    font-size: clamp(1.125rem, min(7cqi, 4.4dvh), 2rem);
+  }
+
+  .reto[data-reto-boton="mensaje"] .reto-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+/* Horizontal bajo (640 x 360): la descripcion es lo que cede (R8 3.4); el nombre y el estado, nunca */
+@media (min-width: 600px) and (max-height: 420px) {
+  .reto-desc {
+    display: none;
+  }
+
+  .reto-nombre {
+    font-size: 1.0625rem;
+  }
+
+  .reto-abrir {
+    min-height: 1.75rem;
     font-size: 0.9375rem;
   }
 
-  .reto-abrir {
-    min-height: 2rem;
-    font-size: 1rem;
-  }
-}
-
-/* Tarjetas lado a lado en cuanto caben (tambien en horizontal bajo, aunque sea estrecho) */
-@media (min-width: 600px), (orientation: landscape) and (max-height: 480px) {
-  .retos {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr);
-    max-height: 27rem;
-  }
-}
-
-/* Tarjetas anchas: el estado y "Open file" comparten fila */
-@media (min-width: 900px) and (min-height: 560px) {
-  .reto {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "ilu ilu"
-      "exp exp"
-      "nom nom"
-      "desc desc"
-      "est abrir";
-    column-gap: var(--espacio-3);
-  }
-
-  .reto-abrir {
-    margin-top: 0;
-    padding: 0 var(--espacio-4);
+  .reto-estado {
+    font-size: 0.75rem;
+    line-height: 1.4;
   }
 }
 
@@ -918,8 +1061,9 @@
   border-top: 1px solid rgba(74, 63, 42, 0.5);
 }
 
-/* Titulos de la segunda pagina: METHOD OF INVESTIGATION / HOUSE RULES */
+/* Titulos de la segunda pagina: METHOD OF INVESTIGATION / METHOD OF ENTRY / HOUSE RULES */
 #instrucciones-modos legend,
+#instrucciones-modos-caja legend,
 #instrucciones-reglas h3 {
   padding: 0;
   margin-bottom: clamp(3px, 0.8dvh, 8px);
@@ -933,7 +1077,8 @@
 }
 
 /* Los tres modos son casillas de un formulario: la elegida lleva un aspa roja. Se reparten el alto libre */
-#instrucciones-modos {
+#instrucciones-modos,
+#instrucciones-modos-caja {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -943,8 +1088,26 @@
   gap: clamp(6px, 1.2dvh, 12px);
 }
 
-#instrucciones-modos legend {
+#instrucciones-modos legend,
+#instrucciones-modos-caja legend {
   grid-column: 1 / -1;
+}
+
+/* Ejemplo de pistas de la caja (15.7.2): ficha de muestra con los iconos dibujados */
+#instrucciones-ejemplo-caja {
+  flex: none;
+  padding: 3px 8px;
+  font-size: clamp(0.8125rem, min(3.7vw, 2.1dvh), 0.9375rem);
+  line-height: 1.4; /* [3.4b] lleva delante "Todas las cifras del codigo son distintas." */
+  color: var(--color-tinta);
+  background: var(--color-papel-claro);
+  border: 1px dashed var(--color-tinta-suave);
+  border-radius: var(--radio-1);
+}
+
+#instrucciones-ejemplo-caja .pista-icono {
+  margin-inline: 0.15em 0.1em;
+  box-shadow: 0 0 0 1px var(--color-tinta);
 }
 
 .modo {
@@ -1234,7 +1397,8 @@
     padding-block: 6px;
   }
 
-  #instrucciones-modos {
+  #instrucciones-modos,
+  #instrucciones-modos-caja {
     gap: 5px;
   }
 }
@@ -1310,6 +1474,7 @@
 
   /* Pagina derecha */
   #instrucciones-modos legend,
+  #instrucciones-modos-caja legend,
   #instrucciones-reglas h3 {
     padding-right: 2.5rem;
     font-size: 0.875rem;
@@ -1477,13 +1642,15 @@
   }
 
   #instrucciones-modos legend,
+  #instrucciones-modos-caja legend,
   #instrucciones-reglas h3 {
     margin-bottom: 1px;
     padding-right: 0;
     font-size: 0.6875rem;
   }
 
-  #instrucciones-modos {
+  #instrucciones-modos,
+  #instrucciones-modos-caja {
     gap: 4px;
   }
 
@@ -1649,7 +1816,8 @@
 }
 
 #app[data-reto="imagenes"] [data-reto-nombre="imagenes"],
-#app[data-reto="afirmaciones"] [data-reto-nombre="afirmaciones"] {
+#app[data-reto="afirmaciones"] [data-reto-nombre="afirmaciones"],
+#app[data-reto="caja"] [data-reto-nombre="caja"] {
   display: inline;
 }
 
@@ -3575,6 +3743,11 @@
     grid-template-columns: repeat(2, minmax(8.5rem, 11rem));
   }
 
+  /* "COMPARTIR RESULTADO" rozaba el borde derecho del boton: algo mas de ancho en espanol */
+  :lang(es) #resultado-pie .acciones {
+    grid-template-columns: repeat(2, minmax(8.5rem, 13rem));
+  }
+
   .cifra-valor {
     font-size: 1.25rem;
   }
@@ -3848,7 +4021,26 @@
 
 /* ---------- Casos anteriores (spec 12.5 y 14.1): boton "Play past cases ▾", aviso de archivo y lista (R22) ---------- */
 /* Secundario y discreto: borde discontinuo ambar, fondo transparente; no compite con las tarjetas */
-#portada-dia-boton {
+/* Desplegable de las instrucciones "Caso n.º X ▾" / "Caja n.º N ▾" (16.5.1), arriba a la derecha,
+   a la altura de la pestana de la carpeta */
+.carpeta-fila {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.carpeta-fila .carpeta-pestana {
+  flex: 0 1 auto;
+  align-self: flex-end;
+  min-width: 0;
+}
+
+.boton-casos {
+  position: relative;
+  margin-bottom: 4px;
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-2);
@@ -3864,83 +4056,97 @@
   color: var(--color-ambar);
   text-align: left;
   background: transparent;
-  border: 1px dashed var(--color-ambar);
+  border: 1px solid var(--color-ambar);
   border-radius: var(--radio-2);
   cursor: pointer;
 }
 
-#portada-dia-boton .boton-texto {
+.boton-casos[hidden] {
+  display: none !important;
+}
+
+.boton-casos .boton-texto {
   min-width: 0;
+  white-space: nowrap;
 }
 
 @media (hover: hover) {
-  #portada-dia-boton:hover {
+  .boton-casos:hover {
     color: var(--color-texto);
-    border-style: solid;
     background: var(--color-ambar-suave);
   }
 }
 
-#portada-dia-boton[aria-expanded="true"] {
-  border-style: solid;
+.boton-casos[aria-expanded="true"] {
   background: var(--color-ambar-suave);
 }
 
-.portada-dia-flecha {
+.boton-casos-flecha {
   flex: none;
   width: 0.75rem;
   height: 0.5rem;
-  background: var(--color-ambar);
+  background: currentColor;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   transition: transform var(--duracion-media);
 }
 
-#portada-dia-boton[aria-expanded="true"] .portada-dia-flecha {
+.boton-casos[aria-expanded="true"] .boton-casos-flecha {
   transform: rotate(180deg);
 }
 
-#portada-archivo {
-  flex: 1 0 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0 var(--espacio-3);
-  font-family: var(--fuente-datos);
-  font-size: var(--texto-pequeno);
-  line-height: 1.2;
-  color: var(--color-texto-suave);
-}
-
-#portada-archivo-texto {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.boton-hoy {
-  flex: none;
-  min-width: var(--tactil-min);
-  min-height: var(--tactil-min);
-  padding: 0 var(--espacio-2);
-  font: inherit;
-  font-family: var(--fuente-datos);
-  font-size: var(--texto-pequeno);
-  color: var(--color-ambar);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-
-.boton-hoy:hover {
-  color: var(--color-foco);
-}
-
-@media (min-width: 600px) {
-  #portada-archivo {
-    gap: 0 var(--espacio-4);
+/* Pantallas bajas: 32 px de alto con la zona tactil ampliada, para no empujar el briefing (R19) */
+@media (max-height: 759px) {
+  .boton-casos {
+    min-height: 32px;
+    padding-block: 0;
+    font-size: 0.875rem;
   }
+
+  .boton-casos::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
+  }
+}
+
+/* "Jugar un caso anterior" en resultado y ya jugado: secundario, ocupa toda la fila de acciones */
+.boton-casos-anterior {
+  grid-column: 1 / -1;
+  position: relative;
+  color: var(--color-ambar);
+  background: transparent;
+  border: 1px solid var(--color-ambar);
+}
+
+.boton-casos-anterior[hidden] {
+  display: none !important;
+}
+
+@media (hover: hover) {
+  .boton-casos-anterior:hover {
+    background: var(--color-ambar-suave);
+  }
+}
+
+#pantalla-ya-jugado .acciones {
+  flex-wrap: wrap;
+}
+
+#pantalla-ya-jugado .acciones .boton-casos-anterior {
+  flex: 1 1 100%;
+}
+
+/* Resultado: tercer boton bajo los otros dos, mas bajo (36 px con zona tactil ampliada) */
+#resultado-pie .acciones .boton-casos-anterior {
+  height: 36px;
+  min-height: 36px;
+  font-size: 0.9375rem;
+}
+
+#resultado-pie .acciones .boton-casos-anterior::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 
 /* Nota de archivo en resultado y ya jugado */
@@ -3954,6 +4160,12 @@
 
 #ya-jugado-archivo {
   color: var(--color-tinta-suave);
+}
+
+/* En el resultado de un caso anterior es lo unico visible del bloque de cifras: ocupa todas sus
+   columnas (antes quedaba en una columna estrecha, en siete lineas a 640 x 360) */
+#resultado-archivo {
+  grid-column: 1 / -1;
 }
 
 /* Lista de casos: hoja inferior por defecto (< 600 px o < 500 px de alto) */
@@ -4207,8 +4419,1377 @@
     transition: none;
   }
 
-  .portada-dia-flecha {
+  .boton-casos-flecha {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   La caja fuerte (15.7): dibujo unico, pantalla `caja` (R23), animaciones y resultado
+   Estados SIEMPRE por atributos: #pantalla-caja[data-animacion|data-final|data-notas],
+   .caja-fila[data-fila|data-pendiente], .caja-tecla[data-nota]
+   ========================================================================== */
+
+/* Contenedor de los <symbol>: no ocupa sitio */
+.solo-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Iconos de las pistas dibujados con CSS (D-165): ● relleno, ◐ mitad izquierda, ○ anillo */
+.pista-icono {
+  display: inline-block;
+  flex: none;
+  width: 0.85em;
+  height: 0.85em;
+  vertical-align: -0.1em;
+  border: 2px solid var(--color-pista-ausente);
+  border-radius: 50%;
+  background: transparent;
+}
+
+[data-pista="exacta"] > .pista-icono,
+.pista-icono[data-pista="exacta"] {
+  background: var(--color-pista-exacta);
+  border-color: var(--color-pista-exacta);
+}
+
+[data-pista="desplazada"] > .pista-icono,
+.pista-icono[data-pista="desplazada"] {
+  background: linear-gradient(90deg, var(--color-pista-desplazada) 50%, transparent 50%);
+  border-color: var(--color-pista-desplazada);
+}
+
+[data-pista="ausente"] > .pista-icono,
+.pista-icono[data-pista="ausente"] {
+  background: transparent;
+  border-color: var(--color-pista-ausente);
+}
+
+.pista {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Pantalla de la partida: movil por defecto (una columna, R23) ---------- */
+#pantalla-caja:not([hidden]) {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "cab"
+    "esc"
+    "pan";
+  gap: 4px;
+  padding-block: 6px;
+}
+
+/* Destellos de sirena (solo en la bloqueada): detras de todo, sin recibir toques. Fijos a la ventana
+   (no a la columna de 72rem): cubren todo el fondo en pantallas anchas */
+.caja-sirena {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 0%, var(--color-sirena), transparent 70%),
+    radial-gradient(ellipse 90% 55% at 50% 100%, rgba(155, 28, 28, 0.85), transparent 70%);
+}
+
+/* Cabecera: volver | "LA CAJA FUERTE · Caso N.º 41" / chip "Normal · intento 4/8" */
+.caja-cabecera {
+  grid-area: cab;
+  position: relative;
+  z-index: 2; /* por encima de la puerta en perspectiva durante la animacion de abierta */
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "volver titulo"
+    "volver chip";
+  align-items: center;
+  column-gap: var(--espacio-3);
+  row-gap: 2px;
+}
+
+.caja-cabecera .boton-volver {
+  grid-area: volver;
+  justify-content: center;
+  min-width: var(--tactil-min);
+}
+
+#caja-titulo {
+  grid-area: titulo;
+  min-width: 0;
+  font-size: clamp(1rem, 4.4vw, 1.375rem);
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--color-papel);
+}
+
+#caja-titulo-reto {
+  text-transform: uppercase;
+}
+
+#caja-titulo-caso {
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 0.875em;
+  color: var(--color-ambar);
+}
+
+#caja-chip {
+  grid-area: chip;
+  justify-self: start;
+  max-width: 100%;
+  padding: 0 0.6em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--fuente-datos);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-ambar);
+  border: 1px solid var(--color-ambar);
+  border-radius: 999px;
+}
+
+#caja-chip:empty {
+  visibility: hidden;
+}
+
+/* En el movil, "volver" solo con la flecha (el texto sigue para lectores de pantalla) */
+@media (max-width: 599px) {
+  .caja-cabecera .boton-volver {
+    padding: 0 var(--espacio-2);
+  }
+
+  .caja-cabecera .boton-volver .boton-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Escena: caja pequena + LCD grande al lado, texto de la animacion y leyenda */
+#caja-escena {
+  grid-area: esc;
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "dib lcd"
+    "dib txt"
+    "ley ley";
+  align-items: center;
+  column-gap: var(--espacio-3);
+  row-gap: 2px;
+}
+
+/* El dibujo: cuerpo (interior) detras y puerta (la cara con teclado y manivela) delante, del mismo tamano */
+.caja-dibujo {
+  --ancho-caja: clamp(56px, 10dvh, 84px);
+  grid-area: dib;
+  position: relative;
+  width: var(--ancho-caja);
+  aspect-ratio: 300 / 340;
+  justify-self: center;
+  container-type: inline-size;
+}
+
+.caja-cuerpo,
+.caja-puerta,
+.caja-puerta svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.caja-cuerpo {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+}
+
+.caja-puerta {
+  transform-origin: left center;
+  transform: perspective(900px) rotateY(0deg);
+  backface-visibility: visible;
+}
+
+.caja-tesoro {
+  opacity: 0;
+}
+
+.caja-lcd-dibujo {
+  font-family: var(--fuente-datos);
+  font-size: 28px;
+  fill: var(--color-lcd-cifra);
+}
+
+.caja-luz {
+  fill: var(--color-luz-reposo);
+  stroke: #1b1f26;
+  stroke-width: 2;
+}
+
+.caja-manivela {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.caja-guante {
+  opacity: 0;
+}
+
+/* Sello "CAJA BLOQUEADA": papel con tinta roja (6:1), solo con data-final="bloqueada" */
+.caja-sello {
+  display: none;
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  z-index: 3;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: 94%;
+  margin: 0;
+  padding: 0.05em 0.3em;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: clamp(0.625rem, 11cqi, 2.5rem);
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--color-sello);
+  background: rgba(242, 233, 210, 0.95);
+  border: clamp(2px, 1.3cqi, 5px) solid var(--color-sello);
+  border-radius: var(--radio-1);
+  box-shadow: inset 0 0 0 1px var(--color-papel), 0 4px 14px rgba(0, 0, 0, 0.6);
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
+/* Pantallita LCD de la escena (visible en movil y apaisado bajo; en ordenador va dentro del dibujo) */
+#caja-lcd {
+  grid-area: lcd;
+  min-width: 0;
+  min-height: 1.4em;
+  padding: 2px var(--espacio-3);
+  overflow: hidden;
+  font-family: var(--fuente-datos);
+  font-size: clamp(1.5rem, 8vw, 2.25rem);
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--color-lcd-cifra);
+  text-shadow: 0 0 8px rgba(242, 169, 59, 0.45);
+  background: var(--color-lcd);
+  border: 3px solid var(--color-caja-marco);
+  border-radius: var(--radio-2);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.85);
+}
+
+#caja-texto-animacion {
+  grid-area: txt;
+  min-width: 0;
+  min-height: 1.3em;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: clamp(0.875rem, 4vw, 1.125rem);
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--color-texto);
+}
+
+#caja-texto-animacion:empty {
+  visibility: hidden;
+}
+
+/* [3.4b] Aviso de codigo repetido: en el MISMO hueco que el texto de la animacion (grid-area txt, que
+   existe en las tres composiciones y se reserva aunque este vacio), una linea con elipsis. Nunca cambia
+   el alto: superpuesto en la celda, sin caja propia. Ambar sobre el fondo de la escena (9:1) */
+#caja-aviso {
+  grid-area: txt;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--fuente-datos);
+  font-size: clamp(0.75rem, 3.6vw, 0.9375rem);
+  line-height: 1.3;
+  text-align: center;
+  color: var(--color-ambar);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#caja-aviso[data-visible="si"] {
+  opacity: 1;
+  animation: caja-aparecer 150ms ease-out both;
+}
+
+/* Mientras se ve el aviso, el texto de la animacion (si quedara alguno) no se pisa con el */
+#pantalla-caja:has(#caja-aviso[data-visible="si"]) #caja-texto-animacion {
+  visibility: hidden;
+}
+
+/* Sacudida leve del LCD (el de la escena y el del dibujo) al aparecer el aviso */
+#pantalla-caja:has(#caja-aviso[data-visible="si"]) #caja-lcd,
+#pantalla-caja:has(#caja-aviso[data-visible="si"]) .caja-lcd-dibujo {
+  animation: caja-aviso-sacudir 200ms ease-in-out;
+}
+
+@keyframes caja-aviso-sacudir {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+#caja-leyenda {
+  grid-area: ley;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--espacio-3);
+  font-family: var(--fuente-cuerpo);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-texto-suave);
+}
+
+#caja-leyenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
+}
+
+/* Panel: titulo del registro, filas, teclado 5x2 y acciones (abajo, en la zona del pulgar) */
+#caja-panel {
+  --alto-fila: clamp(24px, 4.4dvh, 32px);
+  --alto-tecla: 44px;
+  grid-area: pan;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#caja-registro-titulo {
+  flex: none;
+  font-family: var(--fuente-datos);
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+/* Reserva (R67): si con letra ampliada no cupieran las filas, desliza solo el registro */
+#caja-registro {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.caja-fila {
+  flex: none;
+  height: var(--alto-fila);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--espacio-2);
+  padding: 0 var(--espacio-2);
+  font-family: var(--fuente-datos);
+  font-size: clamp(0.875rem, calc(var(--alto-fila) * 0.52), 1.125rem);
+  line-height: 1;
+  color: var(--color-texto);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-1);
+}
+
+/* Numero de fila: sitio para dos cifras ("10") y aire antes del intento */
+.caja-fila-numero {
+  min-width: 2ch;
+  padding-right: 0.35em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto-suave);
+}
+
+.caja-fila-cifras {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 1.15em;
+  letter-spacing: 0.3em;
+}
+
+.caja-fila-pistas {
+  display: flex;
+  gap: 0.7em;
+}
+
+/* Intento actual: borde y fondo ambar suave */
+.caja-fila[data-fila="actual"] {
+  background: var(--color-ambar-suave);
+  border-color: var(--color-ambar);
+  box-shadow: inset 3px 0 0 var(--color-ambar);
+}
+
+.caja-fila[data-fila="actual"] .caja-fila-cifras,
+.caja-fila[data-fila="actual"] .caja-fila-numero {
+  color: var(--color-ambar);
+}
+
+/* Vacias: "····" en gris, sin fondo */
+.caja-fila[data-fila="vacia"] {
+  background: transparent;
+  border-style: dashed;
+}
+
+.caja-fila[data-fila="vacia"] .caja-fila-cifras {
+  color: var(--color-texto-suave);
+}
+
+/* [3.4b] En la partida, las filas encogen a la vez (mismo alto) hasta 20 px si no cabe su alto ideal
+   (12 filas en Facil, letra ampliada o la franja de vista previa); solo por debajo de eso desliza el
+   registro (R67). En ordenador se sustituye por el reparto de abajo */
+#caja-registro .caja-fila {
+  flex: 0 1 auto;
+  min-height: 20px;
+}
+
+/* Mientras dura la animacion de fallo, las pistas de la ultima fila no se ven */
+.caja-fila[data-pendiente="si"] .caja-fila-pistas {
+  visibility: hidden;
+}
+
+/* Teclado de 10 teclas de acero (texto claro: 6:1 a 7:1) */
+#caja-teclado {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.caja-tecla {
+  min-width: var(--tactil-min);
+  min-height: var(--alto-tecla);
+  padding: 0;
+  font-family: var(--fuente-datos);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: #f4f1ea;
+  background: linear-gradient(180deg, #6a717e, var(--color-caja-acero) 55%, #4b515d);
+  border: 2px solid var(--color-caja-marco);
+  border-radius: var(--radio-2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 3px 0 #1b1f26;
+  touch-action: manipulation;
+  transition: transform var(--duracion-corta), box-shadow var(--duracion-corta);
+}
+
+.caja-tecla:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 0 #1b1f26;
+}
+
+.caja-tecla:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .caja-tecla:hover {
+    filter: brightness(1.12);
+  }
+}
+
+/* Notas: normal -> tachada (gris, tachada) -> marcada (borde y texto ambar) -> normal */
+.caja-tecla[data-nota="tachada"] {
+  color: var(--color-texto-suave);
+  background: var(--color-caja-marco);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.caja-tecla[data-nota="marcada"] {
+  color: var(--color-ambar);
+  background: var(--color-caja-marco);
+  border-color: var(--color-ambar);
+  box-shadow: inset 0 0 0 1px var(--color-ambar), 0 3px 0 #1b1f26;
+}
+
+/* [3.4b] Cifra ya usada en el intento actual (aria-disabled, nunca disabled nativo): atenuada al 40 %,
+   hundida (sin relieve), sin hover ni pulsacion y con cursor not-allowed. El atenuado va en los colores
+   y no en opacity, para que el anillo de foco (la tecla sigue enfocable) conserve su contraste.
+   Se combina con data-nota: la tachada sigue tachada y la marcada conserva su borde ambar, atenuados. */
+.caja-tecla[aria-disabled="true"] {
+  cursor: not-allowed;
+  color: rgba(244, 241, 234, 0.42);
+  background: linear-gradient(180deg, rgba(106, 113, 126, 0.4), rgba(89, 96, 109, 0.4) 55%, rgba(75, 81, 93, 0.4));
+  border-color: rgba(43, 48, 57, 0.6);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+  transform: translateY(2px);
+}
+
+.caja-tecla[aria-disabled="true"]:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.caja-tecla[aria-disabled="true"][data-nota="tachada"] {
+  color: rgba(169, 178, 193, 0.42);
+  background: rgba(43, 48, 57, 0.4);
+}
+
+.caja-tecla[aria-disabled="true"][data-nota="marcada"] {
+  color: rgba(242, 169, 59, 0.5);
+  background: rgba(43, 48, 57, 0.4);
+  border-color: rgba(242, 169, 59, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(242, 169, 59, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+@media (hover: hover) {
+  .caja-tecla[aria-disabled="true"]:hover {
+    filter: none;
+  }
+}
+
+/* Modo notas activo: el teclado queda enmarcado en ambar discontinuo */
+#pantalla-caja[data-notas="si"] #caja-teclado {
+  outline: 2px dashed var(--color-ambar);
+  outline-offset: 3px;
+  border-radius: var(--radio-2);
+}
+
+#caja-acciones {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 6px;
+}
+
+#caja-acciones .boton {
+  min-width: 0;
+  min-height: var(--alto-tecla);
+  gap: 6px;
+  padding: 0 var(--espacio-3);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+#caja-acciones [data-accion="siguiente"] {
+  grid-column: 1 / -1;
+}
+
+#caja-acciones [data-accion="caja-notas"][aria-pressed="true"] {
+  color: var(--color-tinta);
+  background: var(--color-ambar);
+}
+
+/* "Probar codigo": rojo de sello con texto blanco (7:1) */
+#caja-acciones [data-accion="caja-probar"] {
+  color: #ffffff;
+  background: var(--color-probar);
+  border-color: #5c0f0f;
+}
+
+.caja-lapiz {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+/* [3.4b] Vertical con 11 o 12 filas (Facil): alto ideal de R23, clamp(20px, 3.6dvh, 32px)
+   (12 x 23 px + 11 huecos = 298 px a 360 x 640). La letra sigue a --alto-fila; si aun asi no cupieran,
+   encogen hasta 20 px (regla de arriba) */
+@media (orientation: portrait) and (max-width: 899px) {
+  #caja-registro:has(> :nth-child(11)) {
+    --alto-fila: clamp(20px, 3.6dvh, 32px);
+  }
+}
+
+/* ---------- Ordenador (>= 900 x 560, R23): dos columnas, caja grande con el LCD dentro ---------- */
+@media (min-width: 900px) and (min-height: 560px) {
+  #pantalla-caja:not([hidden]) {
+    max-width: 72rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "cab cab"
+      "esc pan";
+    column-gap: clamp(16px, 3vw, 48px);
+    row-gap: clamp(8px, 1.5dvh, 16px);
+    padding-block: clamp(8px, 2dvh, 24px);
+  }
+
+  .caja-cabecera {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "volver titulo chip";
+  }
+
+  #caja-titulo {
+    font-size: clamp(1.25rem, 2.2vw, 2rem);
+  }
+
+  #caja-chip {
+    font-size: 0.9375rem;
+  }
+
+  #caja-escena {
+    container-type: size;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "dib"
+      "txt"
+      "ley";
+    row-gap: clamp(4px, 1dvh, 12px);
+  }
+
+  /* Hasta 60dvh de alto y sin salirse de la columna (deja sitio al texto y a la leyenda) */
+  .caja-dibujo {
+    --ancho-caja: min(100cqw, calc((100cqh - 5rem) * 300 / 340), calc(60dvh * 300 / 340));
+    align-self: center;
+  }
+
+  /* El LCD se ve dentro del dibujo: el de la escena queda solo para lectores de pantalla */
+  #caja-lcd {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+  }
+
+  #caja-texto-animacion {
+    font-size: clamp(1.125rem, 3dvh, 1.75rem);
+  }
+
+  #caja-aviso {
+    font-size: clamp(1rem, 2.4dvh, 1.375rem);
+  }
+
+  #caja-leyenda {
+    gap: 0 var(--espacio-5);
+    font-size: 0.9375rem;
+  }
+
+  #caja-panel {
+    --alto-fila: clamp(28px, 3.8dvh, 40px); /* [3.4b] 12 filas: 12 x 28 + 11 x 3,6 = 376 px a 1280 x 720 */
+    --alto-tecla: clamp(48px, 7dvh, 64px);
+    gap: clamp(4px, 1dvh, 10px);
+  }
+
+  #caja-registro-titulo {
+    font-size: 0.8125rem;
+  }
+
+  #caja-registro {
+    gap: clamp(2px, 0.5dvh, 4px);
+  }
+
+  /* Las filas crecen hasta 1,5 veces su alto para repartir el sitio libre (Normal y Extremo dejaban
+     un hueco grande sobre el teclado); con 12 filas (Facil) no bajan de --alto-fila y, si aun asi
+     no cupieran, desliza solo el registro (R67) */
+  #caja-registro .caja-fila {
+    flex: 1 1 0;
+    height: auto;
+    min-height: var(--alto-fila);
+    max-height: calc(var(--alto-fila) * 1.5);
+    font-size: clamp(0.9375rem, calc(var(--alto-fila) * 0.55), 1.25rem);
+  }
+
+  .caja-tecla {
+    font-size: 1.75rem;
+  }
+
+  #caja-teclado,
+  #caja-acciones {
+    gap: clamp(6px, 1dvh, 10px);
+  }
+
+  #caja-acciones .boton {
+    font-size: 1.125rem;
+  }
+}
+
+/* ---------- Apaisado bajo (alto < 560, p. ej. 640 x 360, R23): dos columnas ----------
+   Izquierda: caja pequena + LCD, leyenda, teclado y acciones. Derecha: el registro (caben 12 filas).
+   Escena y panel se "disuelven" (display: contents) para repartir sus piezas en una sola rejilla;
+   los toques siguen subiendo por el DOM hasta #caja-escena y #caja-panel */
+@media (orientation: landscape) and (max-height: 559px) {
+  #pantalla-caja:not([hidden]) {
+    max-width: 72rem;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "cab cab cab"
+      "dib lcd tit"
+      "dib txt reg"
+      "ley ley reg"
+      "tec tec reg"
+      "acc acc reg";
+    column-gap: var(--espacio-3);
+    row-gap: 4px;
+  }
+
+  #caja-escena,
+  #caja-panel {
+    display: contents;
+  }
+
+  /* [3.4b] Filas mas bajas: 12 filas de ~20 px + 11 huecos de 1 px = ~253 px a 640 x 360 (el registro
+     tiene ~255). Con la franja de vista previa encogen hasta 17 px (sin deslizar) */
+  #caja-panel {
+    --alto-fila: clamp(19px, 5.6dvh, 26px);
+  }
+
+  #caja-registro {
+    gap: 1px;
+  }
+
+  #caja-registro .caja-fila {
+    min-height: 17px;
+  }
+
+  .caja-cabecera {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "volver titulo chip";
+  }
+
+  /* Cabecera de una sola linea: "volver" solo con la flecha (el texto sigue para lectores de pantalla)
+     y el titulo con elipsis si no cabe ("LA CAJA FUERTE · Caso N.º 3 (archivo)") */
+  .caja-cabecera .boton-volver {
+    padding: 0 var(--espacio-2);
+  }
+
+  .caja-cabecera .boton-volver .boton-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #caja-titulo {
+    font-size: 1.125rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .caja-dibujo {
+    --ancho-caja: clamp(60px, 22dvh, 90px);
+    align-self: start;
+  }
+
+  #caja-lcd {
+    font-size: 1.5rem;
+  }
+
+  #caja-texto-animacion {
+    align-self: start;
+    font-size: 0.875rem;
+  }
+
+  /* [3.4b] Aqui la celda txt es alta (la caja ocupa dos filas): el aviso puede partir en dos lineas */
+  #caja-aviso {
+    align-self: start;
+    font-size: 0.8125rem;
+    white-space: normal;
+    text-overflow: clip;
+  }
+
+  /* Por si la caja llegara a bajar hasta su fila, la leyenda queda por encima y nunca tapada */
+  #caja-leyenda {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Una sola linea, con elipsis (la regla completa esta en las instrucciones) */
+  #caja-registro-titulo {
+    grid-area: tit;
+    align-self: end;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  #caja-registro {
+    grid-area: reg;
+  }
+
+  #caja-teclado {
+    grid-area: tec;
+  }
+
+  #caja-acciones {
+    grid-area: acc;
+  }
+
+  .caja-fila {
+    font-size: 0.875rem;
+  }
+}
+
+/* ---------- Animaciones (15.7.3.4). Fotograma final = reglas estaticas de data-final;
+   las animaciones solo corren con data-animacion y se cortan al saltar (data-animacion="no") ---------- */
+
+/* Abierta: luz y LCD en verde, manivela girada 90 grados, puerta abierta y lingotes a la vista */
+#pantalla-caja[data-final="abierta"] .caja-luz {
+  fill: var(--color-luz-verde);
+}
+
+#pantalla-caja[data-final="abierta"] .caja-lcd-dibujo {
+  fill: var(--color-luz-verde);
+}
+
+#pantalla-caja[data-final="abierta"] #caja-lcd {
+  color: var(--color-luz-verde);
+  text-shadow: 0 0 8px rgba(79, 161, 115, 0.5);
+}
+
+#pantalla-caja[data-final="abierta"] .caja-manivela {
+  transform: rotate(90deg);
+}
+
+#pantalla-caja[data-final="abierta"] .caja-puerta {
+  transform: perspective(900px) rotateY(-105deg);
+}
+
+#pantalla-caja[data-final="abierta"] .caja-tesoro {
+  opacity: 1;
+}
+
+#pantalla-caja[data-final="abierta"] .caja-cuerpo {
+  filter: drop-shadow(0 0 18px rgba(242, 193, 46, 0.45)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+}
+
+#pantalla-caja[data-final="abierta"] #caja-texto-animacion {
+  color: var(--color-luz-verde);
+}
+
+#pantalla-caja[data-animacion="abierta"] .caja-manivela {
+  animation: caja-girar 500ms ease-in-out 300ms both;
+}
+
+#pantalla-caja[data-animacion="abierta"] .caja-puerta {
+  animation: caja-abrir 900ms cubic-bezier(0.3, 0.05, 0.25, 1) 800ms both;
+}
+
+#pantalla-caja[data-animacion="abierta"] .caja-tesoro {
+  animation: caja-aparecer 800ms ease-out 1000ms both;
+}
+
+#pantalla-caja[data-animacion="abierta"] #caja-texto-animacion {
+  animation: caja-aparecer 250ms ease-out 800ms both;
+}
+
+/* Bloqueada: luz roja fija, sello puesto, fondo rojizo fijo; "EL CODIGO ERA ####" */
+#pantalla-caja[data-final="bloqueada"] .caja-luz {
+  fill: var(--color-luz-roja);
+}
+
+#pantalla-caja[data-final="bloqueada"] .caja-sello {
+  display: block;
+}
+
+#pantalla-caja[data-final="bloqueada"] .caja-sirena {
+  opacity: 0.2;
+}
+
+#pantalla-caja[data-final="bloqueada"] #caja-texto-animacion {
+  color: var(--color-texto);
+  text-shadow: 0 0 10px rgba(214, 69, 69, 0.8);
+}
+
+/* Cuatro pulsos en 1,6 s (2,5 por segundo, nunca mas de 3) y opacidad maxima 0,35 */
+#pantalla-caja[data-animacion="bloqueada"] .caja-sirena {
+  animation: caja-sirena 400ms ease-in-out 4;
+}
+
+#pantalla-caja[data-animacion="bloqueada"] .caja-sello {
+  animation: caja-sello-cae 400ms var(--curva-estampa) 300ms both;
+}
+
+#pantalla-caja[data-animacion="bloqueada"] #caja-texto-animacion {
+  animation: caja-aparecer 250ms ease-out 800ms both;
+}
+
+/* Fallo: el guante teclea tres veces, la luz parpadea en rojo dos veces y la manivela se sacude sin ceder */
+#pantalla-caja[data-animacion="fallo"] .caja-guante {
+  animation: caja-guante 900ms ease-in-out both;
+}
+
+#pantalla-caja[data-animacion="fallo"] .caja-luz {
+  animation: caja-parpadeo 400ms step-end 500ms;
+}
+
+#pantalla-caja[data-animacion="fallo"] .caja-manivela {
+  animation: caja-sacudir 400ms ease-in-out 600ms;
+}
+
+#pantalla-caja[data-animacion="fallo"] #caja-texto-animacion {
+  color: var(--color-sello-vivo);
+  animation: caja-aparecer 150ms ease-out 500ms both;
+}
+
+@keyframes caja-girar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes caja-abrir {
+  from {
+    transform: perspective(900px) rotateY(0deg);
+  }
+  to {
+    transform: perspective(900px) rotateY(-105deg);
+  }
+}
+
+@keyframes caja-aparecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes caja-sirena {
+  0%,
+  100% {
+    opacity: 0.04;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes caja-sello-cae {
+  from {
+    opacity: 0;
+    transform: scale(2.5) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+/* 0-500 ms: baja y pulsa tres veces; despues se retira */
+@keyframes caja-guante {
+  0% {
+    opacity: 0;
+    transform: translate(70px, -90px);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(0, -14px);
+  }
+  22% {
+    transform: translate(0, 0);
+  }
+  30% {
+    transform: translate(0, -12px);
+  }
+  38% {
+    transform: translate(0, 0);
+  }
+  46% {
+    transform: translate(0, -12px);
+  }
+  54% {
+    transform: translate(0, 0);
+  }
+  68% {
+    opacity: 1;
+    transform: translate(0, -16px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(70px, -90px);
+  }
+}
+
+@keyframes caja-parpadeo {
+  0% {
+    fill: var(--color-luz-roja);
+  }
+  25% {
+    fill: var(--color-luz-reposo);
+  }
+  50% {
+    fill: var(--color-luz-roja);
+  }
+  75% {
+    fill: var(--color-luz-reposo);
+  }
+}
+
+/* +-8 grados, tres veces, sin girar */
+@keyframes caja-sacudir {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  16% {
+    transform: rotate(8deg);
+  }
+  33% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+  66% {
+    transform: rotate(-8deg);
+  }
+  83% {
+    transform: rotate(8deg);
+  }
+}
+
+/* Movimiento reducido: ni movimiento ni destellos; fotogramas finales al instante (base.css corta las
+   animaciones). Tras un fallo, mientras main.js deje el texto "Clic · clic · cerrada", la luz queda roja */
+@media (prefers-reduced-motion: reduce) {
+  #pantalla-caja .caja-sirena,
+  #pantalla-caja .caja-sello,
+  #pantalla-caja .caja-puerta,
+  #pantalla-caja .caja-manivela,
+  #pantalla-caja .caja-guante,
+  #pantalla-caja .caja-luz,
+  #pantalla-caja .caja-tesoro,
+  #caja-texto-animacion,
+  .caja-tecla {
+    animation: none;
+    transition: none;
+  }
+
+  /* [3.4b] Aviso de repetido: sin fundido ni sacudida (mismos selectores, para ganar en especificidad) */
+  #caja-aviso[data-visible="si"],
+  #pantalla-caja:has(#caja-aviso[data-visible="si"]) #caja-lcd,
+  #pantalla-caja:has(#caja-aviso[data-visible="si"]) .caja-lcd-dibujo {
+    animation: none;
+  }
+
+  #pantalla-caja[data-animacion="fallo"] .caja-luz,
+  #pantalla-caja[data-final="no"]:has(#caja-texto-animacion:not(:empty)) .caja-luz {
+    fill: var(--color-luz-roja);
+  }
+
+  #pantalla-caja[data-final="no"]:has(#caja-texto-animacion:not(:empty)) #caja-texto-animacion {
+    color: var(--color-sello-vivo);
+  }
+}
+
+/* ---------- Resultado y ya jugado de la caja (15.7.4) ---------- */
+#app[data-reto="caja"] #resultado-revision {
+  display: none;
+}
+
+#resultado-caja {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2dvh, 12px);
+}
+
+#resultado-codigo {
+  flex: none;
+  max-width: 100%;
+  padding: 2px var(--espacio-4);
+  font-family: var(--fuente-datos);
+  font-size: clamp(1.125rem, 3.4dvh, 1.75rem);
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  color: var(--color-lcd-cifra);
+  text-shadow: 0 0 8px rgba(242, 169, 59, 0.45);
+  background: var(--color-lcd);
+  border: 3px solid var(--color-caja-marco);
+  border-radius: var(--radio-2);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.85);
+}
+
+#resultado-codigo:empty {
+  display: none;
+}
+
+/* Hasta 5 intentos en una columna; de 6 a 10, en dos (1-5 y 6-10); 11 y 12, en dos de 6 (abajo) */
+#resultado-registro {
+  --alto-fila: clamp(22px, 3.6dvh, 30px);
+  min-height: 0;
+  max-width: 100%;
+  display: grid;
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 15rem);
+  gap: 3px var(--espacio-3);
+  overflow-y: auto;
+}
+
+#resultado-registro .caja-fila {
+  font-size: clamp(0.8125rem, calc(var(--alto-fila) * 0.5), 1rem);
+}
+
+/* [3.4b] 11 o 12 intentos (Facil): dos columnas de 6 (1-6 y 7-12), con filas algo mas bajas para que
+   el bloque mida casi lo mismo que el de 5 filas */
+#resultado-registro:has(> :nth-child(11)) {
+  --alto-fila: clamp(20px, 3.1dvh, 30px);
+  grid-template-rows: repeat(6, auto);
+}
+
+/* Movil (< 600 px): dos columnas no dejan sitio a las cifras; una sola columna */
+@media (max-width: 599px) {
+  #resultado-registro {
+    --alto-fila: clamp(20px, 3.2dvh, 28px);
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 15rem);
+    grid-auto-flow: row;
+  }
+
+  /* [3.4b] 11 o 12 filas en una columna: 12 x 18 + 11 x 2 = 238 px a 360 x 640 (como 10 filas antes) */
+  #resultado-registro:has(> :nth-child(11)) {
+    --alto-fila: clamp(18px, 2.8dvh, 28px);
+    grid-template-rows: none;
+    row-gap: 2px;
+  }
+}
+
+/* Con las estadisticas de la caja (solo hoy), cuatro columnas de cifras */
+#app[data-reto="caja"] #resultado-rachas:has(#resultado-abiertas:not([hidden])) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Movil vertical: cada columna mide lo que su texto; las etiquetas parten en dos lineas si no caben,
+   sin elipsis ("PROXIMO CASO EN" se lee entera) */
+@media (max-width: 600px) and (orientation: portrait) {
+  #app[data-reto="caja"] #resultado-rachas:has(#resultado-abiertas:not([hidden])) {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+
+  #app[data-reto="caja"] #resultado-rachas .cifra-etiqueta {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* Horizontal bajo (640 x 360): todo a la vista sin deslizar.
+   - Tablon: el codigo a la izquierda (en dos lineas, "Codigo:" / "4218") y el registro a su lado,
+     con filas de 20 px: las 5 filas por columna caben enteras.
+   - Pie: las cifras en una linea ("RACHA 1  MEJOR RACHA 1  ABIERTAS 1/1 · 100 %  PROXIMO CASO EN ...")
+     y debajo los dos botones de 44 px a todo el ancho, con el texto en una linea. */
+@media (orientation: landscape) and (max-height: 420px) {
+  #app[data-reto="caja"] #resultado-reto {
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+  }
+
+  #app[data-reto="caja"] #resultado-caja {
+    flex-direction: row;
+    gap: var(--espacio-3);
+  }
+
+  #app[data-reto="caja"] #resultado-codigo {
+    width: min-content;
+    padding: 2px var(--espacio-3);
+    font-size: 1.125rem;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  #resultado-registro {
+    --alto-fila: 20px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-height: 100%;
+    gap: 2px var(--espacio-2);
+  }
+
+  /* [3.4b] 12 intentos: 6 filas de 18 px por columna (113 px, como las 5 de 20 px de antes) */
+  #resultado-registro:has(> :nth-child(11)) {
+    --alto-fila: 18px;
+    row-gap: 1px;
+  }
+
+  #resultado-registro .caja-fila {
+    grid-template-columns: 2.2em minmax(0, 1fr) auto;
+    column-gap: 6px;
+    padding: 0 6px;
+    font-size: 0.8125rem;
+  }
+
+  #resultado-registro .caja-fila-cifras {
+    letter-spacing: 0.2em;
+  }
+
+  #resultado-registro .caja-fila-pistas {
+    gap: 0.5em;
+  }
+
+  #app[data-reto="caja"] #resultado-pie {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  #app[data-reto="caja"] #resultado-rachas,
+  #app[data-reto="caja"] #resultado-rachas:has(#resultado-abiertas:not([hidden])) {
+    flex: none;
+    max-width: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--espacio-4);
+  }
+
+  #app[data-reto="caja"] #resultado-rachas .cifra {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.4em;
+    white-space: nowrap;
+  }
+
+  #app[data-reto="caja"] #resultado-rachas .cifra-etiqueta {
+    font-size: 0.6875rem;
+    letter-spacing: 0;
+  }
+
+  #app[data-reto="caja"] #resultado-pie .cifra-valor {
+    font-size: 0.9375rem;
+    line-height: 1.25;
+  }
+
+  #app[data-reto="caja"] #resultado-pie .acciones {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espacio-3);
+  }
+
+  #app[data-reto="caja"] #resultado-pie .acciones .boton {
+    height: var(--tactil-min);
+    min-height: var(--tactil-min);
+    padding-block: 0;
+    font-size: 1rem;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+}
+
+#ya-jugado-codigo {
+  font-family: var(--fuente-datos);
+  font-size: clamp(1.125rem, 3.5dvh, 1.5rem);
+  letter-spacing: 0.1em;
+  color: var(--color-tinta);
+}
+
+/* Una fila de 🟢🟡⚪ por intento; con muchos intentos, en dos columnas */
+#app[data-reto="caja"] #ya-jugado-cuadros {
+  white-space: pre-line;
+  font-size: clamp(0.875rem, 2.4dvh, 1.25rem);
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  columns: 6.5em 2;
+}
+
+/* ---------- "Jugar un caso anterior" (16.5.2): ajustes finales por contexto ---------- */
+/* La caja (12 filas) y las pantallas bajas piden el boton mas bajo que los otros dos */
+#app[data-reto="caja"] #resultado-pie .acciones .boton-casos-anterior,
+#app #resultado-pie .acciones .boton-casos-anterior {
+  height: 36px;
+  min-height: 36px;
+  font-size: 0.9375rem;
+}
+
+#app #pantalla-ya-jugado .acciones .boton-casos-anterior {
+  flex: 1 1 100%;
+}
+
+/* Horizontal bajo (640 x 360): en el ya jugado, los tres botones en una fila; en el resultado,
+   botones de 40 px para devolver el alto al tablon */
+@media (orientation: landscape) and (max-height: 500px) {
+  #pantalla-ya-jugado .acciones {
+    flex-direction: row;
+    flex-wrap: nowrap;
+  }
+
+  #app #pantalla-ya-jugado .acciones .boton {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    padding-inline: var(--espacio-2);
+    font-size: 0.9375rem;
+  }
+
+  #app #resultado-pie .acciones {
+    gap: 6px var(--espacio-3);
+  }
+
+  #app #resultado-pie .acciones .boton:not(.boton-casos-anterior) {
+    height: 40px;
+    min-height: 40px;
+  }
+
+  #app #resultado-pie .acciones .boton-casos-anterior {
+    height: 32px;
+    min-height: 32px;
   }
 }
 
