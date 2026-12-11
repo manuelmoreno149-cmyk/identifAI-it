@@ -8,6 +8,8 @@ import {
   validarCalendario,
   temaValido,
   formatearFecha,
+  formatearFechaCorta,
+  hayCasosAnteriores,
   casoDelDia,
   rutaPrueba,
   ofuscar,
@@ -1013,4 +1015,24 @@ test('480 urlConPedido', () => {
   assert.equal(D.urlConPedido('https://x/es/?reto=caja&caso=3&lang=es#a', null), 'https://x/es/?lang=es#a');
   assert.equal(D.urlConPedido('https://x/es/?caso=2', { reto: 'afirmaciones', n: 5 }), 'https://x/es/?reto=afirmaciones&caso=5');
   assert.equal(D.urlConPedido('no es url', null), null);
+});
+
+test('3.5b. formatearFechaCorta: sin año, en inglés y en español', () => {
+  assert.equal(formatearFechaCorta('2026-12-12', 'en'), 'Dec 12');
+  assert.equal(formatearFechaCorta('2026-12-12', 'es'), '12 dic');
+  assert.equal(formatearFechaCorta('2026-01-05', 'es'), '5 ene');
+  assert.equal(formatearFechaCorta('2026-01-05'), 'Jan 5');
+  assert.equal(formatearFechaCorta('2026-13-01', 'es'), '2026-13-01');
+  assert.equal(formatearFechaCorta('basura', 'en'), 'basura');
+  for (const idioma of ['en', 'es']) assert.equal(/\d{4}|\./.test(formatearFechaCorta('2026-12-12', idioma)), false);
+});
+
+test('3.5b. hayCasosAnteriores: solo con n de hoy >= 2 y fuera del modo prueba', () => {
+  assert.equal(hayCasosAnteriores(null), false); // la caja antes del 12-12
+  assert.equal(hayCasosAnteriores(1), false); // la caja el 12-12: aún sin cajas anteriores
+  assert.equal(hayCasosAnteriores(2), true); // la caja el 13-12
+  assert.equal(hayCasosAnteriores(41), true);
+  assert.equal(hayCasosAnteriores(41, true), false);
+  assert.equal(hayCasosAnteriores('3'), false);
+  assert.equal(hayCasosAnteriores(undefined), false);
 });

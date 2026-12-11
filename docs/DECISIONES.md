@@ -754,3 +754,8 @@ Para cambiar una decisión:
 - DP-155 · **Textos propuestos de 16.8** (los marcados "propuesta", sobre todo en inglés y los del archivo de la caja).
 - DP-156 · **Página de la caja**: por defecto una tabla (n.º, fecha, 4 cifras, 5 cifras), la más reciente arriba, generada siempre y con `noindex` mientras esté vacía. Alternativa: no generarla hasta la primera caja terminada.
 - DP-157 · **Trabajo en paralelo**: `CLAUDE.md` dice "Delega en ellos de uno en uno"; el plan de 16.12 permite paralelo por la prisa, pero hace falta el visto bueno del usuario. Sin él, se sigue el orden secuencial de 16.12 (es lo que se hace).
+
+### 2026-12-11 · Limpieza tras publicar la caja fuerte (sin subir versión)
+
+- D-317 · **Tarjeta desactivada con `aria-disabled`** (MODIFICA D-310 y DP-145/DP-148 en lo de la tarjeta): las tarjetas desactivadas (la caja antes de su n.º 1 y Mensaje interceptado) usan `aria-disabled="true"` en lugar de `disabled`, para que el teclado las alcance y el lector de pantalla anuncie que se activa a medianoche (la descripción va en `aria-describedby`); la acción se bloquea en el manejador. **Textos "Abrir expediente" y "Todos los expedientes" se mantienen** (encajan con la temática; el usuario los acepta): solo se retiró la numeración "EXPEDIENTE · 0N/04".
+- D-318 · **Código muerto retirado**: `casoPedido` y `urlConCaso` de `js/diario.js` (sustituidas por `leerPedido` y `urlConPedido`, D-311) y sus pruebas. Las líneas de `ESPECIFICACION.md` que hablaban de «expediente 0N/04» y del botón «Play past cases ▾» llevan la marca de sustituidas por la 3.5.

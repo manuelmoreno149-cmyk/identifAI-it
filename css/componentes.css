@@ -264,26 +264,63 @@
   }
 }
 
+/* Contenedor de cada tarjeta: la tarjeta-boton (.reto) y, como hermano, el boton "Casos anteriores"
+   (.boton-casos-reto), que se coloca encima de la barra "Abrir". Un boton dentro de otro no es HTML valido.
+   Las medidas que comparten la tarjeta y el boton de casos viven aqui como variables, para que el boton
+   (posicion absoluta) caiga siempre justo sobre la fila "Abrir", que es la ultima de la tarjeta */
+.reto-tarjeta {
+  --pad: clamp(6px, 1.2dvh, 10px);
+  --fila: clamp(1px, 0.5dvh, 4px);
+  --columna: clamp(8px, 1.4vw, var(--espacio-4));
+  --ilu-ancho: 0px;
+  --abrir-alto: 1.75rem;
+  --casos-alto: var(--tactil-min);
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  transition: transform var(--duracion-corta);
+}
+
+/* Sin boton de casos visible (juego sin casos anteriores, tarjeta desactivada): no reserva fila */
+.reto-tarjeta:not(:has(.boton-casos-reto:not([hidden]))) {
+  --casos-alto: 0px;
+}
+
+@media (hover: hover) {
+  .reto-tarjeta:has(> .reto:not(:disabled):not([aria-disabled="true"]):hover) {
+    transform: translateY(-3px);
+  }
+}
+
+.reto-tarjeta:has(> .reto:not(:disabled):not([aria-disabled="true"]):active) {
+  transform: translateY(1px);
+}
+
 /* Tarjeta de reto: expediente de papel con pestana; toda ella es el boton */
 .reto {
   position: relative;
   min-width: 0;
   min-height: var(--tactil-min);
-  /* Vertical compacta (< 600 px): ilustracion arriba (~96 px, cede hasta 40 px), luego los textos.
-     El estado va estampado sobre la ilustracion para no gastar una fila (siempre visible) */
+  /* Vertical compacta (< 600 px): ilustracion arriba (~96 px, cede hasta 40 px), luego los textos,
+     el hueco para "Casos anteriores" (boton aparte, encima) y la barra "Abrir" siempre al pie.
+     El estado ya no se ve (solo lectores) */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(40px, 96px) auto auto auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(40px, 96px) auto auto auto minmax(0, 1fr) var(--casos-alto) var(--abrir-alto);
   grid-template-areas:
     "ilu"
     "exp"
     "nom"
     "desc"
     "."
+    "cas"
     "abrir";
   align-items: center;
-  row-gap: clamp(1px, 0.5dvh, 4px);
-  padding: clamp(6px, 1.2dvh, 10px);
+  row-gap: var(--fila);
+  padding: var(--pad);
   font: inherit;
   text-align: left;
   color: var(--color-tinta);
@@ -293,7 +330,7 @@
   box-shadow: var(--sombra-papel);
   cursor: pointer;
   container-type: inline-size;
-  transition: transform var(--duracion-corta), box-shadow var(--duracion-corta);
+  transition: box-shadow var(--duracion-corta);
 }
 
 /* Pestana de la carpeta */
@@ -310,14 +347,9 @@
 }
 
 @media (hover: hover) {
-  .reto:not(:disabled):hover {
-    transform: translateY(-3px);
+  .reto:not(:disabled):not([aria-disabled="true"]):hover {
     box-shadow: var(--sombra-papel), 0 0 0 2px var(--color-ambar), 0 0 24px rgba(242, 169, 59, 0.35);
   }
-}
-
-.reto:not(:disabled):active {
-  transform: translateY(1px);
 }
 
 .reto:focus-visible {
@@ -325,7 +357,8 @@
   outline-offset: 4px;
 }
 
-.reto:disabled {
+.reto:disabled,
+.reto[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
   filter: grayscale(0.7);
@@ -473,7 +506,8 @@
 
 /* Expediente 04, desactivado (DP-145): papel algo mas oscuro y sin gris del navegador; el texto mantiene AA
    (tinta sobre el papel al 88 %: 8:1; tinta suave: 5:1). La ilustracion, apagada, y el sello encima */
-.reto[data-reto-boton="mensaje"]:disabled {
+.reto[data-reto-boton="mensaje"]:disabled,
+.reto[data-reto-boton="mensaje"][aria-disabled="true"] {
   opacity: 0.88;
   filter: none;
   background-color: var(--color-papel-2);
@@ -548,9 +582,27 @@
   display: none;
 }
 
+/* Caja desactivada ("Caja n.º 1 · 12 dic"): cabe en una linea con letra algo menor y, si aun asi no cabe,
+   baja a una segunda linea; nunca se corta con elipsis */
+.reto[data-proxima="si"] .reto-numero {
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 600px) {
+  .reto[data-proxima="si"] .reto-numero {
+    font-size: clamp(0.75rem, 2dvh, 0.9375rem);
+  }
+}
+
 /* Caja antes de su numero 1 (D-310): como la tarjeta 04, desactivada y sin foco */
 .reto[data-proxima="si"],
-.reto[data-proxima="si"]:disabled {
+.reto[data-proxima="si"]:disabled,
+.reto[data-proxima="si"][aria-disabled="true"] {
   cursor: default;
   opacity: 0.88;
   filter: none;
@@ -618,32 +670,18 @@
   color: var(--color-tinta-suave);
 }
 
-/* Estado: en vertical, estampado al pie de la ilustracion; en horizontal, en la fila de "Open file" */
+/* Estado ("Archivado 3/5", "Proximamente"): ya no se ve; solo lo leen los lectores de pantalla
+   (sigue en aria-describedby de la tarjeta). El sello PROXIMAMENTE de las desactivadas es otro elemento */
 .reto-estado {
-  grid-area: ilu;
-  z-index: 1;
-  align-self: end;
-  justify-self: start;
-  max-width: calc(100% - 8px);
-  margin: 0 0 4px 4px;
-  padding: 0 var(--espacio-1);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
-  text-overflow: ellipsis;
-  font-family: var(--fuente-datos);
-  font-size: 0.75rem;
-  line-height: 1.5;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  color: var(--color-tinta);
-  background: var(--color-papel);
-  border: 1px dashed var(--color-tinta-suave);
-  border-radius: var(--radio-1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
-
-.reto-estado:empty {
-  display: none;
+  border: 0;
 }
 
 /* "Open ->" / "Open file ->": barra roja de sello en el pie de la tarjeta (decorativa; la tarjeta entera es el boton) */
@@ -654,7 +692,7 @@
   justify-content: center;
   gap: 0.4em;
   min-width: 0;
-  min-height: 1.75rem;
+  height: var(--abrir-alto);
   padding: 0 var(--espacio-2);
   font-family: var(--fuente-titulos);
   font-weight: 600;
@@ -737,19 +775,25 @@
 /* Horizontal (>= 600 px de ancho, R8 3.4): ilustracion a la izquierda (190 px desde 1280 x 720; nunca mas
    alta que la tarjeta), a la derecha expediente, nombre, una linea de descripcion y la fila estado + "Open file" */
 @media (min-width: 600px) {
+  .reto-tarjeta {
+    --pad: clamp(6px, 1.6dvh, var(--espacio-4));
+    --fila: clamp(2px, 0.6dvh, 6px);
+    --ilu-ancho: clamp(72px, 15vw, 190px);
+    --abrir-alto: 2rem;
+  }
+
+  /* Textos arriba, hueco, y al pie "Casos anteriores" y "Abrir" */
   .reto {
-    grid-template-columns: clamp(72px, 15vw, 190px) minmax(0, 1fr) auto;
-    grid-template-rows: minmax(0, 1fr) auto auto auto auto minmax(0, 1fr);
+    grid-template-columns: var(--ilu-ancho) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) var(--casos-alto) var(--abrir-alto);
     grid-template-areas:
-      "ilu . ."
       "ilu exp exp"
       "ilu nom nom"
       "ilu desc desc"
-      "ilu est abrir"
-      "ilu . .";
-    column-gap: clamp(8px, 1.4vw, var(--espacio-4));
-    row-gap: clamp(2px, 0.6dvh, 6px);
-    padding: clamp(6px, 1.6dvh, var(--espacio-4));
+      "ilu . ."
+      "ilu cas cas"
+      "ilu abrir abrir";
+    column-gap: var(--columna);
   }
 
   .reto-ilustracion {
@@ -773,20 +817,8 @@
     font-size: clamp(0.875rem, 2dvh, 1rem);
   }
 
-  .reto-estado {
-    grid-area: est;
-    align-self: center;
-    max-width: 100%;
-    margin: 0;
-    padding: 0 var(--espacio-2);
-    font-size: 0.8125rem;
-    background: transparent;
-    box-shadow: none;
-  }
-
   .reto-abrir {
     justify-self: end;
-    min-height: 2rem;
     padding: 0 var(--espacio-3);
     font-size: 1rem;
   }
@@ -818,8 +850,30 @@
   }
 }
 
-/* Horizontal bajo (640 x 360): la descripcion es lo que cede (R8 3.4); el nombre y el estado, nunca */
+/* Horizontal bajo (640 x 360): la descripcion es lo que cede (R8 3.4); el nombre, nunca. "Casos anteriores"
+   y "Abrir" comparten la ultima fila (44 px): sin sitio para apilarlos. "Abrir" va en su version corta, ancho fijo */
 @media (min-width: 600px) and (max-height: 420px) {
+  .reto-tarjeta {
+    --pad: 6px;
+    --fila: 2px;
+    --abrir-alto: 1.75rem;
+    --abrir-ancho: 4.75rem;
+  }
+
+  .reto {
+    grid-template-columns: var(--ilu-ancho) minmax(0, 1fr) var(--abrir-ancho);
+    grid-template-rows: auto auto minmax(0, 1fr) var(--tactil-min);
+    grid-template-areas:
+      "ilu exp exp"
+      "ilu nom nom"
+      "ilu . ."
+      "ilu cas abrir";
+  }
+
+  .reto-tarjeta:not(:has(.boton-casos-reto:not([hidden]))) .reto {
+    grid-template-rows: auto auto minmax(0, 1fr) var(--abrir-alto);
+  }
+
   .reto-desc {
     display: none;
   }
@@ -829,13 +883,101 @@
   }
 
   .reto-abrir {
-    min-height: 1.75rem;
+    justify-self: stretch;
+    padding: 0 4px;
     font-size: 0.9375rem;
   }
 
-  .reto-estado {
-    font-size: 0.75rem;
-    line-height: 1.4;
+  .retos .reto-abrir .largo {
+    display: none;
+  }
+
+  .retos .reto-abrir .corto {
+    display: inline;
+  }
+}
+
+/* Boton "Casos anteriores" dentro de la tarjeta: hermano de la tarjeta-boton, encima de la barra "Abrir".
+   Discreto: borde discontinuo y sin relleno, tinta sobre papel (AA). Misma base que .boton-casos */
+.boton-casos.boton-casos-reto {
+  position: absolute;
+  z-index: 2;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: calc(var(--pad) + var(--abrir-alto) + var(--fila));
+  box-sizing: border-box;
+  height: var(--casos-alto);
+  min-height: var(--tactil-min);
+  margin: 0;
+  padding: 0 var(--espacio-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+  max-width: none;
+  font-size: 0.875rem;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--color-tinta);
+  background: transparent;
+  border: 1px dashed var(--color-tinta-suave);
+}
+
+.boton-casos.boton-casos-reto::after {
+  content: none;
+}
+
+/* Mas especifico que ".boton-casos .boton-texto" (nowrap, mas abajo): en la tarjeta compacta el texto puede partirse en dos lineas */
+.boton-casos.boton-casos-reto .boton-texto {
+  min-width: 0;
+  white-space: normal;
+}
+
+@media (hover: hover) {
+  .boton-casos.boton-casos-reto:hover {
+    color: var(--color-tinta);
+    background: rgba(28, 22, 12, 0.1);
+    border-style: solid;
+  }
+}
+
+.boton-casos.boton-casos-reto[aria-expanded="true"] {
+  background: rgba(28, 22, 12, 0.12);
+}
+
+@media (min-width: 600px) {
+  .boton-casos.boton-casos-reto {
+    left: calc(var(--pad) + var(--ilu-ancho) + var(--columna));
+    font-size: 0.9375rem;
+  }
+}
+
+@media (min-width: 600px) and (max-height: 420px) {
+  .boton-casos.boton-casos-reto {
+    right: calc(var(--pad) + var(--abrir-ancho) + var(--columna));
+    bottom: var(--pad);
+    font-size: 0.6875rem;
+    padding: 0 2px;
+    gap: 2px;
+  }
+
+  .boton-casos.boton-casos-reto .boton-casos-flecha {
+    width: 0.5rem;
+    height: 0.375rem;
+  }
+}
+
+/* Movil muy bajo (360 x 640): la descripcion cede para dejar sitio al boton de casos */
+@media (max-width: 599px) and (max-height: 700px) {
+  .reto-desc {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
+@media (max-width: 599px) and (max-height: 600px) {
+  .reto-desc {
+    display: none;
   }
 }
 

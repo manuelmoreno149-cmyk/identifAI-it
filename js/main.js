@@ -3,6 +3,8 @@ import { TEXTOS, RUTAS } from './textos.js';
 import {
   fechaMadrid,
   formatearFecha,
+  formatearFechaCorta,
+  hayCasosAnteriores,
   idiomaValido,
   urlDeIdioma,
   decidirLangEnPagina,
@@ -178,6 +180,7 @@ let nHoyCasos = null; // número del caso de hoy de Images y Fact or Fake (null 
 let nHoyCaja = null; // número de la caja de hoy (null antes del 2026-12-12) [16.1.2]
 let pedido = null; // {reto, n} del caso anterior abierto (null = hoy) [16.3.1]
 let abrir = null; // reto que se abre tras cargar (modo archivo o elegir hoy en la lista) [16.3.4]
+let retoLista = null; // reto de la lista abierta: el de la tarjeta (portada) o el de la pantalla
 let botonCasos = null; // botón que abrió dialog#casos, para anclarlo y devolverle el foco [R22]
 let mesCargado = null; // archivo mensual de Fact or Fake cargado (para la lista)
 let cargaId = 0; // descarta cargas antiguas si se pide otro caso mientras se carga
@@ -311,7 +314,7 @@ function selloDe(reto, verdad) {
 }
 
 // Pantallas desde las que se elige un caso anterior [16.5].
-const PANTALLAS_CASOS = ['instrucciones', 'resultado', 'ya-jugado'];
+const PANTALLAS_CASOS = ['portada', 'instrucciones', 'resultado', 'ya-jugado'];
 
 // ---- Despacho ----
 function despachar(evento) {
@@ -1191,7 +1194,7 @@ function cajaProxima() {
 // Número de cada tarjeta, encima de su nombre: "Caso n.º 44 · Perros" / "Caja n.º 3" [16.4.2].
 function numeroDeTarjeta(e, reto) {
   if (reto === 'caja') {
-    if (cajaProxima()) return rellenar(t().portada.tarjeta_caja_proxima, { fecha: formatearFecha(LANZAMIENTOS.caja, e.idioma) });
+    if (cajaProxima()) return rellenar(t().portada.tarjeta_caja_proxima, { fecha: formatearFechaCorta(LANZAMIENTOS.caja, e.idioma) });
     const caso = e.retos.caja.caso;
     return caso ? rellenar(t().portada.tarjeta_caja, { n: caso.n }) : '';
   }
@@ -1218,12 +1221,16 @@ function renderPortada(e) {
     const proxima = reto === 'caja' && cajaProxima();
     poner(`reto-${reto}-numero`, numeroDeTarjeta(e, reto));
     poner(`reto-${reto}-estado`, proxima ? t().portada.proximamente : reto === 'caja' ? estadoDeCaja(e) : estadoDeReto(e, reto));
+    if (reto === 'caja') poner('reto-caja-aviso', proxima ? t().portada.caja_proxima_aria : '');
     const tarjeta = app.querySelector(`#pantalla-portada [data-reto-boton="${reto}"]`);
     if (tarjeta) {
-      tarjeta.disabled = !e.retos[reto].caso || proxima;
+      // aria-disabled, nunca disabled: la tarjeta conserva el foco y el lector la anuncia desactivada.
+      if (!e.retos[reto].caso || proxima) tarjeta.setAttribute('aria-disabled', 'true');
+      else tarjeta.removeAttribute('aria-disabled');
       if (reto === 'caja') tarjeta.dataset.proxima = proxima ? 'si' : 'no';
     }
   }
+  pintarBotonesCasosTarjetas();
   pintarSelectorPrueba();
 }
 
@@ -1249,7 +1256,17 @@ function pintarBotonCasosAnterior(id, ocultoExtra = false) {
   const boton = $(id);
   if (!boton) return;
   const n = nHoyDe(estado.reto);
-  boton.hidden = modoPrueba || ocultoExtra || !Number.isInteger(n) || n < 2;
+  boton.hidden = ocultoExtra || !hayCasosAnteriores(n, modoPrueba);
+}
+
+// Botón "Casos anteriores" de cada tarjeta de la portada: solo con casos anteriores de ESE juego [3.5b].
+function pintarBotonesCasosTarjetas() {
+  for (const reto of ['imagenes', 'afirmaciones', 'caja']) {
+    const boton = $(`reto-${reto}-casos`);
+    if (!boton) continue;
+    boton.hidden = !hayCasosAnteriores(nHoyDe(reto), modoPrueba);
+    boton.setAttribute('aria-label', rellenar(t().portada.casos_tarjeta_aria, { reto: nombreReto(reto) }));
+  }
 }
 
 function renderInstrucciones(e) {
@@ -2061,6 +2078,7 @@ app.addEventListener('click', (e) => {
   if (!boton || !app.contains(boton)) return;
   const accion = boton.dataset.accion;
   if (accion === 'abrir-reto') {
+    if (boton.getAttribute('aria-disabled') === 'true') return;
     despachar({ tipo: 'ABRIR_RETO', reto: boton.dataset.retoBoton });
     return;
   }
@@ -2318,7 +2336,7 @@ function textoCajaFila(fila) {
 }
 
 function crearFila(fila) {
-  const reto = estado.reto;
+  const reto = retoLista ?? estado.reto;
   const deCaja = reto === 'caja';
   const li = document.createElement('li');
   const boton = document.createElement('button');
@@ -2373,7 +2391,11 @@ function posicionarCasos() {
 
 function abrirCasos(boton) {
   if (!PANTALLAS_CASOS.includes(estado.pantalla) || modoPrueba || casosAbiertos() || !calendario) return;
-  const reto = estado.reto;
+  // Desde la portada manda el juego de la tarjeta; en las demás pantallas, el reto abierto.
+  const deTarjeta = estado.pantalla === 'portada' ? boton?.dataset.reto : undefined;
+  if (estado.pantalla === 'portada' && !RETOS.includes(deTarjeta)) return;
+  const reto = deTarjeta ?? estado.reto;
+  retoLista = reto;
   const deCaja = reto === 'caja';
   const filas = deCaja
     ? listaDeCajas({ caja: cajaMesCargado, nHoy: nHoyCaja })
@@ -2399,6 +2421,7 @@ function cerrarCasos(conFoco = true) {
 $('casos').addEventListener('close', () => {
   const opener = botonCasos;
   botonCasos = null;
+  retoLista = null;
   opener?.setAttribute('aria-expanded', 'false');
   $('casos-lista').replaceChildren();
   const conFoco = focoAlCerrarCasos;
@@ -2438,11 +2461,17 @@ window.addEventListener('resize', () => {
 // Elegir un caso de la lista del reto abierto o volver a hoy (n >= nHoy de su serie) [16.3.4, 12.9].
 function elegirCaso(n) {
   if (!PANTALLAS_CASOS.includes(estado.pantalla) || !Number.isInteger(n) || n < 1) return;
-  const reto = estado.reto;
+  const reto = retoLista ?? estado.reto;
   const nHoySerie = nHoyDe(reto);
   const destino = nHoySerie !== null && n >= nHoySerie ? null : { reto, n };
   if (mismoPedido(destino, pedido)) {
-    cerrarCasos(true); // ya es el caso cargado
+    // Ya es el caso cargado. Desde la portada, el de hoy entra en el reto como la tarjeta [3.5b].
+    if (estado.pantalla === 'portada' && estado.retos[reto]?.caso) {
+      cerrarCasos(false);
+      despachar({ tipo: 'ABRIR_RETO', reto });
+      return;
+    }
+    cerrarCasos(true);
     return;
   }
   cerrarCasos(false);

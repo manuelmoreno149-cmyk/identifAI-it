@@ -14,7 +14,10 @@ const CLAVES = {
     'desc_reto_caja', 'desc_reto_mensaje', 'desc_corta_imagenes',
     'desc_corta_afirmaciones', 'desc_corta_caja', 'desc_corta_mensaje', 'proximamente',
     // 16.8 (numeración por juego): tarjetas con su número
-    'tarjeta_caso', 'tarjeta_caja', 'tarjeta_caja_proxima'
+    'tarjeta_caso', 'tarjeta_caja', 'tarjeta_caja_proxima',
+    'caja_proxima_aria',
+    // 3.5b: botón "Casos anteriores" dentro de cada tarjeta (la flecha la pone el CSS, no el texto)
+    'casos_tarjeta', 'casos_tarjeta_aria'
   ],
   instrucciones: [
     'volver', 'membrete', 'frase_imagenes', 'frase_afirmaciones', 'pasos_imagenes', 'pasos_afirmaciones', 'firma',
@@ -175,7 +178,7 @@ function rellenoDe(idioma) {
     ausentes: '5',
     numero: '12',
     modo: masLargo(['modo_investigador', 'modo_normal', 'modo_perro'].map((k) => T.portada[k])),
-    reto: masLargo(['reto_imagenes', 'reto_afirmaciones'].map((k) => T.portada[k])),
+    reto: masLargo(['reto_imagenes', 'reto_afirmaciones', 'reto_caja'].map((k) => T.portada[k])),
     estado: masLargo(Object.values(T.final.estados)),
     sello: masLargo([T.partida.sello_autentica, T.partida.sello_generada, T.afirmaciones.sello_autentica, T.afirmaciones.sello_generada]),
     voto: masLargo([T.partida.voto_autentica, T.partida.voto_generada, T.afirmaciones.voto_autentica, T.afirmaciones.voto_generada])
@@ -190,6 +193,8 @@ function rellena(idioma, ruta, valor) {
   if (esClaveCaja(ruta)) {
     relleno.modo = masLargo(['modo_facil', 'modo_normal', 'modo_extremo'].map((k) => TEXTOS[idioma].caja[k].toUpperCase()));
   }
+  // 3.5b: la tarjeta de la caja antes de su n.º 1 lleva la fecha corta, sin año (cabe en una línea móvil).
+  if (ruta === 'portada.tarjeta_caja_proxima') relleno.fecha = idioma === 'es' ? '12 dic' : 'Dec 12';
   return valor.replace(/\{(\w+)\}/g, (marca, k) => {
     assert.ok(Object.hasOwn(relleno, k), `${idioma}.${ruta}: marcador ${marca} sin valor de relleno`);
     return relleno[k];
@@ -339,6 +344,7 @@ test('39. límites de longitud de 3.1, medidos con el texto rellenado, en cada i
     'portada.reto_imagenes': 14, 'portada.reto_afirmaciones': 14,
     'portada.abrir': 24, 'portada.idioma': 20,
     'portada.estado_jugado': 18, 'portada.estado_en_curso': 18, 'portada.estado_sin_caso': 18,
+    'portada.tarjeta_caja_proxima': 24, 'portada.casos_tarjeta': 24, 'portada.casos_tarjeta_aria': 60,
     'instrucciones.volver': 24, 'instrucciones.membrete': 70, 'instrucciones.frase_imagenes': 70,
     'instrucciones.frase_afirmaciones': 70, 'instrucciones.firma': 40, 'instrucciones.metodo': 30,
     'instrucciones.reglas': 30, 'instrucciones.boton_empezar': 20, 'instrucciones.ejemplo': 80,
@@ -615,6 +621,8 @@ test('487 [3.5]. numeración por juego: valores exactos de 16.8, pestañas sin e
   assert.equal(es.portada.tarjeta_caja, 'Caja n.º {n}');
   assert.equal(en.portada.tarjeta_caja_proxima, 'Safe No. 1 · {fecha}');
   assert.equal(es.portada.tarjeta_caja_proxima, 'Caja n.º 1 · {fecha}');
+  assert.equal(en.portada.caja_proxima_aria, 'Opens at midnight, Spanish time.');
+  assert.equal(es.portada.caja_proxima_aria, 'Se activa a medianoche, hora de España.');
   assert.equal(en.casos.boton_caso, 'Case No. {n}');
   assert.equal(es.casos.boton_caso, 'Caso n.º {n}');
   assert.equal(en.casos.jugar_anterior, 'Play a past case');
@@ -661,4 +669,30 @@ test('487 [3.5]. numeración por juego: valores exactos de 16.8, pestañas sin e
       assert.equal(Object.hasOwn(TEXTOS[idioma][grupo], clave), false, `${idioma}.${ruta}`);
     }
   }
+});
+
+test('3.5b. tarjetas: botón "Casos anteriores" (valores exactos, sin flecha en el texto, marcador {reto}) y fecha corta de la caja sin año', () => {
+  assert.equal(TEXTOS.en.portada.casos_tarjeta, 'Past cases');
+  assert.equal(TEXTOS.es.portada.casos_tarjeta, 'Casos anteriores');
+  assert.equal(TEXTOS.en.portada.casos_tarjeta_aria, 'Past cases: {reto}');
+  assert.equal(TEXTOS.es.portada.casos_tarjeta_aria, 'Casos anteriores de {reto}');
+  for (const idioma of IDIOMAS) {
+    const T = TEXTOS[idioma].portada;
+    // La flecha ▾ la pone el CSS (.boton-casos-flecha), como en el botón de las instrucciones.
+    assert.equal(T.casos_tarjeta.includes('▾'), false, `${idioma}.casos_tarjeta`);
+    assert.deepEqual(T.casos_tarjeta_aria.match(/\{\w+\}/g), ['{reto}'], `${idioma}.casos_tarjeta_aria`);
+    assert.deepEqual(T.tarjeta_caja_proxima.match(/\{\w+\}/g), ['{fecha}'], `${idioma}.tarjeta_caja_proxima`);
+    // La fecha de la tarjeta de la caja va sin año: se rellena con la forma corta y no queda ningún año de cuatro cifras.
+    const proxima = rellena(idioma, 'portada.tarjeta_caja_proxima', T.tarjeta_caja_proxima);
+    assert.equal(/\d{4}/.test(proxima), false, `${idioma}: ${proxima}`);
+    assert.ok([...proxima].length <= 24, `${idioma}: ${proxima}`);
+    assert.ok([...rellena(idioma, 'portada.casos_tarjeta_aria', T.casos_tarjeta_aria)].length <= 60, `${idioma}.casos_tarjeta_aria`);
+    for (const reto of ['The Safe', 'Images', 'Fact or Fake', 'La caja fuerte', 'Imágenes', '¿Dato o Bulo?']) {
+      assert.ok(rellena(idioma, 'portada.casos_tarjeta_aria', T.casos_tarjeta_aria.replace('{reto}', reto)).length <= 90);
+    }
+  }
+  assert.equal(TEXTOS.en.portada.tarjeta_caja_proxima, 'Safe No. 1 · {fecha}');
+  assert.equal(TEXTOS.es.portada.tarjeta_caja_proxima, 'Caja n.º 1 · {fecha}');
+  assert.equal(rellena('en', 'portada.tarjeta_caja_proxima', TEXTOS.en.portada.tarjeta_caja_proxima), 'Safe No. 1 · Dec 12');
+  assert.equal(rellena('es', 'portada.tarjeta_caja_proxima', TEXTOS.es.portada.tarjeta_caja_proxima), 'Caja n.º 1 · 12 dic');
 });

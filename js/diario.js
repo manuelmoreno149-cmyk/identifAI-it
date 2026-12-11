@@ -245,6 +245,20 @@ export function formatearFecha(fechaISO, idioma = IDIOMA_POR_DEFECTO) {
   return `${MESES.en[m - 1]} ${d}, ${a}`;
 }
 
+// '2026-12-12' -> 'Dec 12' (en) o '12 dic' (es): sin año, para la tarjeta de la caja desactivada [3.5b].
+export function formatearFechaCorta(fechaISO, idioma = IDIOMA_POR_DEFECTO) {
+  if (typeof fechaISO !== 'string' || !RE_FECHA.test(fechaISO)) return String(fechaISO);
+  const [, m, d] = fechaISO.split('-').map(Number);
+  if (m < 1 || m > 12) return fechaISO;
+  return idioma === 'es' ? `${d} ${MESES.es[m - 1]}` : `${MESES.en[m - 1]} ${d}`;
+}
+
+// ¿Se ve el botón "Casos anteriores" de la tarjeta de un juego? Solo con casos anteriores (n de hoy >= 2)
+// y fuera del modo prueba [3.5b]. nHoy es null antes del lanzamiento de la serie (la caja, antes del 12-12).
+export function hayCasosAnteriores(nHoy, modoPrueba = false) {
+  return !modoPrueba && Number.isInteger(nHoy) && nHoy >= 2;
+}
+
 // Tema de un elemento de diasDePrueba en el idioma; si los dos retos difieren, unidos por " / ".
 export function temaDelDia(dia, idioma = IDIOMA_POR_DEFECTO) {
   const lang = idiomaValido(idioma) ? idioma : IDIOMA_POR_DEFECTO;
@@ -686,19 +700,6 @@ export async function precargar(ids, crearImagen = () => new Image(), raiz = nul
 }
 
 // ---- Casos anteriores [12.6.1] ----
-// Número de caso pedido con ?caso=N: solo si es un entero canónico y anterior a hoy; si no, null.
-export function casoPedido(search, nHoy) {
-  try {
-    if (!Number.isInteger(nHoy) || nHoy < 2) return null;
-    const valor = new URLSearchParams(search).get('caso');
-    if (typeof valor !== 'string' || !/^[1-9]\d{0,5}$/.test(valor)) return null;
-    const n = Number(valor);
-    return n < nHoy ? n : null;
-  } catch {
-    return null;
-  }
-}
-
 // Filas de la lista de casos, de nHoy a 1. Solo temas en claro: no descifra nada ni incluye claves, fichas o textos.
 export function listaDeCasos({ calendario, afirmaciones, nHoy } = {}) {
   const lanzamiento = calendario?.lanzamiento;
@@ -725,18 +726,6 @@ export function listaDeCasos({ calendario, afirmaciones, nHoy } = {}) {
     });
   }
   return filas;
-}
-
-// La misma URL con caso=n (o sin caso si n es null). Conserva los demás parámetros y el hash. Nunca lanza.
-export function urlConCaso(href, n) {
-  try {
-    const url = new URL(href);
-    if (n === null) url.searchParams.delete('caso');
-    else url.searchParams.set('caso', String(n));
-    return url.href;
-  } catch {
-    return null;
-  }
 }
 
 // ---- Pedido por reto [16.3.1] ----

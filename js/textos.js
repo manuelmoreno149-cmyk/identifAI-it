@@ -42,7 +42,10 @@ export const TEXTOS = {
       proximamente: 'COMING SOON',
       tarjeta_caso: 'Case No. {n} · {tema}',
       tarjeta_caja: 'Safe No. {n}',
-      tarjeta_caja_proxima: 'Safe No. 1 · {fecha}'
+      tarjeta_caja_proxima: 'Safe No. 1 · {fecha}',
+      caja_proxima_aria: 'Opens at midnight, Spanish time.',
+      casos_tarjeta: 'Past cases',
+      casos_tarjeta_aria: 'Past cases: {reto}'
     },
 
     casos: {
@@ -539,7 +542,10 @@ export const TEXTOS = {
       proximamente: 'PRÓXIMAMENTE',
       tarjeta_caso: 'Caso n.º {n} · {tema}',
       tarjeta_caja: 'Caja n.º {n}',
-      tarjeta_caja_proxima: 'Caja n.º 1 · {fecha}'
+      tarjeta_caja_proxima: 'Caja n.º 1 · {fecha}',
+      caja_proxima_aria: 'Se activa a medianoche, hora de España.',
+      casos_tarjeta: 'Casos anteriores',
+      casos_tarjeta_aria: 'Casos anteriores de {reto}'
     },
 
     casos: {
