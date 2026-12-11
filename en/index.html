@@ -258,7 +258,7 @@
           <legend data-texto="instrucciones.metodo_caja">METHOD OF ENTRY</legend>
           <div class="modo">
             <input type="radio" name="modo-caja" id="modo-caja-facil" value="facil">
-            <label for="modo-caja-facil"><span class="modo-nombre" data-texto="caja.modo_facil">Easy</span><span class="modo-desc" data-texto="caja.desc_facil">4 digits · 10 attempts</span></label>
+            <label for="modo-caja-facil"><span class="modo-nombre" data-texto="caja.modo_facil">Easy</span><span class="modo-desc" data-texto="caja.desc_facil">4 digits · 12 attempts</span></label>
           </div>
           <div class="modo">
             <input type="radio" name="modo-caja" id="modo-caja-normal" value="normal">
@@ -455,6 +455,7 @@
       </div>
       <p id="caja-lcd" aria-live="off"></p>
       <p id="caja-texto-animacion"></p>
+      <p id="caja-aviso" role="status" aria-live="polite" data-visible="no"></p>
       <ul id="caja-leyenda">
         <li><span class="pista-icono" data-pista="exacta"></span><span data-texto="caja.leyenda_exacta">in place</span></li>
         <li><span class="pista-icono" data-pista="desplazada"></span><span data-texto="caja.leyenda_desplazada">elsewhere</span></li>
@@ -462,7 +463,7 @@
       </ul>
     </div>
     <div id="caja-panel">
-      <p id="caja-registro-titulo" data-texto="caja.registro">ATTEMPT LOG · EACH CODE DIGIT COUNTS ONLY ONCE</p>
+      <p id="caja-registro-titulo" data-texto="caja.registro">ATTEMPT LOG</p>
       <ol id="caja-registro"></ol>
       <div id="caja-teclado" role="group" data-texto-aria="caja.teclado" aria-label="Keypad">
         <button type="button" class="caja-tecla" data-cifra="1" data-nota="no">1</button>

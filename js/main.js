@@ -45,6 +45,7 @@ import {
   cargarCaja,
   cajaDeNumero,
   intentoVisible,
+  teclasUsadas,
   fraseCaja,
   filaEmoji,
   estadisticasCaja
@@ -613,13 +614,19 @@ function renderPantallaCaja(e) {
   else if (caja.final === 'bloqueada') textoAnim = rellenar(g.anim_codigo, { codigo: caja.codigo ?? '' });
   else if (caja.animacion === 'fallo' || falloFijo) textoAnim = g.anim_fallo;
   poner('caja-texto-animacion', textoAnim);
+  pintarAvisoCaja(caja);
   pintarRegistroCaja($('caja-registro'), caja);
+  // [3.4b] La cifra ya tecleada en el intento actual queda con aria-disabled (nunca disabled: conserva el
+  // foco y el orden de tabulación); pulsarla despacha CAJA_CIFRA y transicionCaja la ignora [15.5.5, punto 8].
+  const usadas = teclasUsadas(caja);
   for (const tecla of seccion.querySelectorAll('.caja-tecla')) {
     const cifra = tecla.dataset.cifra;
     const nota = caja.notas[Number(cifra)];
     tecla.dataset.nota = nota === '1' ? 'tachada' : nota === '2' ? 'marcada' : 'no';
     const etiqueta = nota === '1' ? g.tecla_tachada : nota === '2' ? g.tecla_marcada : '{cifra}';
     tecla.setAttribute('aria-label', rellenar(etiqueta, { cifra }));
+    if (usadas[Number(cifra)] === '1') tecla.setAttribute('aria-disabled', 'true');
+    else tecla.removeAttribute('aria-disabled');
   }
   const terminada = caja.final !== null;
   $('caja-teclado').hidden = terminada;
@@ -630,6 +637,22 @@ function renderPantallaCaja(e) {
   boton('siguiente').hidden = !terminada;
 }
 
+// [3.4b] Aviso de código repetido en #caja-aviso (role="status"): el texto solo se escribe al pasar de
+// null a 'repetido', para no reanunciarlo; con cualquier otro aviso, vacío y oculto [15.5.5, punto 9].
+function pintarAvisoCaja(caja) {
+  const aviso = $('caja-aviso');
+  if (!aviso) return;
+  if (caja?.aviso === 'repetido') {
+    if (aviso.dataset.visible !== 'si') {
+      aviso.textContent = t().caja.repetido;
+      aviso.dataset.visible = 'si';
+    }
+  } else if (aviso.dataset.visible !== 'no' || aviso.textContent !== '') {
+    aviso.textContent = '';
+    aviso.dataset.visible = 'no';
+  }
+}
+
 // Fuera de su pantalla no queda nada de la partida de la caja en el DOM.
 function limpiarCaja() {
   const seccion = $('pantalla-caja');
@@ -637,6 +660,8 @@ function limpiarCaja() {
   seccion.dataset.animacion = 'no';
   seccion.dataset.final = 'no';
   seccion.dataset.notas = 'no';
+  pintarAvisoCaja(null);
+  for (const tecla of seccion.querySelectorAll('.caja-tecla')) tecla.removeAttribute('aria-disabled');
   for (const id of ['caja-lcd', 'caja-texto-animacion', 'caja-anuncio', 'caja-chip', 'caja-titulo-caso']) poner(id, '');
   const dibujo = seccion.querySelector('.caja-lcd-dibujo');
   if (dibujo) dibujo.textContent = '';
@@ -649,7 +674,8 @@ function pintarEjemploCaja() {
   if (!p) return;
   const g = t().caja;
   const iconos = { '●': ['exacta', g.leyenda_exacta], '◐': ['desplazada', g.leyenda_desplazada], '○': ['ausente', g.leyenda_ausente] };
-  const nodos = [];
+  // [3.4b] Primero la regla de cifras distintas y, tras un espacio, el ejemplo.
+  const nodos = [document.createTextNode(`${t().instrucciones.cifras_caja} `)];
   let tramo = '';
   for (const letra of t().instrucciones.ejemplo_caja) {
     if (Object.hasOwn(iconos, letra)) {
@@ -1412,11 +1438,12 @@ function renderResultadoCaja(e) {
     nombreModoCaja(caja.modo)
   ]);
   $('resultado-aciertos').textContent = `${usados}/${caja.max}`;
-  $('resultado-mensaje').textContent = g.frases[fraseCaja({ final: caja.final, usados, max: caja.max })];
+  $('resultado-mensaje').textContent = g.frases[fraseCaja({ final: caja.final, usados, max: caja.max, cierre: caja.cierre ?? null })];
   $('resultado-sello').textContent = caja.final === 'abierta' ? g.sello_abierta : g.sello_bloqueada;
   $('resultado-revision').replaceChildren();
   $('resultado-caja').hidden = false;
   $('resultado-codigo').textContent = caja.codigo ? rellenar(g.codigo_revelado, { codigo: caja.codigo }) : '';
+  $('resultado-codigo').hidden = !caja.codigo;
   pintarRegistroCaja($('resultado-registro'), caja, { soloHechas: true });
   $('resultado-racha').textContent = String(datosCaja.racha);
   $('resultado-mejor-racha').textContent = String(datosCaja.mejorRacha);
@@ -1776,13 +1803,19 @@ function datosCompartidos(partida) {
 }
 
 function clavePng(partida) {
-  const huella = partida.reto === 'caja' ? JSON.stringify([partida.final, partida.pistas]) : partida.resultados;
+  const huella = partida.reto === 'caja' ? JSON.stringify([partida.final, partida.cierre ?? null, partida.pistas]) : partida.resultados;
   return [partida.reto, partida.n, estado.idioma, huella].join('|');
 }
 
 // Lo que la tarjeta y el texto de la caja necesitan: pistas por intento, nunca cifras [15.8.1].
 function cajaCompartida(partida) {
-  return { final: partida.final, usados: partida.intentos.length, max: CAJA_MODOS[partida.modo].intentos, pistas: partida.pistas };
+  return {
+    final: partida.final,
+    usados: partida.intentos.length,
+    max: CAJA_MODOS[partida.modo].intentos,
+    pistas: partida.pistas,
+    cierre: partida.cierre ?? null
+  };
 }
 
 // Prepara el PNG al entrar en resultado o ya-jugado, para que share vaya pegado al clic [14.3.2].

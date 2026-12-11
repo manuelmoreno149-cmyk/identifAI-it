@@ -19,7 +19,7 @@ const CLAVES = {
     'volver', 'membrete', 'frase_imagenes', 'frase_afirmaciones', 'pasos_imagenes', 'pasos_afirmaciones', 'firma',
     'metodo', 'reglas', 'ejemplo_etiqueta', 'ejemplo', 'boton_empezar', 'aviso_titulo', 'pestana_imagenes', 'pestana_afirmaciones',
     'membrete_archivo',
-    'membrete_caja', 'membrete_archivo_caja', 'frase_caja', 'pasos_caja', 'metodo_caja', 'ejemplo_caja', 'pestana_caja'
+    'membrete_caja', 'membrete_archivo_caja', 'frase_caja', 'pasos_caja', 'metodo_caja', 'cifras_caja', 'ejemplo_caja', 'pestana_caja'
   ],
   cargando: ['texto'],
   cuenta_atras: ['aviso'],
@@ -57,7 +57,7 @@ const CLAVES = {
   ],
   caja: [
     'volver', 'caso', 'caso_archivo', 'chip', 'modo_facil', 'modo_normal', 'modo_extremo', 'desc_facil', 'desc_normal',
-    'desc_extremo', 'registro', 'leyenda_exacta', 'leyenda_desplazada', 'leyenda_ausente', 'teclado', 'notas', 'borrar',
+    'desc_extremo', 'registro', 'repetido', 'leyenda_exacta', 'leyenda_desplazada', 'leyenda_ausente', 'teclado', 'notas', 'borrar',
     'probar', 'tecla_tachada', 'tecla_marcada', 'lcd_etiqueta', 'fila_lector', 'anuncio_intento', 'anim_fallo',
     'anim_abierta', 'anim_codigo', 'sello_abierta', 'sello_bloqueada', 'codigo_revelado', 'estado_abierta_texto',
     'estado_bloqueada_texto', 'cuadros_etiqueta', 'cuadros_etiqueta_bloqueada', 'cuadros_etiqueta_bloqueada_uno', 'frases'
@@ -94,7 +94,7 @@ const CLAVES = {
     'titulo_dia', 'alt_prueba', 'vacio', 'sin_reto', 'anterior', 'siguiente', 'indice', 'jugar_hoy',
     'ejemplos_titulo', 'ver_dia', 'meses', 'fecha', 'mes', 'intro_titulo', 'intro_1', 'resumen_ia', 'resumen_falsas', 'intro_2',
     'destacado', 'intro_guias', 'guia_imagenes_enlace', 'guia_bulos_enlace', 'jugar_enlace', 'titulo_imagen', 'titulo_afirmacion',
-    'resumen_caja', 'codigo_caja', 'codigo_modos'
+    'resumen_caja', 'codigo_caja_4', 'codigo_caja_5'
   ],
   anuncios: ['etiqueta'],
   no_encontrada: ['titulo', 'texto', 'enlace'],
@@ -108,7 +108,9 @@ const RETIRADAS = {
     'empezar_afirmaciones', 'informe_imagenes', 'informe_afirmaciones', 'tiempo_investigador', 'tiempo_normal', 'tiempo_perro'
   ],
   fichas: ['sin_prompt'],
-  prueba: ['boton']
+  prueba: ['boton'],
+  // [3.4b] Sustituidas por archivo.codigo_caja_4 y archivo.codigo_caja_5.
+  archivo: ['codigo_caja', 'codigo_modos']
 };
 
 function cadenas(valor, ruta = '') {
@@ -149,11 +151,12 @@ function rellenoDe(idioma) {
     jugar: 'x'.repeat(25),
     mes: idioma === 'es' ? 'septiembre' : 'September',
     a: '2026',
-    // 15.9: marcadores de La caja fuerte (Fácil: 10 intentos; Extremo: 5 cifras).
-    usados: '10',
-    max: '10',
+    // 15.9: marcadores de La caja fuerte ([3.4b] Fácil: 12 intentos; Extremo: 5 cifras).
+    usados: '12',
+    max: '12',
     codigo: '12345',
     codigo4: '1234',
+    codigo5: '12345',
     cifra: '9',
     cifras: '12345',
     exactas: '5',
@@ -383,7 +386,7 @@ test('39. un marcador sin valor de relleno hace fallar el test, y el relleno no 
 
 test('39. ningún texto inglés menciona los modos antiguos ni los de otro tiempo', () => {
   // Easy es un modo de La caja fuerte (15.9): solo se permite en sus claves, nunca en Images.
-  const modosCaja = new Set(['caja.modo_facil', 'archivo.codigo_modos']);
+  const modosCaja = new Set(['caja.modo_facil', 'archivo.codigo_caja_4']);
   for (const [ruta, valor] of cadenas(TEXTOS.en)) {
     if (modosCaja.has(ruta)) {
       assert.equal(/time.?s up|hidden tab|\bhard\b|\bmedium\b/i.test(valor), false, ruta);
@@ -565,4 +568,37 @@ test('417. grupo tarjeta (14.3.5): frases exactas, 6 por reto, límites de 40 (f
   for (const [ruta, valor] of cadenas(TEXTOS)) {
     assert.equal(/bloodhound|sabueso/i.test(valor), false, ruta);
   }
+});
+
+test('450 [3.4b]. La caja fuerte: valores exactos, 7 frases y claves retiradas', () => {
+  const en = TEXTOS.en;
+  const es = TEXTOS.es;
+  assert.equal(es.instrucciones.cifras_caja, 'Todas las cifras del código son distintas.');
+  assert.equal(en.instrucciones.cifras_caja, 'All the digits in the code are different.');
+  assert.equal(es.instrucciones.ejemplo_caja, 'Código 1234, intento 1352 → ●1 ◐2 ○1');
+  assert.equal(en.instrucciones.ejemplo_caja, 'Code 1234, guess 1352 → ●1 ◐2 ○1');
+  assert.equal(es.caja.desc_facil, '4 cifras · 12 intentos');
+  assert.equal(en.caja.desc_facil, '4 digits · 12 attempts');
+  assert.equal(es.caja.registro, 'REGISTRO DE INTENTOS');
+  assert.equal(en.caja.registro, 'ATTEMPT LOG');
+  assert.equal(es.caja.repetido, 'Ya has probado este código');
+  assert.equal(en.caja.repetido, "You've already tried this code");
+  assert.equal(en.caja.anim_abierta, 'Safe cracked');
+  assert.equal(en.caja.sello_abierta, 'SAFE CRACKED');
+  assert.equal(en.tarjeta.sello_caja_abierta, 'SAFE CRACKED');
+  assert.equal(es.tarjeta.sello_caja_abierta, 'CAJA ABIERTA');
+  for (const idioma of IDIOMAS) {
+    const T = TEXTOS[idioma];
+    assert.equal(T.caja.frases.length, 7, idioma);
+    T.caja.frases.forEach((f) => assert.ok([...f].length <= 50, `${idioma}: ${f}`));
+    assert.equal('codigo_caja' in T.archivo, false);
+    assert.equal('codigo_modos' in T.archivo, false);
+    assert.deepEqual(T.archivo.resumen_caja.match(/\{\w+\}/g), ['{codigo4}', '{codigo5}']);
+    assert.deepEqual(T.archivo.codigo_caja_4.match(/\{\w+\}/g), ['{codigo}']);
+    assert.deepEqual(T.archivo.codigo_caja_5.match(/\{\w+\}/g), ['{codigo}']);
+  }
+  assert.equal(en.caja.frases[6], "Shift's over");
+  assert.equal(es.caja.frases[6], 'Se acabó el turno');
+  assert.equal(en.caja.frases[5], 'The alarm went off');
+  assert.equal(es.caja.frases[5], 'Ha saltado la alarma');
 });

@@ -258,7 +258,7 @@
           <legend data-texto="instrucciones.metodo_caja">MÉTODO DE APERTURA</legend>
           <div class="modo">
             <input type="radio" name="modo-caja" id="modo-caja-facil" value="facil">
-            <label for="modo-caja-facil"><span class="modo-nombre" data-texto="caja.modo_facil">Fácil</span><span class="modo-desc" data-texto="caja.desc_facil">4 cifras · 10 intentos</span></label>
+            <label for="modo-caja-facil"><span class="modo-nombre" data-texto="caja.modo_facil">Fácil</span><span class="modo-desc" data-texto="caja.desc_facil">4 cifras · 12 intentos</span></label>
           </div>
           <div class="modo">
             <input type="radio" name="modo-caja" id="modo-caja-normal" value="normal">
@@ -455,6 +455,7 @@
       </div>
       <p id="caja-lcd" aria-live="off"></p>
       <p id="caja-texto-animacion"></p>
+      <p id="caja-aviso" role="status" aria-live="polite" data-visible="no"></p>
       <ul id="caja-leyenda">
         <li><span class="pista-icono" data-pista="exacta"></span><span data-texto="caja.leyenda_exacta">en su sitio</span></li>
         <li><span class="pista-icono" data-pista="desplazada"></span><span data-texto="caja.leyenda_desplazada">en otro sitio</span></li>
@@ -462,7 +463,7 @@
       </ul>
     </div>
     <div id="caja-panel">
-      <p id="caja-registro-titulo" data-texto="caja.registro">REGISTRO DE INTENTOS · CADA CIFRA DEL CÓDIGO CUENTA UNA SOLA VEZ</p>
+      <p id="caja-registro-titulo" data-texto="caja.registro">REGISTRO DE INTENTOS</p>
       <ol id="caja-registro"></ol>
       <div id="caja-teclado" role="group" data-texto-aria="caja.teclado" aria-label="Teclado">
         <button type="button" class="caja-tecla" data-cifra="1" data-nota="no">1</button>

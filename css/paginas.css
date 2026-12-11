@@ -469,6 +469,16 @@ body[data-pagina="no-encontrada"] main::before {
   overflow-wrap: anywhere;
 }
 
+/* [3.4b] Dos codigos por dia (data-longitud 4 y 5), uno bajo otro como un solo bloque: mas juntos que
+   los parrafos de la hoja y con un ancho minimo comun, para que no queden escalonados */
+.hoja section > .archivo-codigo + .archivo-codigo {
+  margin-top: var(--espacio-2);
+}
+
+.hoja section > .archivo-codigo {
+  min-width: min(100%, 24rem);
+}
+
 .archivo-codigo strong {
   font-weight: 400;
   letter-spacing: 0.08em;
