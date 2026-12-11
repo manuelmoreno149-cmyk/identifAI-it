@@ -50,7 +50,10 @@ export const TEXTOS = {
       desc_corta_afirmaciones: 'Fact or fake?',
       desc_corta_caja: 'Crack the code.',
       desc_corta_mensaje: 'Real or made-up?',
-      proximamente: 'COMING SOON'
+      proximamente: 'COMING SOON',
+      tarjeta_caso: 'Case No. {n} · {tema}',
+      tarjeta_caja: 'Safe No. {n}',
+      tarjeta_caja_proxima: 'Safe No. 1 · {fecha}'
     },
 
     casos: {
@@ -69,15 +72,20 @@ export const TEXTOS = {
       aviso: 'Case date: {fecha}',
       volver_hoy: 'Back to today',
       vacia: 'No earlier cases yet.',
-      etiqueta_archivo: 'Case #{n} (archive)'
+      etiqueta_archivo: 'Case #{n} (archive)',
+      boton_caso: 'Case No. {n}',
+      boton_aria: '{numero}: choose another case',
+      jugar_anterior: 'Play a past case',
+      titulo_caja: 'Past safes',
+      vacia_caja: 'No earlier safes yet.'
     },
 
     instrucciones: {
       volver: 'All case files',
       membrete: 'Briefing · Case #{n} · {tema}',
       membrete_archivo: 'Archive · Case #{n} · {tema}',
-      membrete_caja: 'Briefing · Case #{n}',
-      membrete_archivo_caja: 'Archive · Case #{n}',
+      membrete_caja: 'Briefing · Safe No. {n}',
+      membrete_archivo_caja: 'Archive · Safe No. {n}',
       frase_imagenes: 'Five photos. One call each: real or AI.',
       frase_afirmaciones: 'A true fact or a clever lie?',
       frase_caja: 'One code. Every attempt leaves a clue.',
@@ -108,9 +116,9 @@ export const TEXTOS = {
       ejemplo: 'Bronze is an alloy of copper and tin, used for tools long before iron.',
       cifras_caja: 'All the digits in the code are different.',
       ejemplo_caja: 'Code 1234, guess 1352 → ●1 ◐2 ○1',
-      pestana_imagenes: 'Case file 01 · Images',
-      pestana_afirmaciones: 'Case file 02 · Fact or Fake',
-      pestana_caja: 'Case file 03 · The Safe',
+      pestana_imagenes: 'Images',
+      pestana_afirmaciones: 'Fact or Fake',
+      pestana_caja: 'The Safe',
       boton_empezar: 'Open the case'
     },
 
@@ -166,8 +174,8 @@ export const TEXTOS = {
 
     caja: {
       volver: 'All case files',
-      caso: 'Case No. {n}',
-      caso_archivo: 'Case No. {n} (archive)',
+      caso: 'Safe No. {n}',
+      caso_archivo: 'Safe No. {n} (archive)',
       chip: '{modo} · attempt {k}/{max}',
       modo_facil: 'Easy',
       modo_normal: 'Normal',
@@ -339,8 +347,8 @@ export const TEXTOS = {
       plantilla_afirmaciones: 'identifAI-it Fact or Fake #{caso}\n{aciertos}/5 {cuadros}\nStreak: {racha}\n{url}',
       plantilla_archivo: 'identifAI-it Images #{caso} (archive)\nMode: {modo}\n{aciertos}/5 {cuadros}\n{url}',
       plantilla_afirmaciones_archivo: 'identifAI-it Fact or Fake #{caso} (archive)\n{aciertos}/5 {cuadros}\n{url}',
-      plantilla_caja: 'identifAI-it The Safe #{caso}\nMode: {modo}\n{estado} {usados}/{max}\n{filas}\nStreak: {racha}\n{url}',
-      plantilla_caja_archivo: 'identifAI-it The Safe #{caso} (archive)\nMode: {modo}\n{estado} {usados}/{max}\n{filas}\n{url}',
+      plantilla_caja: 'identifAI-it Safe No. {caso}\nMode: {modo}\n{estado} {usados}/{max}\n{filas}\nStreak: {racha}\n{url}',
+      plantilla_caja_archivo: 'identifAI-it Safe No. {caso} (archive)\nMode: {modo}\n{estado} {usados}/{max}\n{filas}\n{url}',
       texto_png: 'Can you beat it? {url}',
       texto_png_caja: 'Can you crack it? {url}',
       descargado_copiado: 'Image downloaded and text copied',
@@ -350,9 +358,11 @@ export const TEXTOS = {
     tarjeta: {
       caso: 'CASE No. {n} · {fecha}',
       caso_archivo: 'CASE No. {n} (ARCHIVE) · {fecha}',
-      pestana_imagenes: 'FILE 01 · IMAGES · {modo} MODE',
-      pestana_afirmaciones: 'FILE 02 · FACT OR FAKE',
-      pestana_caja: 'FILE 03 · THE SAFE · {modo} MODE',
+      pestana_imagenes: 'IMAGES · {modo} MODE',
+      pestana_afirmaciones: 'FACT OR FAKE',
+      pestana_caja: 'THE SAFE · {modo} MODE',
+      caja: 'SAFE No. {n} · {fecha}',
+      caja_archivo: 'SAFE No. {n} (ARCHIVE) · {fecha}',
       tema: 'THEME: {tema}',
       sello: 'CASE CLOSED',
       sello_pleno: 'PERFECT',
@@ -444,14 +454,16 @@ export const TEXTOS = {
       descripcion_archivo: 'Every closed case: five images with their answers and prompts, five claims with their truth, and the safe codes. New days join it every day.',
       titulo_dia: 'Case #{n} · {tema}: answers',
       descripcion_dia: 'The 5 images, the 5 claims and the safe codes of case #{n} ({tema}), with their answers and truths.',
-      og_alt: 'identifAI-it: a daily case file with photos and claims to judge.'
+      og_alt: 'identifAI-it: a daily case file with photos and claims to judge.',
+      titulo_archivo_caja: 'The Safe archive: past codes',
+      descripcion_archivo_caja: 'Every finished safe of identifAI-it with its date and its two codes: 4 digits for Easy and Normal, 5 for Extreme.'
     },
 
     archivo: {
       titulo_dia: 'Case #{n} · {tema}',
       alt_prueba: 'Exhibit {i}, case #{n}',
       intro_titulo: 'About this case',
-      intro_1: 'Case #{n} is closed. It was the daily case for {fecha} and its theme was {tema}. The detectives of that day had three challenges: five images to judge as real photographs or AI-made pictures, five one-sentence claims to judge as facts or fakes, and a safe whose code they had to crack.',
+      intro_1: 'Case #{n} is closed. It was the daily case for {fecha} and its theme was {tema}. The detectives of that day had two challenges: five images to judge as real photographs or AI-made pictures, and five one-sentence claims to judge as facts or fakes.',
       resumen_ia: 'AI-generated images: {k} of 5',
       resumen_falsas: 'Fake claims: {k} of 5',
       resumen_caja: 'Safe codes: {codigo4} and {codigo5}',
@@ -475,7 +487,21 @@ export const TEXTOS = {
       ver_dia: 'See case #{n}',
       meses: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
       fecha: '{mes} {d}, {a}',
-      mes: '{mes} {a}'
+      mes: '{mes} {a}',
+      apartado_casos: 'Images and Fact or Fake',
+      caja_indice: 'Every finished safe and its two codes are listed on one page.',
+      caja_enlace: 'See the safe archive',
+      caja_h1: 'The Safe: past codes',
+      caja_intro: 'The safe holds a code of different digits. Each attempt gives clues: ● in place, ◐ elsewhere, ○ not in the code. Easy and Normal share a 4-digit code, with 12 and 8 attempts; Extreme has its own 5-digit code and 6 attempts. One safe a day since December 12, 2026. Each one is archived at midnight, Spanish time (CET).',
+      caja_vacia: 'No safe has closed yet. Each one is archived at midnight, Spanish time (CET).',
+      caja_tabla: 'Finished safes',
+      caja_col_n: 'Safe',
+      caja_col_fecha: 'Date',
+      caja_col_4: 'Easy and Normal (4 digits)',
+      caja_col_5: 'Extreme (5 digits)',
+      caja_fila: 'No. {n}',
+      caja_jugar: "Play today's safe",
+      caja_volver: 'Back to the case archive'
     },
 
     anuncios: {
@@ -538,7 +564,10 @@ export const TEXTOS = {
       desc_corta_afirmaciones: '¿Dato o bulo?',
       desc_corta_caja: 'Descifra el código.',
       desc_corta_mensaje: '¿Real o inventado?',
-      proximamente: 'PRÓXIMAMENTE'
+      proximamente: 'PRÓXIMAMENTE',
+      tarjeta_caso: 'Caso n.º {n} · {tema}',
+      tarjeta_caja: 'Caja n.º {n}',
+      tarjeta_caja_proxima: 'Caja n.º 1 · {fecha}'
     },
 
     casos: {
@@ -557,15 +586,20 @@ export const TEXTOS = {
       aviso: 'Fecha del caso: {fecha}',
       volver_hoy: 'Volver a hoy',
       vacia: 'Aún no hay casos anteriores.',
-      etiqueta_archivo: 'Caso n.º {n} (archivo)'
+      etiqueta_archivo: 'Caso n.º {n} (archivo)',
+      boton_caso: 'Caso n.º {n}',
+      boton_aria: '{numero}: elegir otro caso',
+      jugar_anterior: 'Jugar un caso anterior',
+      titulo_caja: 'Cajas anteriores',
+      vacia_caja: 'Aún no hay cajas anteriores.'
     },
 
     instrucciones: {
       volver: 'Todos los expedientes',
       membrete: 'Informe · Caso n.º {n} · {tema}',
       membrete_archivo: 'Archivo · Caso n.º {n} · {tema}',
-      membrete_caja: 'Informe · Caso n.º {n}',
-      membrete_archivo_caja: 'Archivo · Caso n.º {n}',
+      membrete_caja: 'Informe · Caja n.º {n}',
+      membrete_archivo_caja: 'Archivo · Caja n.º {n}',
       frase_imagenes: 'Cinco fotos. Decide cuáles son reales y cuáles hizo una máquina.',
       frase_afirmaciones: '¿Una verdad o una mentira ingeniosa?',
       frase_caja: 'Un código. Cada intento deja una pista.',
@@ -596,9 +630,9 @@ export const TEXTOS = {
       ejemplo: 'El bronce es una aleación de cobre y estaño. Se usó antes que el hierro.',
       cifras_caja: 'Todas las cifras del código son distintas.',
       ejemplo_caja: 'Código 1234, intento 1352 → ●1 ◐2 ○1',
-      pestana_imagenes: 'Expediente 01 · Imágenes',
-      pestana_afirmaciones: 'Expediente 02 · ¿Dato o Bulo?',
-      pestana_caja: 'Expediente 03 · La caja fuerte',
+      pestana_imagenes: 'Imágenes',
+      pestana_afirmaciones: '¿Dato o Bulo?',
+      pestana_caja: 'La caja fuerte',
       boton_empezar: 'Abrir el caso'
     },
 
@@ -654,8 +688,8 @@ export const TEXTOS = {
 
     caja: {
       volver: 'Todos los expedientes',
-      caso: 'Caso N.º {n}',
-      caso_archivo: 'Caso N.º {n} (archivo)',
+      caso: 'Caja n.º {n}',
+      caso_archivo: 'Caja n.º {n} (archivo)',
       chip: '{modo} · intento {k}/{max}',
       modo_facil: 'Fácil',
       modo_normal: 'Normal',
@@ -827,8 +861,8 @@ export const TEXTOS = {
       plantilla_afirmaciones: 'identifAI-it ¿Dato o Bulo? #{caso}\n{aciertos}/5 {cuadros}\nRacha: {racha}\n{url}',
       plantilla_archivo: 'identifAI-it Imágenes #{caso} (archivo)\nModo: {modo}\n{aciertos}/5 {cuadros}\n{url}',
       plantilla_afirmaciones_archivo: 'identifAI-it ¿Dato o Bulo? #{caso} (archivo)\n{aciertos}/5 {cuadros}\n{url}',
-      plantilla_caja: 'identifAI-it La caja fuerte #{caso}\nModo: {modo}\n{estado} {usados}/{max}\n{filas}\nRacha: {racha}\n{url}',
-      plantilla_caja_archivo: 'identifAI-it La caja fuerte #{caso} (archivo)\nModo: {modo}\n{estado} {usados}/{max}\n{filas}\n{url}',
+      plantilla_caja: 'identifAI-it Caja n.º {caso}\nModo: {modo}\n{estado} {usados}/{max}\n{filas}\nRacha: {racha}\n{url}',
+      plantilla_caja_archivo: 'identifAI-it Caja n.º {caso} (archivo)\nModo: {modo}\n{estado} {usados}/{max}\n{filas}\n{url}',
       texto_png: '¿Puedes superarlo? {url}',
       texto_png_caja: '¿Puedes abrirla? {url}',
       descargado_copiado: 'Imagen descargada y texto copiado',
@@ -838,9 +872,11 @@ export const TEXTOS = {
     tarjeta: {
       caso: 'CASO N.º {n} · {fecha}',
       caso_archivo: 'CASO N.º {n} (ARCHIVO) · {fecha}',
-      pestana_imagenes: 'EXP. 01 · IMÁGENES · MODO {modo}',
-      pestana_afirmaciones: 'EXP. 02 · ¿DATO O BULO?',
-      pestana_caja: 'EXP. 03 · LA CAJA FUERTE · MODO {modo}',
+      pestana_imagenes: 'IMÁGENES · MODO {modo}',
+      pestana_afirmaciones: '¿DATO O BULO?',
+      pestana_caja: 'LA CAJA FUERTE · MODO {modo}',
+      caja: 'CAJA N.º {n} · {fecha}',
+      caja_archivo: 'CAJA N.º {n} (ARCHIVO) · {fecha}',
       tema: 'TEMA: {tema}',
       sello: 'CASO CERRADO',
       sello_pleno: 'PLENO',
@@ -932,14 +968,16 @@ export const TEXTOS = {
       descripcion_archivo: 'Todos los casos cerrados: cinco imágenes con su respuesta, cinco afirmaciones con su verdad y los códigos de la caja fuerte. Cada día, uno más.',
       titulo_dia: 'Caso n.º {n} · {tema}: soluciones',
       descripcion_dia: 'Las 5 imágenes, las 5 afirmaciones y los códigos de la caja fuerte del caso n.º {n} ({tema}), con sus respuestas y verdades.',
-      og_alt: 'identifAI-it: un expediente diario con fotos y afirmaciones que juzgar.'
+      og_alt: 'identifAI-it: un expediente diario con fotos y afirmaciones que juzgar.',
+      titulo_archivo_caja: 'La caja fuerte: archivo de códigos',
+      descripcion_archivo_caja: 'Todas las cajas terminadas de identifAI-it con su fecha y sus dos códigos: 4 cifras para Fácil y Normal, 5 para Extremo.'
     },
 
     archivo: {
       titulo_dia: 'Caso n.º {n} · {tema}',
       alt_prueba: 'Prueba {i} del caso n.º {n}',
       intro_titulo: 'Sobre este caso',
-      intro_1: 'El caso n.º {n} está cerrado. Fue el caso diario del {fecha} y su tema fue {tema}. Los detectives de aquel día tuvieron tres retos: cinco imágenes que clasificar en fotografías reales y generadas por IA, cinco afirmaciones de una frase que clasificar en datos y bulos, y una caja fuerte cuyo código había que descifrar.',
+      intro_1: 'El caso n.º {n} está cerrado. Fue el caso diario del {fecha} y su tema fue {tema}. Los detectives de aquel día tuvieron dos retos: cinco imágenes que clasificar en fotografías reales y generadas por IA, y cinco afirmaciones de una frase que clasificar en datos y bulos.',
       resumen_ia: 'Imágenes generadas por IA: {k} de 5',
       resumen_falsas: 'Bulos: {k} de 5',
       resumen_caja: 'Códigos de la caja fuerte: {codigo4} y {codigo5}',
@@ -963,7 +1001,21 @@ export const TEXTOS = {
       ver_dia: 'Ver el caso n.º {n}',
       meses: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
       fecha: '{d} de {mes} de {a}',
-      mes: '{mes} de {a}'
+      mes: '{mes} de {a}',
+      apartado_casos: 'Imágenes y ¿Dato o Bulo?',
+      caja_indice: 'Todas las cajas terminadas y sus dos códigos están en una sola página.',
+      caja_enlace: 'Ver el archivo de la caja fuerte',
+      caja_h1: 'La caja fuerte: códigos anteriores',
+      caja_intro: 'La caja fuerte guarda un código de cifras distintas. Cada intento da pistas: ● en su sitio, ◐ en otro sitio, ○ no está. Fácil y Normal comparten código de 4 cifras, con 12 y 8 intentos; Extremo tiene el suyo, de 5 cifras, con 6 intentos. Hay una caja al día desde el 12 de diciembre de 2026. Cada una se archiva a medianoche, hora de España (CET).',
+      caja_vacia: 'Todavía no hay ninguna caja terminada. Se archivan a medianoche, hora de España (CET).',
+      caja_tabla: 'Cajas terminadas',
+      caja_col_n: 'Caja',
+      caja_col_fecha: 'Fecha',
+      caja_col_4: 'Fácil y Normal (4 cifras)',
+      caja_col_5: 'Extremo (5 cifras)',
+      caja_fila: 'n.º {n}',
+      caja_jugar: 'Jugar a la caja de hoy',
+      caja_volver: 'Volver al archivo de casos'
     },
 
     anuncios: {
@@ -992,6 +1044,7 @@ export const RUTAS = Object.freeze({
     metodo: 'how-we-pick-cases/',
     archivo: 'archive/',
     archivo_dia: 'archive/case-{n}/',
+    archivo_caja: 'archive/safe/',
     preguntas: 'faq/',
     creditos: 'credits/',
     privacidad: 'privacy/',
@@ -1006,6 +1059,7 @@ export const RUTAS = Object.freeze({
     metodo: 'como-elegimos-los-casos/',
     archivo: 'archivo/',
     archivo_dia: 'archivo/caso-{n}/',
+    archivo_caja: 'archivo/caja/',
     preguntas: 'preguntas-frecuentes/',
     creditos: 'creditos/',
     privacidad: 'privacidad/',

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXTOS } from '../js/textos.js';
+import { TEXTOS, RUTAS } from '../js/textos.js';
 import { IDIOMAS } from '../js/diario.js';
 
 const CLAVES = {
@@ -13,7 +13,9 @@ const CLAVES = {
     'abrir_corto', 'reto_caja', 'reto_mensaje', 'estado_caja_abierta', 'estado_caja_bloqueada', 'estado_caja_en_curso',
     'expediente_caja', 'expediente_mensaje', 'expediente_corto_imagenes', 'expediente_corto_afirmaciones',
     'expediente_corto_caja', 'expediente_corto_mensaje', 'desc_reto_caja', 'desc_reto_mensaje', 'desc_corta_imagenes',
-    'desc_corta_afirmaciones', 'desc_corta_caja', 'desc_corta_mensaje', 'proximamente'
+    'desc_corta_afirmaciones', 'desc_corta_caja', 'desc_corta_mensaje', 'proximamente',
+    // 16.8 (numeración por juego): tarjetas con su número
+    'tarjeta_caso', 'tarjeta_caja', 'tarjeta_caja_proxima'
   ],
   instrucciones: [
     'volver', 'membrete', 'frase_imagenes', 'frase_afirmaciones', 'pasos_imagenes', 'pasos_afirmaciones', 'firma',
@@ -53,7 +55,9 @@ const CLAVES = {
   casos: [
     'elegir', 'titulo', 'cerrar', 'hoy', 'estado_reto', 'estado_jugado', 'estado_sin_jugar', 'estado_en_curso',
     'estado_sin_caso', 'aviso', 'volver_hoy', 'vacia', 'etiqueta_archivo',
-    'elegir_corto', 'estado_caja_abierta', 'estado_caja_bloqueada'
+    'elegir_corto', 'estado_caja_abierta', 'estado_caja_bloqueada',
+    // 16.8: casos anteriores dentro de cada juego y cajas anteriores
+    'boton_caso', 'boton_aria', 'jugar_anterior', 'titulo_caja', 'vacia_caja'
   ],
   caja: [
     'volver', 'caso', 'caso_archivo', 'chip', 'modo_facil', 'modo_normal', 'modo_extremo', 'desc_facil', 'desc_normal',
@@ -73,7 +77,7 @@ const CLAVES = {
   tarjeta: [
     'caso', 'caso_archivo', 'pestana_imagenes', 'pestana_afirmaciones', 'tema', 'sello', 'sello_pleno', 'nota', 'racha',
     'racha_uno', 'racha_pleno', 'racha_pleno_uno', 'archivo', 'archivo_pleno', 'web', 'frases_imagenes', 'frases_afirmaciones',
-    'pestana_caja', 'sello_caja_abierta', 'sello_caja_bloqueada'
+    'pestana_caja', 'sello_caja_abierta', 'sello_caja_bloqueada', 'caja', 'caja_archivo'
   ],
   creditos: [
     'titulo_pagina', 'titulo', 'intro', 'tipografias', 'imagenes', 'imagenes_intro', 'sin_imagenes',
@@ -88,13 +92,16 @@ const CLAVES = {
   paginas: ['saltar', 'menu', 'jugar'],
   seo: [
     'titulo_raiz', 'descripcion_raiz', 'titulo_juego', 'descripcion_juego', 'titulo_archivo', 'descripcion_archivo',
-    'titulo_dia', 'descripcion_dia', 'og_alt'
+    'titulo_dia', 'descripcion_dia', 'og_alt', 'titulo_archivo_caja', 'descripcion_archivo_caja'
   ],
   archivo: [
     'titulo_dia', 'alt_prueba', 'vacio', 'sin_reto', 'anterior', 'siguiente', 'indice', 'jugar_hoy',
     'ejemplos_titulo', 'ver_dia', 'meses', 'fecha', 'mes', 'intro_titulo', 'intro_1', 'resumen_ia', 'resumen_falsas', 'intro_2',
     'destacado', 'intro_guias', 'guia_imagenes_enlace', 'guia_bulos_enlace', 'jugar_enlace', 'titulo_imagen', 'titulo_afirmacion',
-    'resumen_caja', 'codigo_caja_4', 'codigo_caja_5'
+    'resumen_caja', 'codigo_caja_4', 'codigo_caja_5',
+    // 16.8: página de la caja y apartados del índice
+    'apartado_casos', 'caja_indice', 'caja_enlace', 'caja_h1', 'caja_intro', 'caja_vacia', 'caja_tabla', 'caja_col_n',
+    'caja_col_fecha', 'caja_col_4', 'caja_col_5', 'caja_fila', 'caja_jugar', 'caja_volver'
   ],
   anuncios: ['etiqueta'],
   no_encontrada: ['titulo', 'texto', 'enlace'],
@@ -162,6 +169,7 @@ function rellenoDe(idioma) {
     exactas: '5',
     desplazadas: '5',
     ausentes: '5',
+    numero: '12',
     modo: masLargo(['modo_investigador', 'modo_normal', 'modo_perro'].map((k) => T.portada[k])),
     reto: masLargo(['reto_imagenes', 'reto_afirmaciones'].map((k) => T.portada[k])),
     estado: masLargo(Object.values(T.final.estados)),
@@ -353,6 +361,7 @@ test('39. límites de longitud de 3.1, medidos con el texto rellenado, en cada i
       if (ruta.startsWith('instrucciones.pasos_')) assert.ok(largo <= 80, `${idioma}.${ruta} mide ${largo}`);
       else if (ruta === 'creditos.afirmaciones_texto' || ruta === 'noscript.aviso') assert.ok(largo <= 120, `${idioma}.${ruta} mide ${largo}`);
       else if (/^archivo\.(intro_1|intro_2|destacado|intro_guias)$/.test(ruta)) assert.ok(largo <= 420, `${idioma}.${ruta} mide ${largo}`);
+      else if (ruta === 'archivo.caja_intro') assert.ok(largo <= 400, `${idioma}.${ruta} mide ${largo}`);
       else if (/^seo\.titulo_/.test(ruta)) assert.ok(largo <= 60, `${idioma}.${ruta} mide ${largo}`);
       else if (/^seo\.descripcion_/.test(ruta)) assert.ok(largo >= 70 && largo <= 155, `${idioma}.${ruta} mide ${largo}`);
       else if (ruta === 'instrucciones.ejemplo') assert.ok(largo <= 80, `${idioma}.${ruta} mide ${largo}`);
@@ -386,9 +395,10 @@ test('39. un marcador sin valor de relleno hace fallar el test, y el relleno no 
 
 test('39. ningún texto inglés menciona los modos antiguos ni los de otro tiempo', () => {
   // Easy es un modo de La caja fuerte (15.9): solo se permite en sus claves, nunca en Images.
-  const modosCaja = new Set(['caja.modo_facil', 'archivo.codigo_caja_4']);
+  // 16.8: la página y el índice de la caja también nombran Easy (y Normal) en sus textos.
+  const modosCaja = /^(caja\.|archivo\.caja_|archivo\.codigo_caja_4$|seo\.descripcion_archivo_caja$)/;
   for (const [ruta, valor] of cadenas(TEXTOS.en)) {
-    if (modosCaja.has(ruta)) {
+    if (modosCaja.test(ruta)) {
       assert.equal(/time.?s up|hidden tab|\bhard\b|\bmedium\b/i.test(valor), false, ruta);
       continue;
     }
@@ -464,10 +474,10 @@ test('180. instrucciones: valores exactos (en y es) y teclas de cada idioma en l
   assert.equal(es.aviso_titulo, 'No te muevas del caso');
   assert.equal(en.ejemplo_etiqueta, 'EXHIBIT FOR TRAINING PURPOSES');
   assert.equal(es.ejemplo_etiqueta, 'PRUEBA DE ENTRENAMIENTO');
-  assert.equal(en.pestana_imagenes, 'Case file 01 · Images');
-  assert.equal(es.pestana_imagenes, 'Expediente 01 · Imágenes');
-  assert.equal(en.pestana_afirmaciones, 'Case file 02 · Fact or Fake');
-  assert.equal(es.pestana_afirmaciones, 'Expediente 02 · ¿Dato o Bulo?');
+  assert.equal(en.pestana_imagenes, 'Images');
+  assert.equal(es.pestana_imagenes, 'Imágenes');
+  assert.equal(en.pestana_afirmaciones, 'Fact or Fake');
+  assert.equal(es.pestana_afirmaciones, '¿Dato o Bulo?');
 });
 
 test('final.mensajes_afirmaciones no habla de IA, imágenes ni fotos, y difiere de los de Images (los dos idiomas)', () => {
@@ -601,4 +611,48 @@ test('450 [3.4b]. La caja fuerte: valores exactos, 7 frases y claves retiradas',
   assert.equal(es.caja.frases[6], 'Se acabó el turno');
   assert.equal(en.caja.frases[5], 'The alarm went off');
   assert.equal(es.caja.frases[5], 'Ha saltado la alarma');
+});
+
+test('487 [3.5]. numeración por juego: valores exactos de 16.8, pestañas sin expediente y rutas del archivo de la caja', () => {
+  const en = TEXTOS.en;
+  const es = TEXTOS.es;
+  assert.equal(en.portada.tarjeta_caso, 'Case No. {n} · {tema}');
+  assert.equal(es.portada.tarjeta_caso, 'Caso n.º {n} · {tema}');
+  assert.equal(en.portada.tarjeta_caja, 'Safe No. {n}');
+  assert.equal(es.portada.tarjeta_caja, 'Caja n.º {n}');
+  assert.equal(en.portada.tarjeta_caja_proxima, 'Safe No. 1 · {fecha}');
+  assert.equal(es.portada.tarjeta_caja_proxima, 'Caja n.º 1 · {fecha}');
+  assert.equal(en.casos.boton_caso, 'Case No. {n}');
+  assert.equal(es.casos.boton_caso, 'Caso n.º {n}');
+  assert.equal(en.casos.jugar_anterior, 'Play a past case');
+  assert.equal(es.casos.jugar_anterior, 'Jugar un caso anterior');
+  assert.equal(en.caja.caso, 'Safe No. {n}');
+  assert.equal(es.caja.caso, 'Caja n.º {n}');
+  assert.equal(en.tarjeta.caja, 'SAFE No. {n} · {fecha}');
+  assert.equal(es.tarjeta.caja, 'CAJA N.º {n} · {fecha}');
+  assert.equal(en.tarjeta.pestana_imagenes, 'IMAGES · {modo} MODE');
+  assert.equal(es.tarjeta.pestana_imagenes, 'IMÁGENES · MODO {modo}');
+  assert.equal(en.tarjeta.pestana_afirmaciones, 'FACT OR FAKE');
+  assert.equal(es.tarjeta.pestana_afirmaciones, '¿DATO O BULO?');
+  assert.equal(en.tarjeta.pestana_caja, 'THE SAFE · {modo} MODE');
+  assert.equal(es.tarjeta.pestana_caja, 'LA CAJA FUERTE · MODO {modo}');
+  assert.equal(en.compartir.plantilla_caja, 'identifAI-it Safe No. {caso}\nMode: {modo}\n{estado} {usados}/{max}\n{filas}\nStreak: {racha}\n{url}');
+  assert.equal(es.compartir.plantilla_caja, 'identifAI-it Caja n.º {caso}\nModo: {modo}\n{estado} {usados}/{max}\n{filas}\nRacha: {racha}\n{url}');
+  assert.equal(en.compartir.plantilla_caja_archivo.startsWith('identifAI-it Safe No. {caso} (archive)\n'), true);
+  assert.equal(es.compartir.plantilla_caja_archivo.startsWith('identifAI-it Caja n.º {caso} (archivo)\n'), true);
+  assert.equal(es.archivo.intro_1.includes('dos retos'), true);
+  assert.equal(/caja/i.test(es.archivo.intro_1), false);
+  assert.equal(/safe/i.test(en.archivo.intro_1), false);
+  for (const idioma of IDIOMAS) {
+    const T = TEXTOS[idioma];
+    for (const k of ['pestana_imagenes', 'pestana_afirmaciones', 'pestana_caja']) {
+      assert.equal(/\bEXP\b|FILE|Expediente|Case file/.test(T.tarjeta[k]), false, `${idioma}.tarjeta.${k}`);
+      assert.equal(/\bEXP\b|FILE|Expediente|Case file/.test(T.instrucciones[k]), false, `${idioma}.instrucciones.${k}`);
+    }
+    assert.ok([...T.seo.titulo_archivo_caja].length <= 60, `${idioma}.seo.titulo_archivo_caja`);
+    assert.ok(T.archivo.caja_intro.length > 0 && [...T.archivo.caja_intro].length <= 400, `${idioma}.archivo.caja_intro`);
+    assert.ok([...T.archivo.caja_vacia].length <= 90, `${idioma}.archivo.caja_vacia`);
+  }
+  assert.equal(RUTAS.en.archivo_caja, 'archive/safe/');
+  assert.equal(RUTAS.es.archivo_caja, 'archivo/caja/');
 });
