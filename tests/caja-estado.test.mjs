@@ -239,6 +239,7 @@ test('442. OTRA_PESTANA con la caja', () => {
   const t = ir(e, { tipo: 'OTRA_PESTANA', reto: 'caja' });
   assert.equal(t.pantalla, 'ya-jugado');
   assert.equal(t.caja, null);
+  assert.equal(t.bloque, null); // [3.4b] el bloque ofuscado no queda en ya-jugado
   assert.equal(t.retos.caja.jugado, true);
   // otra pestaña la tomó: ya-jugado con aviso, y se puede recuperar desde la portada
   const enCurso = { modo: 'normal', intentos: ['5678'], pistas: [[0, 1, 3]], notas: '0000000000' };
@@ -509,6 +510,15 @@ test('445 [3.4b]. forma nueva: cifras repetidas, intentos repetidos, más de max
   assert.deepEqual(Object.keys(datos.partidas).sort(), ['2026-12-08', '2026-12-11']);
   assert.equal(datos.partidas['2026-12-11'].cierre, null);
   assert.equal(datos.partidas['2026-12-08'].intentos.length, 12);
+});
+
+test('445 [3.4b]. una partida en curso con un intento acertado o sin intentos libres se descarta al leer', () => {
+  const base = conPartida().partidas[FECHA];
+  const leer = (p) => leerCajaConRespaldo(almacenMemoria({ [CLAVE_CAJA]: JSON.stringify({ ...cajaInicial(), partidas: { [FECHA]: p } }) }), almacenMemoria()).datos.partidas[FECHA];
+  assert.deepEqual(leer({ ...base, intentos: ['1352'], pistas: [[0, 1, 3]] }).intentos, ['1352']);
+  assert.equal(leer({ ...base, intentos: ['1352'], pistas: [[4, 0, 0]] }), undefined);
+  const siete = ['1234', '1235', '1236', '1237', '1238', '1239', '1245', '1246'];
+  assert.equal(leer({ ...base, intentos: siete, pistas: siete.map(() => [0, 1, 3]) }), undefined);
 });
 
 test('445 [3.4b]. una bloqueada sin código y sin campo cierre (3.4) se lee como cerrada a medianoche', () => {

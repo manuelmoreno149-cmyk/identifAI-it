@@ -421,6 +421,8 @@ function partidaCajaLimpia(p) {
   if (!p.intentos.every((x) => cifrasDistintas(x, longitud))) return null;
   if (new Set(p.intentos).size !== p.intentos.length) return null;
   if (!p.pistas.every((x) => pistaCajaValida(x, longitud))) return null;
+  // [3.4b] Una partida en curso no tiene ningún intento acertado ni ha agotado los intentos (como reanudarCaja).
+  if (p.estado === 'en_curso' && (p.intentos.length >= max || p.pistas.some((x) => x[0] >= longitud))) return null;
   if (typeof p.notas !== 'string' || !RE_NOTAS_CAJA.test(p.notas) || typeof p.sesion !== 'string') return null;
   let cierre = Object.hasOwn(p, 'cierre') ? p.cierre : null;
   if (cierre !== null && cierre !== 'medianoche') return null;

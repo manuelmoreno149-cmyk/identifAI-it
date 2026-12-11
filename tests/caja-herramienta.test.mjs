@@ -94,7 +94,7 @@ test('451 dos ejecuciones sobre los mismos datos dan códigos distintos en al me
   }
 });
 
-test('452 independencia: en 1 000 días, como mucho 3 con el código de 4 igual al principio del de 5', () => {
+test('452 independencia: en 1 000 días, como mucho 6 con el código de 4 igual al principio del de 5', () => {
   const { meses } = completarCajas({ calendario: calendarioDe(rango(1, 1000)) });
   const c4 = codigosDe(meses, 4);
   const c5 = codigosDe(meses, 5);
@@ -103,7 +103,8 @@ test('452 independencia: en 1 000 días, como mucho 3 con el código de 4 igual 
     assert.ok(sinRepetidas(c) && sinRepetidas(c5.get(n)));
     if (c5.get(n).startsWith(c)) prefijos++;
   }
-  assert.ok(prefijos <= 3, `${prefijos} días con prefijo`);
+  // Esperanza 0,2 (1/5040 por día); con 6 como tope la probabilidad de fallo por azar es ~1e-9.
+  assert.ok(prefijos <= 6, `${prefijos} días con prefijo`);
 });
 
 test('dos sorteos por día: el azar se consume primero para el código de 4 y después, aparte, para el de 5', () => {

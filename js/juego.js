@@ -261,7 +261,7 @@ function otraPestanaCaja(estado, evento) {
   const retos = conRetoCaja(estado, cambios);
   const { pantalla } = estado;
   if (estado.reto === 'caja' && (pantalla === 'caja' || (pantalla === 'instrucciones' && !enCurso))) {
-    return { ...estado, ...LIMPIO, retos, caja: null, pantalla: 'ya-jugado' };
+    return { ...estado, ...LIMPIO, retos, caja: null, bloque: null, pantalla: 'ya-jugado' };
   }
   const antes = estado.retos.caja;
   if (!enCurso && antes.jugado && antes.enCurso === null) return estado;
