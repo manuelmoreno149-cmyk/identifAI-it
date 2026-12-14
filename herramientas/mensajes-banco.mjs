@@ -214,7 +214,7 @@ export function alfabetoDe(texto, { bcp47 = '', alfabeto = '' } = {}) {
 const TERMINADOR = /\p{Sentence_Terminal}/u;
 const FIN_COMPLETO = /\p{Sentence_Terminal}[\p{Pe}\p{Pf}"'”’]*$/u;
 const FIN_CORTADO = /[,;:\-–—(\[«“、，；：፣፤،؛]$/u;
-const INICIO_MALO = /^(?:\p{N}|[(\[.,;:)\]-]|\p{L}[).]\s)/u;
+const INICIO_MALO = /^(?:[ๆฯໆ\p{M}]|\p{N}|[(\[.,;:)\]-]|\p{L}[).]\s)/u;
 // El georgiano corriente (mjedruli) es \p{Ll} en Unicode, pero no tiene mayúscula inicial de frase.
 const minusculaInicial = (t) => /^\p{Ll}/u.test(t) && !/^\p{Script=Georgian}/u.test(t);
 

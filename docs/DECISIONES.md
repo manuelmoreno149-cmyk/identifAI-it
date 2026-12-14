@@ -818,3 +818,9 @@ Para cambiar una decisión:
   - Frases: en georgiano (todo minúsculas para Unicode) no se descarta la minúscula inicial; si el 80 % de los párrafos de una traducción acaban en signo de fin de frase, el final de párrafo sin signo no cuenta como frase completa.
   - Con cada fragmento se guarda su alfabeto, y en el banco cada idioma lleva `corpus` (artículos 1-30 enteros) para el generador de inventados.
 - Tarea 208: `subset-font` 2.10.0 como `devDependency`. Licencias (solo desarrollo, no se publican): `subset-font` y `fontverter` BSD-3-Clause; `harfbuzzjs`, `wawoff2`, `woff2sfnt-sfnt2woff`, `p-limit` y `yocto-queue` MIT; `pako` MIT y Zlib; `argparse` Python-2.0. Los subconjuntos conservan los nombres 0, 13 y 14 de la fuente (copyright y licencia). La tabla `FUENTES_NOTO` está en `herramientas/mensajes-fuentes-noto.mjs`. `fonts/OFL-noto.txt` se compone con el texto de la OFL descargado y los dos avisos de copyright (Noto y Adobe).
+- Ajustes de 17.7 (tarea 209):
+  - «2 o 3 idiomas (70 / 30 %)» se aplica como probabilidad de mezclar dos (70 %) o tres (30 %), con el mismo peso cada corpus. El «fin de frase» puede encadenar varias frases hasta la longitud objetivo; en escrituras sin signo de fin de frase, cada tramo entre espacios es una frase de entrenamiento.
+  - Además de las reglas de 17.7, se descarta un inventado que empiece por un signo suelto o deje paréntesis o comillas sin pareja (lo delatarían), y todo lo que la fuente del alfabeto no cubra.
+  - En español la nota usa «e» ante el sonido i («suajili e inglés»).
+  - `usos` de un inventado guarda también `alfabeto` (un idioma puede tener corpus en dos escrituras).
+  - `--banco` comprueba los alfabetos con inventados: 28 de 28 (los CJK no tienen).

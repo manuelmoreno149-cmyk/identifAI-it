@@ -19,6 +19,7 @@ import {
 import { FUENTES_NOTO, listaNoto, puntosDeCmap, textoCubierto } from './mensajes-fuentes-noto.mjs';
 import { construirMapa, textoMapa, MAPA_MAX_BYTES } from './mensajes-mapa.mjs';
 import { construirBanco, resumenBanco } from './mensajes-banco.mjs';
+import { crearGenerador } from './mensajes-inventar.mjs';
 import { validarMapa } from '../js/mensaje.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,6 +78,17 @@ export function escribirMapa(r, mapa, forzado = false) {
   return 'escrito';
 }
 
+// Comprueba que cada alfabeto con idiomas elegibles puede dar un texto inventado (17.7).
+export function resumenInventados(banco, cobertura) {
+  const generador = crearGenerador(banco, cobertura);
+  const con = [];
+  const sin = [];
+  for (const alfabeto of generador.alfabetos()) (generador.generar({ alfabeto, semilla: 'comprobacion' }) ? con : sin).push(alfabeto);
+  const salida = [`Alfabetos con inventados: ${con.length} (${con.join(', ')}).`];
+  if (sin.length > 0) salida.push(`AVISO: sin inventados posibles: ${sin.join(', ')}.`);
+  return salida;
+}
+
 export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().toISOString().slice(0, 10) } = {}) {
   const r = rutas(raiz);
   const manifiesto = leerManifiesto(r.descargas);
@@ -84,6 +96,7 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
   const { mapa, descartadas } = construirMapa(leerGeoJson(leer('naturalearth/ne_10m_admin_0_countries.geojson')));
   const ajustes = fs.existsSync(r.ajustes) ? leerJson(fs.readFileSync(r.ajustes, 'utf8'), 'ajustes.json') : {};
   const anterior = fs.existsSync(r.banco) ? leerJson(fs.readFileSync(r.banco, 'utf8'), 'banco.json') : null;
+  const cobertura = coberturaNoto(r.descargas, manifiesto);
   const banco = construirBanco({
     indice: leerIndiceUdhr(leer('udhr/index.xml')),
     leerUdhr: (f) => leer(`udhr/udhr_${f}.xml`),
@@ -92,7 +105,7 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
     glottolog: leerGlottolog(leer('glottolog/languages.csv')),
     paisesMapa: new Set(Object.keys(mapa.paises)),
     ajustes,
-    fuentes: coberturaNoto(r.descargas, manifiesto),
+    fuentes: cobertura,
     anterior,
     fecha,
     manifiesto: createHash('sha256').update(fs.readFileSync(path.join(r.descargas, 'manifiesto.json'))).digest('hex')
@@ -103,7 +116,8 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
   const bytes = Buffer.byteLength(textoMapa(mapa));
   const mensajes = [
     `data/mapa.json: ${estadoMapa}, ${Object.keys(mapa.paises).length} países, ${Math.round(bytes / 1024)} KB (${descartadas.length} entidades de Natural Earth sin código descartadas).`,
-    ...resumenBanco(banco)
+    ...resumenBanco(banco),
+    ...resumenInventados(banco, cobertura)
   ];
   if (bytes > MAPA_MAX_BYTES) mensajes.push('AVISO: el mapa supera los 600 KB: sube la tolerancia y regístralo.');
   return { banco, mensajes };
