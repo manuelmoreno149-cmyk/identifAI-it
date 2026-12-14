@@ -213,7 +213,8 @@ export function alfabetoDe(texto, { bcp47 = '', alfabeto = '' } = {}) {
 
 // El tigriña cierra la frase con dos separadores etíopes (፡፡), que Unicode no cuenta como signo de fin de frase.
 const TERMINADOR = /\p{Sentence_Terminal}|፡፡/u;
-export const FIN_COMPLETO = /(?:\p{Sentence_Terminal}|፡፡)[\p{Pe}\p{Pf}"'”’]*$/u;
+// Para Unicode la coma birmana (၊) termina frase; aquí no.
+export const FIN_COMPLETO = /(?:(?!၊)\p{Sentence_Terminal}|፡፡)[\p{Pe}\p{Pf}"'”’]*$/u;
 // También la coma birmana y los separadores de sílaba o palabra del tibetano y del etíope.
 export const FIN_CORTADO = /[,;:\-–—(\[«“、，；：፣፤፥፦፡၊་༌،؛]$/u;
 const INICIO_MALO = /^(?:[ๆฯໆ\p{M}]|\p{N}|[(\[.,;:)\]-]|\p{L}[).]\s)/u;
