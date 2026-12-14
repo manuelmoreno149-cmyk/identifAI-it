@@ -144,10 +144,18 @@ export function textoCubierto(texto, puntos) {
   return true;
 }
 
+// Además del texto, las piezas en que el navegador lo descompone al componerlo: las vocales partidas de las escrituras
+// índicas (\u09CC = \u09C7 + \u09D7), las jemeres (llevan además \u17C1), las am tailandesa y lao, y el círculo de
+// puntos. Sin ellas se ven huecos o letras de otra fuente.
+export function conPiezas(texto) {
+  const jemer = /[\u17BE-\u17C0\u17C4\u17C5]/.test(texto) ? '\u17C1' : '';
+  return `${texto} ${texto.normalize('NFD')}${texto.normalize('NFKD')}${jemer}\u25CC`;
+}
+
 // Subconjunto WOFF2 con los caracteres del texto (más el espacio) y su cierre de conformación (GSUB/GPOS). Comprueba
 // en la propia salida que todo carácter visible está en su cmap. Los nombres 0, 13 y 14 (copyright y licencia) se conservan.
 export async function crearSubconjunto(fuente, texto) {
-  const woff2 = await subsetFont(fuente, `${texto} `, { targetFormat: 'woff2', preserveNameIds: [0, 13, 14] });
+  const woff2 = await subsetFont(fuente, conPiezas(texto), { targetFormat: 'woff2', preserveNameIds: [0, 13, 14] });
   let cubierto = false;
   try {
     cubierto = textoCubierto(texto, puntosDeCmap(await subsetFont(woff2, `${texto} `, { targetFormat: 'sfnt' })));

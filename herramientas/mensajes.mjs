@@ -20,6 +20,18 @@ import { FUENTES_NOTO, listaNoto, puntosDeCmap, textoCubierto } from './mensajes
 import { construirMapa, textoMapa, MAPA_MAX_BYTES } from './mensajes-mapa.mjs';
 import { construirBanco, resumenBanco } from './mensajes-banco.mjs';
 import { crearGenerador } from './mensajes-inventar.mjs';
+import { seleccionarDias } from './mensajes-seleccion.mjs';
+import {
+  construirPropuesta,
+  descartar,
+  publicar,
+  leerPublicados,
+  historial,
+  ultimoNumeroDelCalendario,
+  idsOcupados,
+  semillaNueva
+} from './mensajes-propuesta.mjs';
+import { paginaRevision, recuentoDia, LISTA_REVISION_MENSAJES } from './mensajes-revision.mjs';
 import { validarMapa } from '../js/mensaje.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,7 +47,9 @@ export const rutas = (raiz = RAIZ) => {
     propuesta: path.join(privado, 'propuesta.json'),
     fuentesPropuesta: path.join(privado, 'propuesta'),
     mapa: path.join(raiz, 'data', 'mapa.json'),
-    mensajes: path.join(raiz, 'data', 'mensajes')
+    mensajes: path.join(raiz, 'data', 'mensajes'),
+    revision: path.join(raiz, 'capturas', 'mensajes'),
+    ejemplo: path.join(raiz, 'capturas', 'mensajes', 'ejemplo')
   };
 };
 
@@ -123,7 +137,164 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
   return { banco, mensajes };
 }
 
-const USO = 'Uso: npm run mensajes [-- --descargar | --banco [--mapa-forzado]]';
+// ---------- Propuesta, revisión y publicación ----------
+
+function leerBanco(r) {
+  if (!fs.existsSync(r.banco)) throw new Error('No hay banco: ejecuta npm run mensajes -- --descargar y -- --banco.');
+  const banco = leerJson(fs.readFileSync(r.banco, 'utf8'), 'banco.json');
+  if (banco.version !== 1 || !banco.idiomas) throw new Error('privado/mensajes/banco.json no es válido.');
+  return banco;
+}
+
+// Fuentes Noto descargadas: cobertura y bytes. En las pruebas se sustituye por `opciones.noto`.
+function notoDe(r, noto) {
+  if (noto) return noto;
+  const manifiesto = leerManifiesto(r.descargas);
+  return {
+    ...coberturaNoto(r.descargas, manifiesto),
+    leer: (alfabeto) => leerDescarga(r.descargas, FUENTES_NOTO[alfabeto].archivo, manifiesto),
+    licencia: () => leerDescarga(r.descargas, 'noto/LICENSE', manifiesto).toString('utf8')
+  };
+}
+
+const leerMapa = (r) => {
+  if (!fs.existsSync(r.mapa)) throw new Error('Falta data/mapa.json: ejecuta npm run mensajes -- --banco.');
+  return leerJson(fs.readFileSync(r.mapa, 'utf8'), 'mapa.json');
+};
+
+const borrarFuentes = (dir) => {
+  if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir)) if (/^[a-z0-9]{10}\.woff2$/.test(f)) fs.rmSync(path.join(dir, f));
+};
+
+function escribirPropuesta(carpeta, rutaPropuesta, propuesta, banco, mapa, dirFuentes, ejemplo) {
+  fs.mkdirSync(carpeta, { recursive: true });
+  const html = paginaRevision({ propuesta, banco, mapa, ejemplo, leerFuente: (id) => fs.readFileSync(path.join(dirFuentes, `${id}.woff2`)) });
+  fs.writeFileSync(rutaPropuesta, `${JSON.stringify(propuesta, null, 1)}\n`);
+  fs.writeFileSync(path.join(carpeta, 'revision.html'), html);
+}
+
+const resumenDias = (propuesta) =>
+  propuesta.dias.flatMap((d) => {
+    const relajados = d.mensajes.filter((m) => m.relajado).length;
+    return [`Mensaje n.º ${d.n}: ${recuentoDia(d.mensajes)}`, ...(relajados ? [`  AVISO: ${relajados} huecos relajados.`] : [])];
+  });
+
+const relativa = (raiz, ruta) => path.relative(raiz, ruta).split(path.sep).join('/');
+
+async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = false, noto, semilla, fecha = new Date().toISOString().slice(0, 10) }) {
+  const r = rutas(raiz);
+  if (!ejemplo && !nueva && fs.existsSync(r.propuesta)) {
+    const p = leerJson(fs.readFileSync(r.propuesta, 'utf8'), 'propuesta.json');
+    throw new Error(`Hay una propuesta pendiente (n.º ${p.desde}–${p.hasta}): publícala con --revisado, cámbiala con --descartar o rehazla con --nueva.`);
+  }
+  let desde = 1;
+  let hasta = 7;
+  let publicados = { numeros: [], usos: [] };
+  if (!ejemplo) {
+    publicados = leerPublicados(r.mensajes);
+    desde = (publicados.numeros.at(-1) ?? 0) + 1;
+    if (dias !== null) hasta = desde + dias - 1;
+    else {
+      const ultimo = ultimoNumeroDelCalendario(raiz);
+      if (ultimo === null) return ['Mensaje interceptado no tiene fecha de lanzamiento: nada que proponer (usa --dias=K o --ejemplo).'];
+      hasta = ultimo;
+      if (hasta < desde) return ['No hay días nuevos que proponer.'];
+    }
+  }
+  const banco = leerBanco(r);
+  const mapa = leerMapa(r);
+  const fuentes = notoDe(r, noto);
+  const generador = crearGenerador(banco, fuentes);
+  const semillaUsada = ejemplo ? 'ejemplo' : (semilla ?? semillaNueva());
+  const seleccion = seleccionarDias({ banco, generador, desde, hasta, semilla: semillaUsada, usos: ejemplo ? [] : historial(banco, publicados) });
+  if (seleccion.dias.length === 0) throw seleccion.error;
+
+  const carpeta = ejemplo ? r.ejemplo : r.revision;
+  const dirFuentes = ejemplo ? path.join(r.ejemplo, 'fuentes') : r.fuentesPropuesta;
+  const rutaPropuesta = ejemplo ? path.join(r.ejemplo, 'propuesta.json') : r.propuesta;
+  borrarFuentes(dirFuentes);
+  if (!ejemplo) fs.rmSync(r.propuesta, { force: true });
+  const propuesta = await construirPropuesta({
+    dias: seleccion.dias,
+    semilla: semillaUsada,
+    creada: fecha,
+    dir: dirFuentes,
+    leerNoto: fuentes.leer,
+    ocupados: idsOcupados(raiz, banco)
+  });
+  escribirPropuesta(carpeta, rutaPropuesta, propuesta, banco, mapa, dirFuentes, ejemplo);
+  return [
+    ...resumenDias(propuesta),
+    ...(seleccion.error ? [`AVISO: ${seleccion.error.message}. Se proponen los días anteriores.`] : []),
+    `Página de revisión${ejemplo ? ' de PRUEBA (no publica nada)' : ''}: ${relativa(raiz, path.join(carpeta, 'revision.html'))} (huella ${propuesta.huella.slice(0, 12)}).`
+  ];
+}
+
+function leerPendiente(r) {
+  if (!fs.existsSync(r.propuesta)) throw new Error('No hay ninguna propuesta pendiente: ejecuta npm run mensajes.');
+  return leerJson(fs.readFileSync(r.propuesta, 'utf8'), 'propuesta.json');
+}
+
+async function ordenDescartar({ raiz = RAIZ, pedidos, noto }) {
+  const r = rutas(raiz);
+  const banco = leerBanco(r);
+  const fuentes = notoDe(r, noto);
+  const { propuesta, viejas } = await descartar({
+    propuesta: leerPendiente(r),
+    pedidos,
+    banco,
+    generador: crearGenerador(banco, fuentes),
+    usos: historial(banco, leerPublicados(r.mensajes)),
+    dir: r.fuentesPropuesta,
+    leerNoto: fuentes.leer,
+    ocupados: idsOcupados(raiz, banco)
+  });
+  for (const id of viejas) fs.rmSync(path.join(r.fuentesPropuesta, `${id}.woff2`), { force: true });
+  escribirPropuesta(r.revision, r.propuesta, propuesta, banco, leerMapa(r), r.fuentesPropuesta, false);
+  return [`Cambiados ${pedidos.length} mensajes.`, ...resumenDias(propuesta), `Vuelve a revisar ${relativa(raiz, path.join(r.revision, 'revision.html'))} (huella ${propuesta.huella.slice(0, 12)}).`];
+}
+
+function ordenPublicar({ raiz = RAIZ, noto }) {
+  const r = rutas(raiz);
+  const propuesta = leerPendiente(r);
+  const banco = leerBanco(r);
+  const fuentes = notoDe(r, noto);
+  const total = publicar({ raiz, propuesta, dir: r.fuentesPropuesta, banco, licencia: fuentes.licencia });
+  fs.writeFileSync(r.banco, `${JSON.stringify(banco)}\n`);
+  borrarFuentes(r.fuentesPropuesta);
+  fs.rmSync(r.propuesta);
+  return [
+    'Lista de revisión certificada:',
+    ...LISTA_REVISION_MENSAJES.map((x, k) => `  ${k + 1}. ${x}`),
+    `Mensajes: publicados ${total} días (n.º ${propuesta.desde}–${propuesta.hasta}). Ejecuta npm run validar.`
+  ];
+}
+
+const USO = 'Uso: npm run mensajes [-- --descargar | --banco [--mapa-forzado] | --dias=K | --nueva | --descartar=N.P[,N.P] | --revisado | --ejemplo]';
+
+// Opciones de propuesta -> mensajes, o null si la combinación no es válida.
+async function ordenDiaria(argv, opciones) {
+  if (argv.includes('--ejemplo')) {
+    if (argv.length !== 1) throw new Error('--ejemplo no admite otras opciones (no publica ni descarta nada).');
+    return proponer({ ...opciones, ejemplo: true });
+  }
+  if (argv.length === 1 && argv[0] === '--revisado') return ordenPublicar(opciones);
+  if (argv.length === 1 && argv[0].startsWith('--descartar=')) {
+    const pedidos = argv[0].slice('--descartar='.length).split(',').map((x) => /^([1-9]\d{0,4})\.([1-5])$/.exec(x));
+    if (pedidos.some((m) => m === null)) throw new Error('--descartar espera N.P[,N.P…] (número de mensaje y posición de 1 a 5).');
+    return ordenDescartar({ ...opciones, pedidos: pedidos.map((m) => ({ n: Number(m[1]), posicion: Number(m[2]) })) });
+  }
+  let dias = null;
+  let nueva = false;
+  for (const a of argv) {
+    const m = /^--dias=([1-9]\d?)$/.exec(a);
+    if (a === '--nueva' && !nueva) nueva = true;
+    else if (m && dias === null && Number(m[1]) <= 60) dias = Number(m[1]);
+    else return null;
+  }
+  return proponer({ ...opciones, dias, nueva });
+}
 
 export async function ejecutar(argv = [], opciones = {}) {
   try {
@@ -135,6 +306,8 @@ export async function ejecutar(argv = [], opciones = {}) {
       const { mensajes } = ordenBanco({ ...opciones, forzado: argv.includes('--mapa-forzado') });
       return { codigo: 0, mensajes };
     }
+    const mensajes = await ordenDiaria(argv, opciones);
+    if (mensajes) return { codigo: 0, mensajes };
     return { codigo: 1, mensajes: [`Opción no reconocida. ${USO}`] };
   } catch (e) {
     return { codigo: 1, mensajes: [`ERROR: ${e.message}`] };

@@ -2,11 +2,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
-import { desofuscarFichaMensaje, validarDiaMensajes } from '../js/mensaje.js';
+import {
+  desofuscarFichaMensaje,
+  desofuscarTextoMensaje,
+  ofuscarFichaMensaje,
+  ofuscarTextoMensaje,
+  validarDiaMensajes,
+  rutaMensajes,
+  rutaFuenteMensaje
+} from '../js/mensaje.js';
 import { numeroDeReto, lanzamientoDeReto, fechaDelDia, LANZAMIENTOS } from '../js/diario.js';
 import { contieneSubcadenaProhibida } from './temas.mjs';
-import { FUENTES_NOTO, crearSubconjunto } from './mensajes-fuentes-noto.mjs';
+import { FUENTES_NOTO, crearSubconjunto, textoLicenciaNoto } from './mensajes-fuentes-noto.mjs';
 import { grupoDe } from './mensajes-banco.mjs';
+import { sustituto, usoDe, VENTANA } from './mensajes-seleccion.mjs';
 import { leerAfirmacionesMensuales } from './afirmaciones.mjs';
 
 export const ARCHIVO_DIA = /^([1-9]\d{0,4})\.json$/;
@@ -113,4 +122,107 @@ export async function construirPropuesta({ dias, semilla, creada, dir, leerNoto,
   const propuesta = { version: 1, semilla, creada, desde: dias[0].n, hasta: dias[dias.length - 1].n, vetados: [], descartes: 0, dias };
   propuesta.huella = huellaDe(propuesta);
   return propuesta;
+}
+
+// ---------- Descartar ----------
+
+export const CAMBIADA = 'La propuesta ha cambiado desde la página de revisión: vuelve a generarla.';
+
+export function comprobarPropuesta(propuesta, dir) {
+  if (propuesta?.version !== 1 || !Array.isArray(propuesta.dias) || propuesta.dias.length === 0 || huellaDe(propuesta) !== propuesta.huella) {
+    throw new Error(CAMBIADA);
+  }
+  for (const d of propuesta.dias) {
+    for (const m of d.mensajes) {
+      const ruta = path.join(dir, `${m.fuente?.id}.woff2`);
+      if (rutaFuenteMensaje(m.fuente?.id) === null || !fs.existsSync(ruta) || sha256(fs.readFileSync(ruta)) !== m.fuente.sha256) throw new Error(CAMBIADA);
+    }
+  }
+}
+
+// `pedidos` = [{n, posicion}]. Devuelve la propuesta nueva; solo cambian esas posiciones.
+export async function descartar({ propuesta, pedidos, banco, generador, usos, dir, leerNoto, ocupados }) {
+  comprobarPropuesta(propuesta, dir);
+  const nueva = JSON.parse(JSON.stringify(propuesta));
+  for (const d of nueva.dias) for (const m of d.mensajes) ocupados.add(m.fuente.id);
+  for (const { n, posicion } of pedidos) {
+    const dia = nueva.dias.find((d) => d.n === n);
+    if (!dia || !Number.isInteger(posicion) || posicion < 1 || posicion > 5) throw new Error(`La propuesta no tiene el mensaje ${n}.${posicion}.`);
+  }
+  const viejas = [];
+  for (const { n, posicion } of pedidos) {
+    const dia = nueva.dias.find((d) => d.n === n);
+    const anterior = dia.mensajes[posicion - 1];
+    if (anterior.grupo) nueva.vetados.push(anterior.grupo);
+    nueva.descartes++;
+    const mensaje = sustituto({ banco, generador, dias: nueva.dias, n, posicion, semilla: nueva.semilla, usos, vetados: nueva.vetados, vez: nueva.descartes });
+    await crearFuente(mensaje, { dir, leerNoto, ocupados });
+    dia.mensajes[posicion - 1] = mensaje;
+    viejas.push(anterior.fuente.id);
+  }
+  nueva.huella = huellaDe(nueva);
+  return { propuesta: nueva, viejas };
+}
+
+// ---------- Publicar [17.6.4, paso 4] ----------
+
+const rellenoCripto = () => randomInt(2 ** 32) / 2 ** 32;
+
+function ventanaRota(usos) {
+  const ultimo = new Map();
+  for (const u of usos.filter((x) => x.t === 0).sort((a, b) => a.n - b.n)) {
+    if (ultimo.has(u.grupo) && u.n - ultimo.get(u.grupo) < VENTANA) return true;
+    ultimo.set(u.grupo, u.n);
+  }
+  return false;
+}
+
+// Los archivos de cada día, comprobados (ida y vuelta) antes de escribir nada.
+export function diasOfuscados(propuesta, { bytes = randomBytes, relleno = rellenoCripto } = {}) {
+  return propuesta.dias.map(({ n, mensajes }) => {
+    const clave = bytes(6).toString('base64');
+    const dia = {
+      version: 1,
+      n,
+      clave,
+      textos: mensajes.map((m, i) => ofuscarTextoMensaje({ fuente: m.fuente.id, texto: m.texto }, clave, n, i, relleno)),
+      fichas: mensajes.map((m, i) => ofuscarFichaMensaje(m.ficha, clave, n, i, relleno))
+    };
+    const bien =
+      mensajes.length === 5 &&
+      mensajes.filter((m) => m.t === 1).length <= 2 &&
+      validarDiaMensajes(dia, n) &&
+      mensajes.every((m, i) => desofuscarTextoMensaje(dia.textos[i], clave, n, i)?.texto === m.texto && canonico(desofuscarFichaMensaje(dia.fichas[i], clave, n, i)) === canonico(m.ficha));
+    if (!bien) throw new Error(`El n.º ${n} de la propuesta no es publicable.`);
+    return dia;
+  });
+}
+
+// Publica exactamente la propuesta revisada. No regenera nada: si algo no cuadra, no escribe.
+export function publicar({ raiz, propuesta, dir, banco, licencia }) {
+  comprobarPropuesta(propuesta, dir);
+  const publicados = leerPublicados(path.join(raiz, 'data', 'mensajes'));
+  const ultimo = publicados.numeros.at(-1) ?? 0;
+  if (propuesta.desde !== ultimo + 1 || propuesta.dias.some((d, k) => d.n !== propuesta.desde + k)) {
+    throw new Error(`La propuesta empieza en el n.º ${propuesta.desde} y el siguiente sin publicar es el ${ultimo + 1}: usa --nueva.`);
+  }
+  if (!fs.existsSync(path.join(raiz, 'data', 'mapa.json'))) throw new Error('Falta data/mapa.json: ejecuta npm run mensajes -- --banco.');
+  const nuevos = propuesta.dias.flatMap((d) => d.mensajes.map((m, i) => ({ ...usoDe(d.n, m), i, fuente: m.fuente.id })));
+  if (ventanaRota([...historial(banco, publicados), ...nuevos])) throw new Error('La propuesta repite un idioma en menos de 60 números: usa --nueva.');
+  const ids = nuevos.map((u) => u.fuente);
+  const usados = new Set((banco.usos ?? []).map((u) => u.fuente));
+  if (new Set(ids).size !== ids.length || ids.some((id) => usados.has(id) || fs.existsSync(path.join(raiz, rutaFuenteMensaje(id))))) {
+    throw new Error('Hay una fuente que ya existe: usa --nueva.');
+  }
+  if (propuesta.dias.some((d) => fs.existsSync(path.join(raiz, rutaMensajes(d.n))))) throw new Error('Hay un número ya publicado: usa --nueva.');
+  const dias = diasOfuscados(propuesta);
+
+  fs.mkdirSync(path.join(raiz, 'fonts', 'mensajes'), { recursive: true });
+  fs.mkdirSync(path.join(raiz, 'data', 'mensajes'), { recursive: true });
+  for (const id of ids) fs.copyFileSync(path.join(dir, `${id}.woff2`), path.join(raiz, rutaFuenteMensaje(id)), fs.constants.COPYFILE_EXCL);
+  const rutaLicencia = path.join(raiz, 'fonts', 'OFL-noto.txt');
+  if (!fs.existsSync(rutaLicencia)) fs.writeFileSync(rutaLicencia, textoLicenciaNoto(licencia()));
+  for (const dia of dias) fs.writeFileSync(path.join(raiz, rutaMensajes(dia.n)), `${JSON.stringify(dia, null, 1)}\n`, { flag: 'wx' });
+  banco.usos = [...(banco.usos ?? []), ...nuevos];
+  return dias.length;
 }

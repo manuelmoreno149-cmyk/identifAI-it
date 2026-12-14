@@ -16,7 +16,7 @@ import {
   comprobarAjustes,
   MOTIVOS
 } from '../herramientas/mensajes-banco.mjs';
-import { textoCubierto, FUENTES_NOTO, listaNoto, crearSubconjunto, textoLicenciaNoto } from '../herramientas/mensajes-fuentes-noto.mjs';
+import { textoCubierto, FUENTES_NOTO, listaNoto, crearSubconjunto, textoLicenciaNoto, conPiezas } from '../herramientas/mensajes-fuentes-noto.mjs';
 import { comprobarUrl } from '../herramientas/mensajes-fuentes.mjs';
 import { textoMensajeValido } from '../js/mensaje.js';
 
@@ -194,4 +194,13 @@ test('subconjunto de fuente: WOFF2 pequeño que cubre el texto; lo que la fuente
   assert.ok(sub.length < fuente.length);
   await assert.rejects(crearSubconjunto(fuente, 'ქართული'), /no cubre/);
   assert.match(textoLicenciaNoto('SIL OPEN FONT LICENSE\r\n'), /Noto Project Authors[\s\S]*SIL OPEN FONT LICENSE\n$/);
+});
+
+test('el subconjunto pide también las piezas en que el navegador descompone el texto', () => {
+  const tiene = (texto, ...puntos) => puntos.every((p) => conPiezas(texto).includes(String.fromCodePoint(p)));
+  assert.ok(tiene(String.fromCodePoint(0x9ab, 0x9cc), 0x9c7, 0x9d7, 0x25cc), 'vocal partida del bengalí');
+  assert.ok(tiene(String.fromCodePoint(0x1780, 0x17be), 0x17c1), 'vocal partida del jemer');
+  assert.ok(tiene(String.fromCodePoint(0xe01, 0xe33), 0xe4d, 0xe32), 'am tailandesa');
+  assert.ok(tiene(String.fromCodePoint(0xe81, 0xeb3), 0xecd, 0xeb2), 'am lao');
+  assert.ok(!conPiezas('abc').includes(String.fromCodePoint(0x17c1)));
 });
