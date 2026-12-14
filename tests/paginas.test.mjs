@@ -808,7 +808,7 @@ test('archivo: sin casos archivados lleva noindex y con casos no, en los dos idi
 test('paquete: script paginas sin dependencias nuevas', () => {
   const p = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
   assert.equal(p.scripts.paginas, 'node herramientas/paginas.mjs');
-  assert.deepEqual(Object.keys(p.dependencies ?? {}).concat(Object.keys(p.devDependencies ?? {})), ['sharp']);
+  assert.deepEqual(Object.keys(p.dependencies ?? {}).concat(Object.keys(p.devDependencies ?? {})), ['sharp', 'subset-font']);
 });
 
 test('datosDelDia descifra el día pedido y falla (sin datos a medias) si algo no se puede descifrar', () => {

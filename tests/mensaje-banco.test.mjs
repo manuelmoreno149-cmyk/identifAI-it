@@ -1,6 +1,8 @@
 // Banco de idiomas de Mensaje interceptado (spec 17.3 y 17.5.2, criterios 505 a 507). Sin red: datos inventados.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   construirBanco,
   fragmentosDe,
@@ -14,7 +16,7 @@ import {
   comprobarAjustes,
   MOTIVOS
 } from '../herramientas/mensajes-banco.mjs';
-import { textoCubierto, FUENTES_NOTO, listaNoto } from '../herramientas/mensajes-fuentes-noto.mjs';
+import { textoCubierto, FUENTES_NOTO, listaNoto, crearSubconjunto, textoLicenciaNoto } from '../herramientas/mensajes-fuentes-noto.mjs';
 import { comprobarUrl } from '../herramientas/mensajes-fuentes.mjs';
 import { textoMensajeValido } from '../js/mensaje.js';
 
@@ -182,4 +184,14 @@ test('507 dificultad con casos frontera y ajustes', () => {
 test('tabla de fuentes Noto: URL permitidas y una por alfabeto', () => {
   for (const url of Object.values(listaNoto())) assert.equal(comprobarUrl(url), url);
   for (const a of ['Latn', 'Cyrl', 'Grek', 'Arab', 'Hebr', 'Deva', 'Geor', 'Armn', 'Thai', 'Ethi', 'Hans', 'Hant', 'Jpan', 'Kore']) assert.ok(FUENTES_NOTO[a], a);
+});
+
+test('subconjunto de fuente: WOFF2 pequeño que cubre el texto; lo que la fuente no tiene, error', async () => {
+  const fuente = fs.readFileSync(path.join(import.meta.dirname, '..', 'fonts', 'oswald-600.woff2'));
+  const texto = 'Todos los seres humanos nacen libres e iguales en dignidad y derechos.';
+  const sub = await crearSubconjunto(fuente, texto);
+  assert.equal(sub.subarray(0, 4).toString('latin1'), 'wOF2');
+  assert.ok(sub.length < fuente.length);
+  await assert.rejects(crearSubconjunto(fuente, 'ქართული'), /no cubre/);
+  assert.match(textoLicenciaNoto('SIL OPEN FONT LICENSE\r\n'), /Noto Project Authors[\s\S]*SIL OPEN FONT LICENSE\n$/);
 });

@@ -20,6 +20,7 @@
     "mensajes": "node herramientas/mensajes.mjs"
   },
   "devDependencies": {
-    "sharp": "^0.33.5"
+    "sharp": "^0.33.5",
+    "subset-font": "^2.10.0"
   }
 }

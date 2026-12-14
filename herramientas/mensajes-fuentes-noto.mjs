@@ -1,6 +1,7 @@
 // Mensaje interceptado: tabla de fuentes Noto por alfabeto y lectura de su cobertura (spec 17.6.3) [D-325].
 // Se usan las compilaciones "full": las "unhinted" de muchas escrituras no traen ni el punto ni la coma.
 // Las fuentes descargadas son datos no fiables: solo se lee su tabla cmap y se pasan a subset-font.
+import subsetFont from 'subset-font';
 import { BASES } from './mensajes-fuentes.mjs';
 
 const noto = (familia, nombre) => ({
@@ -141,4 +142,30 @@ export function textoCubierto(texto, puntos) {
     if (!puntos.has(c.codePointAt(0))) return false;
   }
   return true;
+}
+
+// Subconjunto WOFF2 con los caracteres del texto (más el espacio) y su cierre de conformación (GSUB/GPOS). Comprueba
+// en la propia salida que todo carácter visible está en su cmap. Los nombres 0, 13 y 14 (copyright y licencia) se conservan.
+export async function crearSubconjunto(fuente, texto) {
+  const woff2 = await subsetFont(fuente, `${texto} `, { targetFormat: 'woff2', preserveNameIds: [0, 13, 14] });
+  let cubierto = false;
+  try {
+    cubierto = textoCubierto(texto, puntosDeCmap(await subsetFont(woff2, `${texto} `, { targetFormat: 'sfnt' })));
+  } catch {
+    // Una fuente sin ninguno de los caracteres da un subconjunto que HarfBuzz no puede volver a leer.
+  }
+  if (!cubierto) throw new Error('El subconjunto de la fuente no cubre todo el texto.');
+  return woff2;
+}
+
+// fonts/OFL-noto.txt a partir de las licencias descargadas.
+export function textoLicenciaNoto(licencia) {
+  return [
+    'Licencia de las fuentes de fonts/mensajes/ (subconjuntos de Noto, SIL Open Font License 1.1).',
+    'Noto Sans, Noto Naskh Arabic, Noto Serif Tibetan y demás: Copyright 2022 The Noto Project Authors.',
+    'Noto Sans SC, TC, JP y KR (Noto CJK): (c) 2014-2021 Adobe (http://www.adobe.com/).',
+    '',
+    licencia.replace(/\r\n?/g, '\n').trimEnd(),
+    ''
+  ].join('\n');
 }
