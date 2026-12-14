@@ -27,6 +27,7 @@ import {
 import { TEXTOS } from '../js/textos.js';
 import { validarCaja, desofuscarCodigo } from '../js/caja.js';
 import { cajasConDia } from './caja.mjs';
+import { validarMensajes } from './mensajes-validar.mjs';
 import {
   contienePalabraProhibida,
   contieneSubcadenaProhibida,
@@ -118,7 +119,7 @@ function listaDias(n) {
   return `los días ${rango}`;
 }
 
-export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fechaMadrid(new Date()), ahoraMs = Date.now(), git = true, comprobarLanzamientos = true } = {}) {
+export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fechaMadrid(new Date()), ahoraMs = Date.now(), git = true, comprobarLanzamientos = true, lanzamientoMensaje } = {}) {
   const p = (...r) => join(raiz, ...r);
   const errores = [];
   const avisos = [];
@@ -803,6 +804,12 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     for (const e of comprobarReutilizacion({ dias: diasFecha, huellas, hoyISO: hoy })) error(e);
   }
 
+  // ---------- Mensaje interceptado [17.9] ----------
+
+  const mensajes = validarMensajes({ raiz, estricto, git, lanzamiento, dias, diasFact, lanzamientoMensaje });
+  for (const e of mensajes.errores) error(e);
+  for (const a of mensajes.avisos) aviso(a);
+
   // ---------- Resultado ----------
 
   const informe = [];
@@ -812,6 +819,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
   );
   informe.push(`Días de Fact or Fake: ${diasFact.length}.`);
   informe.push(`Días de La caja fuerte: ${nsCaja.size}.`);
+  if (mensajes.total > 0) informe.push(`Días de Mensaje interceptado: ${mensajes.total}.`);
   if (resumenPeso.global) {
     const kb = (b) => (b / 1024).toFixed(0);
     informe.push(
