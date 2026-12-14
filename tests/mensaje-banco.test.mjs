@@ -204,3 +204,14 @@ test('el subconjunto pide también las piezas en que el navegador descompone el 
   assert.ok(tiene(String.fromCodePoint(0xe81, 0xeb3), 0xecd, 0xeb2), 'am lao');
   assert.ok(!conPiezas('abc').includes(String.fromCodePoint(0x17c1)));
 });
+
+test('505 las variedades numeradas no se mezclan con la traducción del idioma', () => {
+  const con = construir([entrada('lit'), entrada('lit', { f: '068' })]).idiomas.lit;
+  assert.deepEqual(con.traducciones, ['lit']);
+  assert.ok(con.fragmentos.every((f) => f.u === 'lit'));
+  // Sin otra traducción del mismo ISO, la numerada es el idioma.
+  assert.deepEqual(construir([entrada('lit', { f: '027' })]).idiomas.lit.traducciones, ['027']);
+  // Si la principal no puede usarse, la variedad no la sustituye.
+  const sin = construir([entrada('lit', { ohchr: '' }), entrada('lit', { f: '068' })]).idiomas.lit;
+  assert.deepEqual([sin.traducciones, sin.elegible], [[], false]);
+});

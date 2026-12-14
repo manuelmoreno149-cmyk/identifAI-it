@@ -319,6 +319,8 @@ export const MOTIVOS = Object.freeze({
 
 const redondear = (x) => Math.round(x * 100) / 100;
 
+const VARIEDAD_NUMERADA = /^\d{3}$/;
+
 // `fuentes` = {cubre(alfabeto, texto)}; `leerUdhr(f)` = XML de la traducción; `paisesMapa` = Set de códigos.
 export function construirBanco({ indice, leerUdhr, territorios, alias, glottolog, paisesMapa, ajustes = {}, fuentes, anterior = null, fecha, manifiesto = '' }) {
   comprobarAjustes(ajustes);
@@ -332,7 +334,12 @@ export function construirBanco({ indice, leerUdhr, territorios, alias, glottolog
   for (const iso of [...porIso.keys()].sort()) {
     const ajuste = ajustes[iso] ?? {};
     const todas = porIso.get(iso);
-    const permitidas = todas.filter((e) => (!SOLO_OHCHR || e.ohchr !== '') && !Object.hasOwn(TRADUCCIONES_RESTRINGIDAS, e.f));
+    // Los ficheros numerados de la UDHR (068, francés welche; 062, chimwiini como suajili) son variedades que no
+    // representan al idioma: solo cuentan si no hay otra traducción de ese ISO.
+    const conNombre = todas.filter((e) => !VARIEDAD_NUMERADA.test(e.f));
+    const permitidas = (conNombre.length > 0 ? conNombre : todas).filter(
+      (e) => (!SOLO_OHCHR || e.ohchr !== '') && !Object.hasOwn(TRADUCCIONES_RESTRINGIDAS, e.f)
+    );
     const motivos = [];
     const avisos = [];
     if (permitidas.length === 0) motivos.push(todas.some((e) => Object.hasOwn(TRADUCCIONES_RESTRINGIDAS, e.f)) ? MOTIVOS.restringida : MOTIVOS.permiso);
