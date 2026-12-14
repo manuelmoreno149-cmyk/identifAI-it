@@ -808,3 +808,12 @@ Para cambiar una decisión:
   - Escala de `stage` en `index.xml`: 1 a 4 (4 = convertida entera a XML); no hay nivel de "revisada". Umbral registrado: `stage ≥ 4`.
   - Se excluye la traducción `yrk` (nenets): su nota dice que la edición es no comercial (restricción de 17.10).
 - Ajuste de 17.2.4 y 17.6 (tarea 206): el mapa vive en `herramientas/mensajes-mapa.mjs` (no dentro de `mensajes-banco.mjs`). `EQUIVALENCIAS_NE`: SOL → SO; CYN, CNM, ESB y WSB → CY; KOS → XK. Se descartan sin código: Guantánamo, glaciares de Siachen y del sur de la Patagonia, Bir Tawil, Spratly, Bajo Nuevo, Serranilla y Scarborough. `data/mapa.json`: 239 países, 318 KB (111 KB con gzip) con la tolerancia de 0,05°.
+- Ajustes de 17.3 y 17.5 (tarea 207):
+  - **DP-171 (pendiente, por defecto aplicada)** · Solo entran las traducciones que OHCHR publica (atributo `ohchr` de `index.xml` no vacío), porque son las que cubre su permiso de reproducción con enlace (constante `SOLO_OHCHR`). Quedan fuera 10 idiomas. Alternativa: usar todas las de `stage ≥ 4`.
+  - **DP-172 (pendiente, por defecto aplicada)** · Las lenguas construidas (`epo`, `ido`, `ina`, `ile`, `vol`, `jbo`, `tlh`) no son elegibles: no se hablan en ningún sitio. Alternativa: incluirlas con el círculo de sus coordenadas de Glottolog.
+  - Compilaciones Noto `full/ttf` en lugar de `unhinted/ttf`: las segundas de muchas escrituras (hebreo, georgiano, guyaratí, lao, tifinag...) no traen ni punto ni coma, y ningún fragmento quedaba cubierto.
+  - `ficha.u` admite mayúsculas (`/^[A-Za-z0-9_-]{2,40}$/`): hay traducciones como `por_BR` o `hau_NG`.
+  - El chino `yue` de la UDHR está en caracteres simplificados: su alfabeto es `Hans` (no `Hant`).
+  - La tabla de macrolenguas ISO 639-3 va escrita en `mensajes-banco.mjs` (`MACROLENGUAS`): los alias de CLDR solo recogen el miembro principal. El nombre de un idioma es el de su macrolengua solo cuando CLDR lo identifica así (`arb` → "árabe"); si solo se le toman prestados los datos, conserva el suyo (quechua de Ayacucho).
+  - Frases: en georgiano (todo minúsculas para Unicode) no se descarta la minúscula inicial; si el 80 % de los párrafos de una traducción acaban en signo de fin de frase, el final de párrafo sin signo no cuenta como frase completa.
+  - Con cada fragmento se guarda su alfabeto, y en el banco cada idioma lleva `corpus` (artículos 1-30 enteros) para el generador de inventados.

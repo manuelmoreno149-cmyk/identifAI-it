@@ -152,7 +152,7 @@ export function puntuarMensaje({ ficha, respuesta, paises } = {}) {
 
 // ---------- Validación [17.2] ----------
 
-const ID_UDHR = /^[a-z0-9_-]{2,40}$/;
+const ID_UDHR = /^[A-Za-z0-9_-]{2,40}$/;
 const ISO3 = /^[a-z]{3}$/;
 const ALFABETO = /^[A-Z][a-z]{3}$/;
 const PAIS = /^[A-Z]{2}$/;
