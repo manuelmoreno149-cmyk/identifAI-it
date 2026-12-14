@@ -215,3 +215,11 @@ test('505 las variedades numeradas no se mezclan con la traducción del idioma',
   const sin = construir([entrada('lit', { ohchr: '' }), entrada('lit', { f: '068' })]).idiomas.lit;
   assert.deepEqual([sin.traducciones, sin.elegible], [[], false]);
 });
+
+test('506 el tigriña cierra con dos separadores etíopes y ningún fragmento queda a medias', () => {
+  const frase = (k) => `ሕድሕድ${'፡ሰብ፡ብዘርኢ፡ብቀለም'.repeat(k)}፡እዩ፡፡`;
+  const articulos = [{ art: 1, parrafos: [`${frase(3)} ${frase(4)} ${frase(3)}`] }, { art: 2, parrafos: [`${frase(4)} ${frase(5)}`] }];
+  const fragmentos = fragmentosDe('tir', articulos);
+  assert.ok(fragmentos.length >= 3);
+  assert.ok(fragmentos.every((f) => f.texto.endsWith('፡፡') && f.texto.startsWith('ሕድሕድ')));
+});

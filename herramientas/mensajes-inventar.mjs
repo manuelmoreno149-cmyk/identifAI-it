@@ -2,7 +2,7 @@
 // Modelo de 3-gramas de grafemas entrenado con 2 o 3 idiomas del mismo alfabeto (o con el único que lo usa), que nunca
 // repite 20 grafemas seguidos de ningún texto real del banco.
 import { contarGrafemas, textoMensajeValido } from '../js/mensaje.js';
-import { frases, sinSignos, CJK, elegibles } from './mensajes-banco.mjs';
+import { frases, sinSignos, CJK, elegibles, FIN_COMPLETO, FIN_CORTADO } from './mensajes-banco.mjs';
 import { azarDe, elegir, semillaDe } from './mensajes-azar.mjs';
 
 export const VENTANA_COINCIDENCIA = 20;
@@ -155,13 +155,19 @@ function intento(modelo, objetivo, azar) {
   return null;
 }
 
-// Un principio de signo suelto o unos paréntesis o comillas sin pareja delatarían el invento.
+// Un principio de signo suelto, unos paréntesis o comillas sin pareja o un signo ajeno a la prosa delatarían el invento.
 const PAREJAS = [['(', ')'], ['[', ']'], ['«', '»'], ['“', '”']];
 export function bienFormado(texto) {
   if (/^[\p{P}\p{M}\p{Z}ๆฯໆ]/u.test(texto) && !/^[¿¡«“("']/.test(texto)) return false;
   if (PAREJAS.some(([a, b]) => texto.split(a).length !== texto.split(b).length)) return false;
+  if (/[\p{Cc}\uFFFD{}<>_*|]/u.test(texto)) return false;
   return (texto.split('"').length - 1) % 2 === 0;
 }
+
+// Como los reales: acaba en signo de fin de frase, salvo en las escrituras que no tienen (allí, sin quedarse a medias).
+// El tibetano cierra con shad (།), que Unicode no cuenta como fin de frase y que se omite tras ག.
+export const finalCreible = (texto, porEspacios) =>
+  /\p{Script=Tibetan}/u.test(texto) ? /[།༎ག]$/u.test(texto) : FIN_COMPLETO.test(texto) || (porEspacios && !FIN_CORTADO.test(texto));
 
 // ---------- Idiomas y mezclas ----------
 
@@ -195,7 +201,7 @@ export function crearGenerador(banco, fuentes = { cubre: () => true }) {
     const azar = azarDe(`${semilla}|${alfabeto}|${mezcla.join('+')}`);
     for (let k = 0; k < INTENTOS; k++) {
       const texto = intento(modelo, elegir(cacheLongitudes.get(alfabeto), azar), azar);
-      if (texto === null || !textoMensajeValido(texto) || !bienFormado(texto) || !fuentes.cubre(alfabeto, texto)) continue;
+      if (texto === null || !textoMensajeValido(texto) || !bienFormado(texto) || !finalCreible(texto, modelo.porEspacios) || !fuentes.cubre(alfabeto, texto)) continue;
       if (indiceDe(alfabeto).coincide(texto)) continue;
       return texto;
     }

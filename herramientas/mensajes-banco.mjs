@@ -211,9 +211,11 @@ export function alfabetoDe(texto, { bcp47 = '', alfabeto = '' } = {}) {
 
 // ---------- Fragmentos [D-335] ----------
 
-const TERMINADOR = /\p{Sentence_Terminal}/u;
-const FIN_COMPLETO = /\p{Sentence_Terminal}[\p{Pe}\p{Pf}"'”’]*$/u;
-const FIN_CORTADO = /[,;:\-–—(\[«“、，；：፣፤،؛]$/u;
+// El tigriña cierra la frase con dos separadores etíopes (፡፡), que Unicode no cuenta como signo de fin de frase.
+const TERMINADOR = /\p{Sentence_Terminal}|፡፡/u;
+export const FIN_COMPLETO = /(?:\p{Sentence_Terminal}|፡፡)[\p{Pe}\p{Pf}"'”’]*$/u;
+// También la coma birmana y los separadores de sílaba o palabra del tibetano y del etíope.
+export const FIN_CORTADO = /[,;:\-–—(\[«“、，；：፣፤፥፦፡၊་༌،؛]$/u;
 const INICIO_MALO = /^(?:[ๆฯໆ\p{M}]|\p{N}|[(\[.,;:)\]-]|\p{L}[).]\s)/u;
 // El georgiano corriente (mjedruli) es \p{Ll} en Unicode, pero no tiene mayúscula inicial de frase.
 const minusculaInicial = (t) => /^\p{Ll}/u.test(t) && !/^\p{Script=Georgian}/u.test(t);
@@ -228,7 +230,7 @@ export function frases(parrafo, porEspacios = false) {
   for (const { segment } of porFrases.segment(parrafo)) {
     // Un corte antes de una minúscula es una abreviatura, no un fin de frase.
     if (salida.length > 0 && minusculaInicial(segment)) salida[salida.length - 1] += segment;
-    else salida.push(segment);
+    else salida.push(...segment.split(/(?<=፡፡)/));
   }
   return salida;
 }

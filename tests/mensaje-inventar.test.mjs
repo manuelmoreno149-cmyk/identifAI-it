@@ -1,7 +1,7 @@
 // Textos inventados de Mensaje interceptado (spec 17.7, criterio 508). Sin red: corpus sintéticos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearGenerador, notaInventado, indiceCoincidencias, grafemas, normalizar, bienFormado, VENTANA_COINCIDENCIA } from '../herramientas/mensajes-inventar.mjs';
+import { crearGenerador, notaInventado, indiceCoincidencias, grafemas, normalizar, bienFormado, finalCreible, VENTANA_COINCIDENCIA } from '../herramientas/mensajes-inventar.mjs';
 import { azarDe } from '../herramientas/mensajes-azar.mjs';
 import { textoMensajeValido } from '../js/mensaje.js';
 
@@ -113,4 +113,15 @@ test('bienFormado', () => {
   assert.equal(bienFormado('Texto (con pareja) y «comillas».'), true);
   assert.equal(bienFormado('¿Pregunta?'), true);
   for (const malo of ['Texto (sin pareja.', 'Texto «sin cierre.', ', empieza mal.', 'ๆ โดย', 'Una " suelta.']) assert.equal(bienFormado(malo), false, malo);
+});
+
+test('508 el inventado acaba como los textos reales', () => {
+  assert.equal(finalCreible('Una frase entera.', false), true);
+  assert.equal(finalCreible('Una frase a medias', false), false);
+  assert.equal(finalCreible('ሰብ፡ብዘርኢ፡እዩ፡፡', false), true);
+  assert.equal(finalCreible('คนทุกคนมีสิทธิ', true), true);
+  assert.equal(finalCreible('ဖြစ်စေ၊', true), false);
+  assert.equal(finalCreible('ཡོད།', true), true);
+  assert.equal(finalCreible('རང་དབང་', true), false);
+  assert.equal(bienFormado('Con una {llave suelta.'), false);
 });
