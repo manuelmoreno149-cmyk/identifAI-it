@@ -824,3 +824,4 @@ Para cambiar una decisión:
   - En español la nota usa «e» ante el sonido i («suajili e inglés»).
   - `usos` de un inventado guarda también `alfabeto` (un idioma puede tener corpus en dos escrituras).
   - `--banco` comprueba los alfabetos con inventados: 28 de 28 (los CJK no tienen).
+- Ajustes de 17.6 (tarea 210): la selección está en `herramientas/mensajes-seleccion.mjs` y la propuesta en `herramientas/mensajes-propuesta.mjs`. Se llenan antes los huecos F y D que los M. Si un inventado no sale en ningún alfabeto, se pone un real más (medio) y, si tampoco lo hay, «Sin idiomas». El historial de la regla de 60 se toma de `usos` y, para los números que no estén allí, de las fichas publicadas. El alfabeto de cada inventado se sortea por igual entre los posibles (el latino no pesa más, aunque tenga casi todos los idiomas).
