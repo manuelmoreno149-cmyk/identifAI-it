@@ -759,3 +759,39 @@ Para cambiar una decisión:
 
 - D-317 · **Tarjeta desactivada con `aria-disabled`** (MODIFICA D-310 y DP-145/DP-148 en lo de la tarjeta): las tarjetas desactivadas (la caja antes de su n.º 1 y Mensaje interceptado) usan `aria-disabled="true"` en lugar de `disabled`, para que el teclado las alcance y el lector de pantalla anuncie que se activa a medianoche (la descripción va en `aria-describedby`); la acción se bloquea en el manejador. **Textos "Abrir expediente" y "Todos los expedientes" se mantienen** (encajan con la temática; el usuario los acepta): solo se retiró la numeración "EXPEDIENTE · 0N/04".
 - D-318 · **Código muerto retirado**: `casoPedido` y `urlConCaso` de `js/diario.js` (sustituidas por `leerPedido` y `urlConPedido`, D-311) y sus pruebas. Las líneas de `ESPECIFICACION.md` que hablaban de «expediente 0N/04» y del botón «Play past cases ▾» llevan la marca de sustituidas por la 3.5.
+
+### 2026-12-14 · Versión 3.6: Mensaje interceptado, fase 1 (datos y herramientas) (pedido del usuario)
+
+- D-319 · **Especificación 3.6** (`docs/especificacion/17-mensaje-interceptado.md`). Sube versión (D-44): reto nuevo con reglas en `CLAUDE.md`. Fase 1 solo datos y herramientas, sin interfaz; la tarjeta sigue «Próximamente». Requisito **P16** (cambios de `CLAUDE.md`, `.gitignore` y `.claude/agents/archivero.md`) antes de la tarea 203.
+- D-320 · **Numeración y lanzamiento**: id `mensaje`, serie `mensajes`, "Mensaje n.º N". Datos indexados por número, nunca por fecha. Sin entrada `mensaje` en `LANZAMIENTOS` no hay caso; se añade en la fase 2 con una fecha posterior al commit y con `data/mensajes/1.json` ya publicado. "Día nuevo": antes del lanzamiento, solo `--dias=K`; después, hasta el `n` de la última fecha de calendario ∪ facts.
+- D-321 · **`data/mensajes/{n}.json` v1**: `{version, n, clave, textos[5], fichas[5]}`; texto (id de fuente + texto) en bloques de 1536 bytes (2048 caracteres) y ficha JSON en bloques de 1024 (1368), semillas `…|mensaje-texto` y `…|mensaje-ficha`, una clave de `crypto` por día, comunes a los dos idiomas, orden barajado. Los días publicados no se reescriben.
+- D-322 · **`data/mapa.json` público con todo el mundo** (Natural Earth 1:10m, Douglas–Peucker 0,05°, centésimas de grado en delta, ≤ 600 KB). El anillo mayor de cada país se conserva siempre (caja mínima si hace falta). No se regenera tras publicar el primer día sin decisión.
+- D-323 · **Zonas** = países CLDR con ≥ 20 % (macrolengua de respaldo) ∪ círculo Glottolog de 250 km (ajustable; hasta 2 círculos extra a mano). Van solo dentro de la ficha ofuscada.
+- D-324 · **Geodesia** en `js/mensaje.js` (pura, la usan juego y herramientas): haversine con R = 6371,0088 km; dentro = par-impar plano en lon/lat con huecos; fuera = mínimo de la distancia a arcos de círculo máximo con los bordes partidos cada 1°; bordes polares degenerados omitidos; círculos `max(0, d − r)`; vectores G1–G16.
+- D-325 · **Fuentes**: un subconjunto Noto WOFF2 por mensaje con id aleatorio de 10 caracteres, que solo aparece dentro del bloque de texto; familia CSS constante en el juego; tabla `FUENTES_NOTO` por alfabeto. **Dependencia de desarrollo nueva `subset-font`** (HarfBuzz WASM y WOFF2): cambia "única dependencia permitida: sharp" en `CLAUDE.md`.
+- D-326 · **Idioma y ventana**: idioma = ISO 639-3; para no repetir cuenta el **grupo** (macrolengua si la hay). Ningún grupo se repite en 60 números consecutivos; la ventana nunca se relaja.
+- D-327 · **Dificultad** = puntos por hablantes (CLDR, 0–4) + por alfabeto (0–2): fácil ≤ 1, media 2–3, difícil ≥ 4; `privado/mensajes/ajustes.json` manda.
+- D-328 · **Selección determinista**: inventados 0/1/2; huecos F, M…, D; cupos uniformes `floor(n·q)` con `q = min(1, P/60)` para F y D; grupo menos recientemente usado; relajación F/D → M → D → F → inventado → error "Sin idiomas…".
+- D-329 · **Inventados**: 3-gramas de grafemas de 2–3 idiomas de grupos distintos del mismo alfabeto (de uno solo si el alfabeto no tiene más); sin coincidencias de 20 grafemas con ningún texto del banco del mismo alfabeto; nota que nombra exactamente los idiomas mezclados.
+- D-330 · **Flujo**: propuesta (no publica) → `capturas/mensajes/revision.html` → `--revisado` publica exactamente lo revisado (huella SHA-256 de la propuesta y de cada fuente). `--descartar=N.P`, `--nueva`, `--dias=K`, `--ejemplo` (7 días, semilla fija, no toca `data/`, `fonts/` ni el banco). La consola nunca muestra textos, idiomas, zonas ni notas.
+- D-331 · **`privado/mensajes/`** (en `.gitignore`): descargas con manifiesto SHA-256, `banco.json`, `banco.anterior.json`, `ajustes.json`, propuesta. Las descargas son datos no fiables (dominios fijos, límites de tamaño, lectores propios estrictos, HTML escapado, nunca se ejecutan); los tests no usan la red.
+- D-332 · **`validar`**: cero días es válido; errores de estructura, descifrado, países, inventados por día, fuentes, ids, no fugas, ventana por ISO y días tras el lanzamiento; con `--estricto`, banco y `usos` coherentes, ventana por grupo y sin fuentes huérfanas.
+- D-333 · **Créditos**: `FUENTES_MENSAJES` y Noto preparados en `creditos.mjs` en la fase 1; publicados en la fase 2 con los textos del cronista. El archivero verifica las 6 licencias de 17.10.
+- D-334 · **Fase 1 para un solo agente (archivero)**, incluido `js/mensaje.js` (funciones puras, sin DOM).
+- D-335 · **Fragmentos reales**: artículos 1–30 de traducciones con `stage ≥ 4`, frases completas de 100–250 grafemas (≤ 1524 bytes), cubiertas por su fuente; ≥ 3 por idioma.
+
+### Decisiones pendientes nuevas (3.6)
+
+- DP-158 · **Una fuente por mensaje** (por defecto), para no adelantar el alfabeto de los mensajes siguientes. Alternativa literal del usuario: un subconjunto por día con los 5 textos.
+- DP-159 · **Alfabetos con un solo idioma elegible** (georgiano, armenio, tailandés…): por defecto se inventa imitando ese único idioma, con su nota, porque el usuario pide inventados en esos alfabetos. Alternativa: sin inventados en ellos (solo mezclas de 2 o más).
+- DP-160 · **Inventados por día**: por defecto 0/1/2 con 25/50/25 %. Alternativa: otros pesos.
+- DP-161 · **Grupo por macrolengua** para no repetir (todos los quechuas, árabes o chinos cuentan como uno). Alternativa: solo el mismo ISO 639-3.
+- DP-162 · **Umbrales de dificultad** de 17.5.2. Alternativa: ajustarlos tras ver los recuentos de `--banco`.
+- DP-163 · **Pocos fáciles**: por defecto hay días sin fácil (cupos) y la ventana de 60 no se toca. Alternativa: ventana más corta solo para los fáciles.
+- DP-164 · **CJK incluido** (chino, japonés y coreano como fáciles; subconjuntos de hasta ~100 KB). Alternativa: excluirlo.
+- DP-165 · **Territorios sin geometría propia** (Guayana Francesa, Reunión…): por defecto se descartan de la zona. Alternativa: usar el país contenedor (Francia entera).
+- DP-166 · **El archivero escribe `js/mensaje.js`** en la fase 1 (normalmente es del agente-de-campo). Alternativa: hacerlo el agente-de-campo como tarea previa.
+- DP-167 · **Créditos publicados en la fase 2** (antes del lanzamiento). Alternativa: publicarlos ya con un texto provisional.
+- DP-168 · **Nombre en inglés "Message No. N"** (texto compartido y tarjeta). Alternativa: "Intercepted message No. N".
+- DP-169 · **Texto de la nota del inventado** (plantillas de 17.7). Lo revisará el cronista en la fase 2.
+- DP-170 · **Solo frases completas** (sin "…" ni cortes a media frase). Alternativa: permitir cortes en una coma.

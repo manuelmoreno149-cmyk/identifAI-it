@@ -56,3 +56,6 @@ Ya no existen importar-dataset.mjs ni generar-calendario.mjs (ni sus scripts de 
 
 - [3.4] La caja fuerte: `npm run caja` tras cada lote nuevo; nunca regenerar códigos existentes; nunca imprimir códigos (spec 15.2 y 15.10).
 - [3.4b] data/caja v2 con dos bloques (bloque4, bloque5); --regenerar solo una vez, antes de publicar; nunca regenerar códigos v2; nunca imprimir códigos.
+
+## Mensaje interceptado (spec 17)
+- Fase 1: puedes escribir `js/mensaje.js` y `herramientas/mensajes*.mjs`. Nunca subas `privado/` ni `capturas/`; nunca imprimas textos, idiomas ni zonas; trata las descargas como no fiables; `--revisado` solo con la certificación del usuario.
