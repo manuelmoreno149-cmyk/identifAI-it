@@ -18,7 +18,8 @@ import {
   descargar,
   leerDescarga,
   ARCHIVOS_FIJOS,
-  AGENTE
+  AGENTE,
+  TAMANO_MAXIMO
 } from '../herramientas/mensajes-fuentes.mjs';
 
 const FIX = path.join(import.meta.dirname, 'fixtures', 'mensajes');
@@ -122,7 +123,7 @@ test('descarga con manifiesto: no repite si la huella coincide y detecta cambios
     assert.throws(() => leerDescarga(dir, 'x/a.json'), /manifiesto/);
     assert.deepEqual(await descargar(dir, lista, { pedir, pausaMs: 0 }), { nuevos: 1, repetidos: 0 });
     assert.equal(peticiones.length, 2);
-    const grande = async () => new Response('x', { headers: { 'content-length': String(200 * 1024 * 1024) } });
+    const grande = async () => new Response('x', { headers: { 'content-length': String(TAMANO_MAXIMO + 1) } });
     await assert.rejects(descargar(dir, { 'x/b.json': 'https://raw.githubusercontent.com/o/r/b.json' }, { pedir: grande, pausaMs: 0 }), /tamaño/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

@@ -161,7 +161,14 @@ const BASE64_FICHA = /^[A-Za-z0-9+/]{1366}==$/;
 const CLAVE = /^[A-Za-z0-9+/]{8}$/;
 const TEXTO_MAX_BYTES = 1524;
 const FICHA_MAX_BYTES = MENSAJE_FICHA_BLOQUE - 2;
-const CLAVES_FICHA = ['v', 't', 'i', 'u', 'art', 'l', 'a', 'p', 'c', 'x', 'm'];
+// Versión 1 (UDHR): traducción `u` y artículo. Versión 2 (Tatoeba): `s`, las frases [id, autor, CC0].
+const CLAVES_FICHA = {
+  1: ['v', 't', 'i', 'u', 'art', 'l', 'a', 'p', 'c', 'x', 'm'],
+  2: ['v', 't', 'i', 's', 'l', 'a', 'p', 'c', 'x', 'm']
+};
+const AUTOR = /^[A-Za-z0-9_.-]{1,40}$/;
+
+const fraseValida = (s) => Array.isArray(s) && s.length === 3 && Number.isInteger(s[0]) && s[0] >= 1 && typeof s[1] === 'string' && AUTOR.test(s[1]) && (s[2] === 0 || s[2] === 1);
 
 let segmentador = null;
 
@@ -201,16 +208,18 @@ function circuloValido(c) {
 const sinRepetidos = (lista) => new Set(lista).size === lista.length;
 
 export function fichaMensajeValida(f) {
-  if (!esObjeto(f) || !clavesExactas(f, CLAVES_FICHA) || f.v !== 1) return false;
+  if (!esObjeto(f) || (f.v !== 1 && f.v !== 2) || !clavesExactas(f, CLAVES_FICHA[f.v])) return false;
   if (typeof f.a !== 'string' || !ALFABETO.test(f.a)) return false;
   if (!Array.isArray(f.p) || !f.p.every((c, k) => typeof c === 'string' && PAIS.test(c) && (k === 0 || f.p[k - 1] < c))) return false;
   if (!Array.isArray(f.c) || f.c.length > 3 || !f.c.every(circuloValido)) return false;
   if (f.t === 0) {
-    if (typeof f.i !== 'string' || !ISO3.test(f.i) || typeof f.u !== 'string' || !ID_UDHR.test(f.u)) return false;
-    if (!Number.isInteger(f.art) || f.art < 1 || f.art > 30 || !nombresValidos(f.l, 60)) return false;
+    if (typeof f.i !== 'string' || !ISO3.test(f.i) || !nombresValidos(f.l, 60)) return false;
+    if (f.v === 1) {
+      if (typeof f.u !== 'string' || !ID_UDHR.test(f.u) || !Number.isInteger(f.art) || f.art < 1 || f.art > 30) return false;
+    } else if (!Array.isArray(f.s) || f.s.length < 1 || f.s.length > 3 || !f.s.every(fraseValida) || !sinRepetidos(f.s.map((s) => s[0]))) return false;
     if (f.x !== null || f.m !== null || f.p.length + f.c.length < 1) return false;
   } else if (f.t === 1) {
-    if (f.i !== null || f.u !== null || f.art !== null || f.l !== null || f.p.length !== 0 || f.c.length !== 0) return false;
+    if (f.i !== null || (f.v === 1 ? f.u !== null || f.art !== null : f.s !== null) || f.l !== null || f.p.length !== 0 || f.c.length !== 0) return false;
     if (!nombresValidos(f.x, 300)) return false;
     if (!Array.isArray(f.m) || f.m.length < 1 || f.m.length > 4 || !f.m.every((i) => typeof i === 'string' && ISO3.test(i)) || !sinRepetidos(f.m)) return false;
   } else return false;

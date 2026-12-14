@@ -14,12 +14,16 @@ import {
   leerAlias,
   leerGlottolog,
   leerGeoJson,
+  leerNombresCldr,
   leerJson
 } from './mensajes-fuentes.mjs';
+import { descargarTatoeba, listadosDe, listaArchivos, rutaTatoeba, REVISIONES, SUFIJOS } from './mensajes-tatoeba-descargas.mjs';
+import { leerFrases, leerRevisiones } from './mensajes-tatoeba.mjs';
+import { escritorCorpus, estaEnArchivo, rutaCorpus } from './mensajes-corpus.mjs';
 import { FUENTES_NOTO, listaNoto, puntosDeCmap, textoCubierto } from './mensajes-fuentes-noto.mjs';
 import { construirMapa, textoMapa, MAPA_MAX_BYTES } from './mensajes-mapa.mjs';
-import { construirBanco, resumenBanco } from './mensajes-banco.mjs';
-import { crearGenerador } from './mensajes-inventar.mjs';
+import { construirBanco, construirBancoTatoeba, resumenBanco, FUENTE_UDHR } from './mensajes-banco.mjs';
+import { crearGenerador, normalizar } from './mensajes-inventar.mjs';
 import { seleccionarDias } from './mensajes-seleccion.mjs';
 import {
   construirPropuesta,
@@ -44,6 +48,7 @@ export const rutas = (raiz = RAIZ) => {
     banco: path.join(privado, 'banco.json'),
     anterior: path.join(privado, 'banco.anterior.json'),
     ajustes: path.join(privado, 'ajustes.json'),
+    corpus: path.join(privado, 'corpus'),
     propuesta: path.join(privado, 'propuesta.json'),
     fuentesPropuesta: path.join(privado, 'propuesta'),
     mapa: path.join(raiz, 'data', 'mapa.json'),
@@ -56,13 +61,14 @@ export const rutas = (raiz = RAIZ) => {
 export async function ordenDescargar({ raiz = RAIZ, pedir, pausaMs, extra = listaNoto() } = {}) {
   const { descargas } = rutas(raiz);
   const opciones = { pedir, pausaMs };
-  const fijos = await descargar(descargas, { ...ARCHIVOS_FIJOS, ...extra }, opciones);
-  const indice = leerIndiceUdhr(leerDescarga(descargas, 'udhr/index.xml').toString('utf8'));
-  const traducciones = await descargar(descargas, listaUdhr(indice), opciones);
-  return {
-    nuevos: fijos.nuevos + traducciones.nuevos,
-    repetidos: fijos.repetidos + traducciones.repetidos
-  };
+  const sinUdhr = Object.entries(ARCHIVOS_FIJOS).filter(([r]) => FUENTE_UDHR || !r.startsWith('udhr/'));
+  const fijos = await descargar(descargas, { ...Object.fromEntries(sinUdhr), ...extra }, opciones);
+  let textos;
+  if (FUENTE_UDHR) {
+    const indice = leerIndiceUdhr(leerDescarga(descargas, 'udhr/index.xml').toString('utf8'));
+    textos = await descargar(descargas, listaUdhr(indice), opciones);
+  } else textos = await descargarTatoeba(descargas, opciones);
+  return { nuevos: fijos.nuevos + textos.nuevos, repetidos: fijos.repetidos + textos.repetidos };
 }
 
 // Cobertura de las fuentes descargadas, leída una sola vez por archivo.
@@ -92,9 +98,39 @@ export function escribirMapa(r, mapa, forzado = false) {
   return 'escrito';
 }
 
+// Comparación de los inventados contra todas las frases de Tatoeba de su alfabeto.
+export const comprobadorCorpus = (dir) => ({
+  existe(alfabeto, ventanas) {
+    const ruta = rutaCorpus(dir, alfabeto);
+    if (!fs.existsSync(ruta)) throw new Error('Falta el corpus de comparación: ejecuta npm run mensajes -- --banco.');
+    return estaEnArchivo(ruta, ventanas);
+  }
+});
+
+// Lector de las frases de cada idioma a partir de las descargas (cada archivo se comprueba contra el manifiesto).
+function lectorTatoeba(descargas, manifiesto) {
+  const listados = listadosDe(descargas, manifiesto);
+  const disponibles = listaArchivos(listados);
+  const archivo = (r) => {
+    leerDescarga(descargas, r, manifiesto);
+    return path.join(descargas, ...r.split('/'));
+  };
+  const dudosas = leerRevisiones(archivo(REVISIONES));
+  const nombres = { sentences_detailed: 'detallado', sentences_base: 'base', sentences_CC0: 'cc0', tags: 'etiquetas', user_languages: 'niveles' };
+  return {
+    codigos: [...listados.keys()],
+    leerFrases(iso, contar) {
+      if (!Object.hasOwn(disponibles, rutaTatoeba(iso, 'sentences_detailed'))) return null;
+      const de = {};
+      for (const sufijo of SUFIJOS) if (Object.hasOwn(disponibles, rutaTatoeba(iso, sufijo))) de[nombres[sufijo]] = archivo(rutaTatoeba(iso, sufijo));
+      return leerFrases(de, iso, { dudosas, contar });
+    }
+  };
+}
+
 // Comprueba que cada alfabeto con idiomas elegibles puede dar un texto inventado (17.7).
-export function resumenInventados(banco, cobertura) {
-  const generador = crearGenerador(banco, cobertura);
+export function resumenInventados(banco, fuentes) {
+  const generador = crearGenerador(banco, fuentes);
   const con = [];
   const sin = [];
   for (const alfabeto of generador.alfabetos()) (generador.generar({ alfabeto, semilla: 'comprobacion' }) ? con : sin).push(alfabeto);
@@ -111,19 +147,29 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
   const ajustes = fs.existsSync(r.ajustes) ? leerJson(fs.readFileSync(r.ajustes, 'utf8'), 'ajustes.json') : {};
   const anterior = fs.existsSync(r.banco) ? leerJson(fs.readFileSync(r.banco, 'utf8'), 'banco.json') : null;
   const cobertura = coberturaNoto(r.descargas, manifiesto);
-  const banco = construirBanco({
-    indice: leerIndiceUdhr(leer('udhr/index.xml')),
-    leerUdhr: (f) => leer(`udhr/udhr_${f}.xml`),
+  const comun = {
     territorios: leerTerritorios(leer('cldr/territoryInfo.json')),
     alias: leerAlias(leer('cldr/aliases.json')),
     glottolog: leerGlottolog(leer('glottolog/languages.csv')),
+    nombres: { en: leerNombresCldr(leer('cldr/languages_en.json'), 'en'), es: leerNombresCldr(leer('cldr/languages_es.json'), 'es') },
     paisesMapa: new Set(Object.keys(mapa.paises)),
     ajustes,
     fuentes: cobertura,
     anterior,
     fecha,
     manifiesto: createHash('sha256').update(fs.readFileSync(path.join(r.descargas, 'manifiesto.json'))).digest('hex')
-  });
+  };
+  let banco;
+  if (FUENTE_UDHR) {
+    banco = construirBanco({ ...comun, indice: leerIndiceUdhr(leer('udhr/index.xml')), leerUdhr: (f) => leer(`udhr/udhr_${f}.xml`) });
+  } else {
+    const corpus = escritorCorpus(r.corpus, normalizar);
+    try {
+      banco = construirBancoTatoeba({ ...comun, ...lectorTatoeba(r.descargas, manifiesto), todas: (a, t) => corpus.anadir(a, t) });
+    } finally {
+      corpus.cerrar();
+    }
+  }
   const estadoMapa = escribirMapa(r, mapa, forzado);
   if (anterior) fs.copyFileSync(r.banco, r.anterior);
   fs.writeFileSync(r.banco, JSON.stringify(banco) + '\n');
@@ -131,7 +177,7 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
   const mensajes = [
     `data/mapa.json: ${estadoMapa}, ${Object.keys(mapa.paises).length} países, ${Math.round(bytes / 1024)} KB (${descartadas.length} entidades de Natural Earth sin código descartadas).`,
     ...resumenBanco(banco),
-    ...resumenInventados(banco, cobertura)
+    ...resumenInventados(banco, FUENTE_UDHR ? cobertura : { ...cobertura, ...comprobadorCorpus(r.corpus) })
   ];
   if (bytes > MAPA_MAX_BYTES) mensajes.push('AVISO: el mapa supera los 600 KB: sube la tolerancia y regístralo.');
   return { banco, mensajes };
@@ -152,6 +198,7 @@ function notoDe(r, noto) {
   const manifiesto = leerManifiesto(r.descargas);
   return {
     ...coberturaNoto(r.descargas, manifiesto),
+    ...(FUENTE_UDHR ? {} : comprobadorCorpus(r.corpus)),
     leer: (alfabeto) => leerDescarga(r.descargas, FUENTES_NOTO[alfabeto].archivo, manifiesto),
     licencia: () => leerDescarga(r.descargas, 'noto/LICENSE', manifiesto).toString('utf8')
   };

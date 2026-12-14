@@ -8,6 +8,8 @@ Parte de la especificación **3.6** (índice en `docs/ESPECIFICACION.md`) [D-319
 - **Fase 1 (esta, se implementa ya)**: solo datos y herramientas, sin interfaz. Banco privado, `data/mapa.json`, formato de `data/mensajes/`, funciones puras de `js/mensaje.js` (geodesia, puntuación, ofuscación, validación), `npm run mensajes`, página de revisión, `validar`, créditos preparados y una **revisión de PRUEBA de 7 días** que no publica nada. La tarjeta de la portada sigue «Próximamente».
 - **Fase 2 (interfaz)** y **fase 3 (archivo y compartir)**: aquí solo lo que condiciona los datos (17.11). Tendrán su propia sección.
 
+**Ajustes del usuario (2026-12-14, sin subir versión)**: los textos salen de **Tatoeba** y no de la UDHR (desactivada, código conservado, hasta tener permiso escrito de la ONU); las zonas cuentan solo los países donde el idioma es la lengua oficial principal o la lengua materna de al menos el 20 %; los nombres de idioma salen de CLDR.
+
 **Manda sobre** los demás archivos donde difieran **solo en lo que toca a Mensaje interceptado**. Images, Fact or Fake y La caja fuerte no cambian.
 
 ---
@@ -69,6 +71,8 @@ Un archivo por número de mensaje (`n` sin ceros a la izquierda: `1.json`, `2.js
 
 ### 17.2.3 Ficha (JSON dentro del bloque)
 
+Hay dos versiones. La **2** (fuente Tatoeba, la actual) lleva en lugar de `u` y `art` el campo `s`: de 1 a 3 frases `[id, autor, cc0]` (id entero de Tatoeba, autor `/^[A-Za-z0-9_.-]{1,40}$/`, `cc0` 1 si la frase es CC0 1.0 y 0 si es CC BY 2.0 FR), sin ids repetidos; en los inventados, `s: null`. Viajan así para la revelación y los créditos. La versión 1 (UDHR) sigue siendo válida:
+
 Real:
 ```json
 {"v":1,"t":0,"i":"lit","u":"lit","art":5,"l":{"en":"Lithuanian","es":"lituano"},"a":"Latn","p":["LT"],"c":[[55.17,23.91,250]],"x":null,"m":null}
@@ -126,8 +130,11 @@ Inventado:
 ## 17.3 Zonas válidas [D-323]
 
 Zona de un idioma real = **unión** de:
-- **(a) Países**: territorios de Unicode CLDR (`territoryInfo` → `languagePopulation`) con `populationPercent ≥ 20` (`UMBRAL_PAIS = 20`) para el código CLDR del idioma. El ISO 639-3 se pasa a código CLDR con `languageAlias` de CLDR (`lit` → `lt`, `arb` → `ar`). Si el código individual no tiene datos, se usa su **macrolengua** (`quz` → `qu`) y la revisión lo marca. Territorio CLDR sin geometría propia en el mapa (p. ej. `GF`, `RE`, `GP`, `MQ`, `YT`, dentro de `FR` en Natural Earth): se descarta con aviso, no se sustituye por el país contenedor [DP-165].
-- **(b) Círculo**: centro en las coordenadas Glottolog (CC BY 4.0) del languoid con ese ISO 639-3; radio `radio_km` (por defecto **250**, ajustable por idioma en `ajustes.json`). Se admiten hasta 2 círculos más a mano (`circulos_extra`).
+- **(a) Países** donde el idioma es la **lengua oficial principal** o la **lengua materna de al menos el 20 %** de la población. No cuentan las segundas lenguas (`herramientas/mensajes-zonas.mjs`).
+  - *Oficial principal* (CLDR): entre las lenguas con `officialStatus` `official` o `de_facto_official` del territorio, la de mayor `populationPercent`. `official_regional` no cuenta.
+  - *Materna*: **CLDR no distingue lengua materna de segunda lengua** (`populationPercent` incluye a quien la usa). Para las lenguas francas y multinacionales (`en`, `fr`, `es`, `ar`, `pt`, `ru`, `de`, `sw`, `ms`, `hi`, `fa`, `it`, `id`) manda la **tabla manual** `NATIVOS`, estimada y pendiente de revisión por el usuario; para las demás, `populationPercent ≥ 20` de CLDR. `ajustes.json` puede fijar la lista de un idioma (`paises`).
+  - El ISO 639-3 se pasa a código CLDR con `languageAlias` (`lit` → `lt`, `arb` → `ar`). Si el código individual no tiene datos, se toman los hablantes de su macrolengua (para la dificultad) y la revisión lo marca; salvo que sea el miembro principal, esa variedad **no recibe países**, solo el círculo. Territorios sin geometría propia en el mapa se descartan con aviso [DP-165].
+- **(b) Círculo**: centro en las coordenadas Glottolog (CC BY 4.0) del languoid con ese ISO 639-3 (en una macrolengua sin punto propio, las de su miembro principal); radio `radio_km` (por defecto **250**). Hasta 2 círculos más a mano (`circulos_extra`).
 - Un idioma sin países ni coordenadas **no es elegible**.
 
 ---
@@ -189,17 +196,20 @@ Carpeta **`privado/mensajes/`**, en `.gitignore` (nunca se sube; el usuario hace
 | `ajustes.json` | Ediciones a mano que `--banco` nunca pisa: por ISO, `dificultad`, `radio_km`, `circulos_extra`, `nombre {en, es}`, `excluido` (+ `motivo`). |
 | `propuesta.json` y `propuesta/{id}.woff2` | Propuesta pendiente (17.6.4). |
 
-### 17.5.1 Fuentes de datos (URL fijadas a una versión; el archivero comprueba que existen)
+### 17.5.1 Fuentes de datos (el archivero comprueba que existen)
 
-| Fuente | Qué se usa | Licencia a verificar |
+| Fuente | Qué se usa | Licencia |
 |---|---|---|
-| UDHR in Unicode (`unicode.org/udhr`: `index.xml` y `d/udhr_{f}.xml`, o el repositorio oficial si se ha mudado) | id de archivo, ISO 639-3, BCP 47, `stage`; artículos 1–30 (`para`, `listitem`; nunca títulos ni preámbulo) | 17.10 |
-| Unicode CLDR (`cldr-json`, `cldr-core/supplemental/territoryInfo.json` y `aliases.json`) | `languagePopulation`, población de cada territorio, `languageAlias` | Unicode License v3 |
-| Glottolog (`glottolog-cldf`, `cldf/languages.csv`, versión fijada) | ISO 639-3 → Glottocode, latitud, longitud, familia | CC BY 4.0 |
-| Natural Earth (`natural-earth-vector`, `geojson/ne_10m_admin_0_countries.geojson`, versión fijada) | geometrías de países | dominio público |
-| Noto (`notofonts` y `noto-cjk`, `unhinted/ttf/*-Regular.ttf` y `SubsetOTF`) | fuentes de origen (17.6.3) | SIL OFL 1.1 |
+| **Tatoeba** (`downloads.tatoeba.org/exports`): por idioma, `sentences_detailed`, `sentences_base`, `sentences_CC0`, `tags` y `user_languages`; global, `users_sentences.csv` (revisiones) | frases, autor, si son originales, etiquetas y revisiones de duda, nivel del autor, licencia | CC BY 2.0 FR; parte, CC0 1.0 (17.10) |
+| Unicode CLDR 49.0.0 (`territoryInfo.json`, `aliases.json`, `cldr-localenames-full` `es` y `en` `languages.json`) | población, lenguas y estatus oficial de cada territorio, alias, nombres de idioma | Unicode License v3 |
+| Glottolog (`glottolog-cldf`, `cldf/languages.csv`, v5.4) | ISO 639-3 → Glottocode, latitud, longitud, familia | CC BY 4.0 |
+| Natural Earth (v5.1.2, `ne_10m_admin_0_countries.geojson`) | geometrías de países | dominio público |
+| Noto (`notofonts` y `noto-cjk`) | fuentes de origen (17.6.3) | SIL OFL 1.1 |
+| UDHR in Unicode (**desactivada**, `FUENTE_UDHR = false`) | solo si hay permiso escrito de la ONU | — |
 
-**Descargas = datos no fiables** [D-331]: solo `https` a los dominios de la tabla; tamaño máximo por archivo (100 MB); se guardan en su carpeta, nunca se ejecutan ni se importan como código; se leen con lectores propios estrictos (XML mínimo para UDHR, JSON, CSV con comillas, GeoJSON) que rechazan lo inesperado; todo texto que acaba en HTML (página de revisión) se escapa; las fuentes solo se pasan a `subset-font`. Las peticiones van en serie con pausa de 200 ms y `User-Agent` genérico. Los tests nunca usan la red: usan miniaturas en `tests/fixtures/mensajes/`.
+Los exports semanales de Tatoeba no están fijados a una versión: `--descargar` baja lo que falta y el manifiesto guarda fecha y SHA-256 de cada archivo. Los exports oficiales ya excluyen las frases sin licencia declarada y las no aprobadas.
+
+**Descargas = datos no fiables** [D-331]: solo `https` a `raw.githubusercontent.com` y `downloads.tatoeba.org`; tamaño máximo por archivo (200 MB); se guardan en su carpeta, nunca se ejecutan ni se importan como código; se leen con lectores propios estrictos (bzip2 propio con comprobación de CRC, TSV, XML mínimo para UDHR, JSON, CSV con comillas, GeoJSON) que rechazan lo inesperado; todo texto que acaba en HTML (página de revisión) se escapa; las fuentes solo se pasan a `subset-font`. Las peticiones van en serie con pausa de 200 ms y `User-Agent` genérico. Los tests nunca usan la red: usan miniaturas en `tests/fixtures/mensajes/`.
 
 ### 17.5.2 `banco.json` (versión 1)
 
@@ -226,18 +236,21 @@ Carpeta **`privado/mensajes/`**, en `.gitignore` (nunca se sube; el usuario hace
 }
 ```
 
-- **Idioma** = ISO 639-3. **Grupo** (para no repetir) = su macrolengua ISO 639-3 si tiene (CLDR `languageAlias` con motivo `macrolanguage`; `cmn`, `yue` → `zho`; `quz`, `quy` → `que`), si no, él mismo [DP-161]. Varias traducciones UDHR del mismo ISO son el mismo idioma.
-- **Traducciones**: `stage ≥ 4` (completas y revisadas; el archivero comprueba la escala real de `index.xml` y registra el umbral). Con varias del mismo ISO, todas aportan fragmentos.
-- **Fragmentos** [D-335]: de cada artículo 1–30, cada serie de **frases completas** consecutivas (`Intl.Segmenter('und', {granularity: 'sentence'})`) dentro de un mismo `para`/`listitem` con 100–250 grafemas, NFC, sin saltos de línea y ≤ 1524 bytes [DP-170]. Para alfabetos sin signos de fin de frase (p. ej. tailandés), cortes en espacios. Cada carácter que no sea espacio debe estar en la fuente Noto del alfabeto (17.6.3); si no, el fragmento se descarta.
-- **Alfabeto**: el mayoritario entre las letras (`\p{Script=…}`); `Jpan`, `Kore`, `Hans`/`Hant` según el BCP 47.
-- **Nombre**: `Intl.DisplayNames([idioma], {type: 'language'})` sobre el código CLDR; si devuelve el propio código, el nombre de Glottolog (el mismo en los dos idiomas, marcado en la revisión). `ajustes.json` manda.
-- **Hablantes** = Σ (población del territorio × `populationPercent` / 100) en CLDR (con la macrolengua si el individual no tiene datos).
-- **Elegible** si: tiene zona (17.3), ≥ 3 fragmentos, nombre en inglés, fuente Noto disponible y no está `excluido`. Si no, `motivos` lo explica.
+El ejemplo anterior es el de la fuente UDHR. Con Tatoeba, el banco lleva `fuente_textos: "tatoeba"`, y cada idioma `frases` (número de frases utilizables), `sin_es`, `origen_paises` (`principal`, `materna`, `tabla`: `manual` o `cldr`), `fragmentos` `{id: "123+456", u: "tatoeba", art: nivel, frases: [{id, autor, cc0}], texto, grafemas, alfabeto}` y `corpus` (muestra de frases para los inventados).
+
+- **Idioma** = ISO 639-3 (los de Tatoeba). **Grupo** (para no repetir) = su macrolengua ISO 639-3 si tiene, si no él mismo [DP-161].
+- **Frase utilizable** [D-335]: aprobada y con licencia (export oficial), con autor, sin revisiones de usuarios negativas o dudosas (`users_sentences` −1 o 0) ni etiquetas de duda (`@change`, `@check`, `@needs native check`, `@delete`…); NFC; termina en signo de fin de frase (salvo en tailandés, lao, jemer, birmano y tibetano); no empieza en minúscula, número o signo; sin llaves, corchetes ni caracteres de control; sin rayas de separación, listas numeradas, paréntesis mal cerrados ni mayoría de mayúsculas (glosas); ≤ 250 grafemas; al menos el 80 % de sus letras en una escritura; cubierta por la fuente Noto; sin URL, correo, «Tatoeba», el nombre del idioma (inglés, español, autónimo y Glottolog) ni el de sus países (los de la zona y los de Glottolog; en inglés, español, el propio idioma y las lenguas oficiales de esos países; admitiendo desinencias); sin texto repetido.
+- **Nivel**: 1 original de autor nativo (`base = 0`, nivel 5 declarado); 2 original; 3 traducción de autor nativo; 4 traducción u origen desconocido. Manda el mejor nivel.
+- **Fragmentos**: una frase de 100–250 grafemas, o 2–3 frases **del mismo autor** y nivel unidas (con espacio; sin él en chino y japonés); solo si así no salen 20, también de autores distintos. **Ninguna frase entra en dos fragmentos.** Hasta 150 por idioma (basta para años sin repetir).
+- **Alfabeto**: el mayoritario de los fragmentos. En chino, `Hant` si la frase tiene formas tradicionales muy frecuentes (heurística); si no, `Hans`.
+- **Nombre**: `cldr-localenames` (es y en) sobre el código CLDR y, si no, sobre el ISO; el inglés solo como reserva del español (`sin_es`, señalado en la revisión); si no hay ninguno, el de Glottolog. `ajustes.json` manda.
+- **Hablantes** = Σ (población × `populationPercent` / 100) en CLDR, como antes (incluye segundas lenguas: solo sirve para la dificultad).
+- **Elegible** si: tiene zona (17.3), **≥ 20 frases utilizables** y ≥ 3 fragmentos, tiene nombre, hay fuente Noto, no es lengua construida ni antigua o clásica (`CONSTRUIDAS_TATOEBA`, `ANTIGUAS`) y no está `excluido`. Si no, `motivos` lo explica.
 - **Dificultad** [D-327, DP-162]: `puntos = H + A`, editable con `ajustes.json`:
   - H (hablantes): ≥ 100 M → 0; 20–100 M → 1; 2–20 M → 2; 0,2–2 M → 3; < 0,2 M → 4.
   - A (alfabeto): `Latn`, `Cyrl`, `Grek`, `Arab`, `Hebr`, `Hans`, `Hant`, `Jpan`, `Kore` → 0; `Deva`, `Beng`, `Thai`, `Geor`, `Armn`, `Ethi` → 1; los demás → 2.
   - fácil ≤ 1; media 2–3; difícil ≥ 4.
-- `--banco` reescribe todo menos `usos` (copia de seguridad previa en `banco.anterior.json` de la misma carpeta).
+- `--banco` reescribe todo menos `usos` (copia de seguridad previa en `banco.anterior.json`) y reescribe `privado/mensajes/corpus/{alfabeto}.txt`, **todas** las frases leídas de cada escritura, normalizadas, para comprobar los inventados.
 
 ---
 
@@ -300,16 +313,16 @@ Azar: `mulberry32` sembrado con `` `${semilla}|${n}|${paso}` `` (semilla de la p
 6. **Inventados** (17.7): alfabeto al azar entre los que tienen ≥ 1 grupo elegible (salvo CJK); sus idiomas de mezcla nunca son reales de ese mismo día.
 7. **Orden**: las 5 posiciones se barajan con el azar.
 
-Viabilidad (la imprime `--banco`): reales por ventana ≤ 300; con `P_F` fáciles, la fracción de días con fácil es `min(1, P_F / 60)`. Si los elegibles totales son < 180 grupos (3 × 60), `--banco` avisa de que habrá días con más inventados o con error.
+Viabilidad (la imprime `--banco`): reales por ventana ≤ 300; con `P_F` fáciles, la fracción de días con fácil es `min(1, P_F / 60)`. Si los elegibles totales son < 240 grupos (unos 4 reales × 60), `--banco` avisa de que habrá días con más inventados o con error.
 
 ---
 
 ## 17.7 Textos inventados [D-329]
 
-- **Modelo**: n-gramas de **grafemas** de orden 3 (`P(g | dos grafemas anteriores)`) entrenado con los textos UDHR completos (artículos 1–30) de **2 o 3 idiomas** (70 / 30 %) de **grupos distintos** del mismo alfabeto, con pesos iguales (cada corpus normalizado al mismo total). Se prefieren idiomas de la misma familia de Glottolog si hay ≥ 2 elegibles; si no, cualquiera del alfabeto. Marcas de inicio y fin de frase en el entrenamiento.
+- **Modelo**: n-gramas de **grafemas** de orden 3 (`P(g | dos grafemas anteriores)`) entrenado con frases de Tatoeba (hasta 2.000 utilizables por idioma y alfabeto) de **2 o 3 idiomas** (70 / 30 %) de **grupos distintos** del mismo alfabeto, con pesos iguales (cada corpus normalizado al mismo total). Se prefieren idiomas de la misma familia de Glottolog si hay ≥ 2 elegibles; si no, cualquiera del alfabeto. Marcas de inicio y fin de frase en el entrenamiento.
 - **Alfabetos con un solo grupo elegible** (p. ej. georgiano, armenio, tailandés si solo hay uno): el modelo se entrena **con ese único idioma** y la nota lo dice [DP-159]; el criterio de no coincidencia es el mismo (si no hay texto válido, ese alfabeto no tiene inventados y se avisa en `--banco`). CJK no tiene inventados.
 - **Generación**: empieza en inicio de frase, longitud objetivo sacada de las longitudes de los fragmentos reales del mismo alfabeto; termina en un fin de frase con 100–250 grafemas; si pasa de 250, se repite. Hasta 200 intentos por mezcla y hasta 5 mezclas; si no, el hueco cae en la relajación de 17.6.5.
-- **No coincide con ningún texto real** (criterio exacto): con `N(s)` = NFC + `toLocaleLowerCase('und')` + espacios seguidos → uno, y `G` = grafemas, **ninguna ventana de 20 grafemas consecutivos** (`VENTANA_COINCIDENCIA = 20`) de `G(N(T))` aparece en `G(N(R))` para ningún texto completo `R` del banco del mismo alfabeto (una ventana con letras de otro alfabeto no puede coincidir). Además `T` no es igual a ningún fragmento. Implementación con hashes de ventanas y confirmación exacta si hay coincidencia.
+- **No coincide con ningún texto real** (criterio exacto): con `N(s)` = NFC + `toLocaleLowerCase('und')` + espacios seguidos → uno, y `G` = grafemas, **ninguna ventana de 20 grafemas consecutivos** (`VENTANA_COINCIDENCIA = 20`) de `G(N(T))` aparece en `G(N(R))` para ninguna frase `R` de Tatoeba del mismo alfabeto, de ningún idioma (primero contra la muestra del banco y después contra `privado/mensajes/corpus/`, leído en trozos) (una ventana con letras de otro alfabeto no puede coincidir). Además `T` no es igual a ningún fragmento. Implementación con hashes de ventanas y confirmación exacta si hay coincidencia.
 - **Nota "cómo se inventó"** (sin mentir): nombra **exactamente** los idiomas mezclados (`m`), por su nombre en cada idioma. Plantillas [DP-169]:
   - en: "Invented text: a 3-gram model mixing {A} and {B}." / es: "Texto inventado: un modelo de 3-gramas que mezcla {A} y {B}." (con tres: "{A}, {B} and {C}" / "{A}, {B} y {C}"; con uno: "a 3-gram model imitating {A}." / "un modelo de 3-gramas que imita el {A}.").
   - Si todos son de la misma familia y está en la tabla manual `FAMILIAS` (`{glottocode: {en, es}}`): "Invented text imitating {familia} languages: …" / "Texto inventado que imita lenguas {familia}: …". Sin entrada en la tabla, sin frase de familia.
@@ -330,7 +343,7 @@ Viabilidad (la imprime `--banco`): reales por ventana ≤ 300; con `P_F` fácile
   6. Los nombres de idioma en inglés y en español son correctos.
   7. La mezcla de cada día (dificultades e inventados) es aceptable.
 - Por día: recuento (F/M/D, inventados) y aviso de huecos relajados.
-- Por mensaje: posición; texto con su fuente; **real/inventado**; idioma (nombres en/es, ISO, grupo); dificultad (auto y final, y el hueco); alfabeto; UDHR (`u`, artículo); **mapa** SVG equirectangular 720 × 360 con los países de la zona rellenos y los círculos (polígonos geodésicos de 64 puntos); lista de países (código y nombre con `Intl.DisplayNames`); avisos (macrolengua usada, territorios descartados, nombre sin traducir); en inventados, la mezcla y la nota en/es; fuente (familia y bytes).
+- Por mensaje: posición; texto con su fuente; **real/inventado**; idioma (nombres en/es, ISO, grupo); dificultad (auto y final, y el hueco); alfabeto; frases de Tatoeba (id, autor, licencia) y su calidad; **mapa** SVG equirectangular 720 × 360 con los países de la zona rellenos y los círculos (polígonos geodésicos de 64 puntos); lista de países (código y nombre con `Intl.DisplayNames`); avisos (macrolengua usada, territorios descartados, sin nombre en español); al principio, la lista de elegibles sin nombre en español; en inventados, la mezcla y la nota en/es; fuente (familia y bytes).
 
 ---
 
@@ -356,7 +369,8 @@ Avisos: días sin fácil o sin difícil; mapa de más de 600 KB.
 ## 17.10 Créditos y licencias [D-333]
 
 - `herramientas/creditos.mjs` gana la constante `FUENTES_MENSAJES` (nombre, licencia, URL, atribución exacta) y Noto en `TIPOGRAFIAS` (`SIL Open Font License 1.1`, `fonts/OFL-noto.txt`). La sección se **publica en la fase 2**, cuando el cronista escriba sus textos (`creditos.mensajes`, `creditos.mensajes_intro`) y antes del lanzamiento [DP-167]. En la fase 1 solo se prepara y se prueba.
-- Atribuciones mínimas: UDHR in Unicode (y OHCHR como origen de las traducciones); Unicode CLDR (Unicode License v3); Glottolog (cita de la versión usada, CC BY 4.0, con "coordenadas usadas para zonas de 250 km"); Natural Earth (dominio público, "Made with Natural Earth"); Noto (OFL 1.1).
+- **Tatoeba** (condiciones de uso, sección 6, y CC BY 2.0 FR): hay que citar al autor de cada frase, enlazar la licencia e indicar los cambios (frases unidas; espacios y forma Unicode normalizados); la licencia permite uso comercial. Las frases CC0 1.0 no exigen atribución, pero se citan igual. `creditos.mjs` prepara `frasesDeFichas` (id, autor, licencia y enlace de cada frase publicada).
+- Atribuciones mínimas: Unicode CLDR (Unicode License v3); Glottolog (cita de la versión usada, CC BY 4.0, con "coordenadas usadas para zonas de 250 km"); Natural Earth (dominio público, "Made with Natural Earth"); Noto (OFL 1.1).
 - **El archivero comprueba en la web** y lo deja en su informe:
   1. UDHR in Unicode: términos de uso del sitio/repositorio y de OHCHR sobre reproducir las traducciones; notas de origen por traducción en `index.xml` o en cada XML (si alguna traducción tiene restricciones, se excluye).
   2. CLDR: licencia vigente (Unicode License v3) y si exige el aviso en lo publicado (solo publicamos datos derivados).

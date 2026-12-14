@@ -50,6 +50,7 @@ function ultimoUso(usos, n, simetrico) {
 const usosDeFragmentos = (usos) => usos.reduce((m, u) => (u.fragmento ? m.set(u.fragmento, (m.get(u.fragmento) ?? 0) + 1) : m), new Map());
 
 // Fragmento: traducción al azar; artículo al azar entre los que tienen fragmentos menos usados; fragmento al azar en él.
+// Con Tatoeba, `art` es el nivel del fragmento (1 = original de autor nativo) y manda el mejor entre los menos usados.
 function elegirFragmento(idioma, usados, azar) {
   const traducciones = [...new Set(idioma.fragmentos.map((f) => f.u))].sort();
   const u = elegir(traducciones, azar);
@@ -57,7 +58,8 @@ function elegirFragmento(idioma, usados, azar) {
   const veces = (f) => usados.get(f.id) ?? 0;
   const minimo = Math.min(...propios.map(veces));
   const libres = propios.filter((f) => veces(f) === minimo);
-  const art = elegir([...new Set(libres.map((f) => f.art))].sort((a, b) => a - b), azar);
+  const articulos = [...new Set(libres.map((f) => f.art))].sort((a, b) => a - b);
+  const art = u === 'tatoeba' ? articulos[0] : elegir(articulos, azar);
   return elegir(
     libres.filter((f) => f.art === art),
     azar
@@ -84,12 +86,10 @@ export function elegirReal(banco, dificultad, { usos, n, ocupados, simetrico = f
 
 export function mensajeReal(banco, { iso, fragmento }, hueco, relajado = false) {
   const idioma = banco.idiomas[iso];
+  // Versión 2 (Tatoeba): `s` = [[id, autor, 1 si es CC0]] de cada frase. Versión 1 (UDHR): traducción y artículo.
+  const origen = fragmento.frases ? { v: 2, t: 0, i: iso, s: fragmento.frases.map((f) => [f.id, f.autor, f.cc0 ? 1 : 0]) } : { v: 1, t: 0, i: iso, u: fragmento.u, art: fragmento.art };
   const ficha = {
-    v: 1,
-    t: 0,
-    i: iso,
-    u: fragmento.u,
-    art: fragmento.art,
+    ...origen,
     l: { en: idioma.nombre.en, es: idioma.nombre.es },
     a: fragmento.alfabeto,
     p: [...idioma.paises],
@@ -107,7 +107,8 @@ export function mensajeInventado(banco, generador, { semilla, vetados }) {
   for (const alfabeto of barajar(generador.alfabetos(), azar)) {
     const r = generador.generar({ alfabeto, semilla, vetados });
     if (r === null) continue;
-    const ficha = { v: 1, t: 1, i: null, u: null, art: null, l: null, a: alfabeto, p: [], c: [], x: notaInventado(banco, r.mezcla), m: r.mezcla };
+    const comun = { l: null, a: alfabeto, p: [], c: [], x: notaInventado(banco, r.mezcla), m: r.mezcla };
+    const ficha = banco.fuente_textos === 'tatoeba' ? { v: 2, t: 1, i: null, s: null, ...comun } : { v: 1, t: 1, i: null, u: null, art: null, ...comun };
     if (!fichaMensajeValida(ficha)) continue;
     return { t: 1, idioma: null, grupo: null, dificultad: null, hueco: 'I', relajado: false, mezcla: r.mezcla, semilla: r.semilla, alfabeto, texto: r.texto, ficha };
   }

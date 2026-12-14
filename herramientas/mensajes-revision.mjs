@@ -83,17 +83,28 @@ const nombrePais = (c) => {
 
 const fila = (nombre, valor) => `<dt>${nombre}</dt><dd>${valor}</dd>`;
 
+const NIVEL = { 1: 'originales de autor nativo', 2: 'originales', 3: 'traducción de autor nativo', 4: 'traducción u origen desconocido' };
+
+// Ids y autores de las frases de Tatoeba (ficha v2) o traducción y artículo de la UDHR (v1).
+function origenHtml(m) {
+  if (!m.ficha.s) return fila('UDHR', `${escapar(m.ficha.u)}, artículo ${m.ficha.art}`);
+  const frases = m.ficha.s.map(([id, autor, cc0]) => `#${id} de ${escapar(autor)} (${cc0 ? 'CC0 1.0' : 'CC BY 2.0 FR'})`).join('; ');
+  return fila('Tatoeba', frases);
+}
+
 function mensajeHtml(m, n, i, banco, paises) {
   const familia = `m-${n}-${i}`;
   const texto = `<p class="texto" dir="auto" style="font-family:'${familia}', sans-serif">${escapar(m.texto)}</p>`;
+  const nivel = m.ficha.s ? banco.idiomas[m.idioma]?.fragmentos.find((f) => f.id === m.fragmento)?.art : undefined;
   const comun = [fila('Alfabeto', escapar(m.ficha.a)), fila('Fuente', `${escapar(m.fuente.familia)}, ${m.fuente.bytes.toLocaleString('es-ES')} bytes`)];
   let cuerpo;
   if (m.t === 0) {
     const idioma = banco.idiomas[m.idioma];
     cuerpo = `<dl>
-${fila('Idioma', `${escapar(m.ficha.l.es)} / ${escapar(m.ficha.l.en)} (ISO ${escapar(m.idioma)}, grupo ${escapar(m.grupo)})`)}
+${fila('Idioma', `${escapar(m.ficha.l.es)} / ${escapar(m.ficha.l.en)} (ISO ${escapar(m.idioma)}, grupo ${escapar(m.grupo)})${idioma?.sin_es ? ' <strong class="aviso">(sin nombre en español)</strong>' : ''}`)}
 ${fila('Dificultad', `${DIFICULTAD[m.dificultad]} (automática: ${DIFICULTAD[idioma?.dificultad_auto] ?? '?'}); hueco ${HUECO[m.hueco]}${m.relajado ? ' <strong>(relajado)</strong>' : ''}`)}
-${fila('UDHR', `${escapar(m.ficha.u)}, artículo ${m.ficha.art}`)}
+${origenHtml(m)}
+${nivel ? fila('Calidad', NIVEL[nivel]) : ''}
 ${comun.join('\n')}
 ${fila('Países', m.ficha.p.length ? m.ficha.p.map((c) => `${c} ${escapar(nombrePais(c))}`).join(', ') : 'ninguno')}
 ${fila('Círculos', m.ficha.c.length ? m.ficha.c.map(([lat, lon, r]) => `${lat}, ${lon} (${r} km)`).join('; ') : 'ninguno')}
@@ -120,6 +131,13 @@ export function recuentoDia(mensajes) {
   const letras = reales.map((m) => ({ facil: 'F', media: 'M', dificil: 'D' })[m.dificultad]).sort((a, b) => 'FMD'.indexOf(a) - 'FMD'.indexOf(b));
   const k = mensajes.length - reales.length;
   return `${reales.length} reales (${letras.join(', ')}) y ${k} ${k === 1 ? 'inventado' : 'inventados'}`;
+}
+
+// Idiomas elegibles que no tienen nombre en español, para que el usuario los nombre en ajustes.json.
+function avisoSinEs(propuesta, banco) {
+  const sin = Object.entries(banco.idiomas).filter(([, i]) => i.elegible && i.sin_es);
+  if (sin.length === 0) return '';
+  return `<p class="aviso">Elegibles sin nombre en español (${sin.length}): ${sin.map(([iso, i]) => `${escapar(i.nombre.en)} (${escapar(iso)})`).join(', ')}.</p>`;
 }
 
 // `leerFuente(id)` devuelve el WOFF2 de la propuesta.
@@ -176,7 +194,8 @@ ${defs}
 <ol>
 ${LISTA_REVISION_MENSAJES.map((x) => `<li>${escapar(x)}</li>`).join('\n')}
 </ol>
-<p>Países en rojo: se habla el idioma (20 % o más, según CLDR). Círculo azul: alrededor de las coordenadas de Glottolog.</p>
+<p>Países en rojo: el idioma es la lengua oficial principal (CLDR) o la lengua materna de al menos el 20 % (tabla manual en las lenguas francas; CLDR en las demás). Círculo azul: alrededor de las coordenadas de Glottolog.</p>
+${avisoSinEs(propuesta, banco)}
 ${ejemplo ? '' : '<p>Si todo se cumple: <code>npm run mensajes -- --revisado</code>. Para cambiar un mensaje: <code>npm run mensajes -- --descartar=N.P</code>.</p>'}
 ${dias}
 </body>

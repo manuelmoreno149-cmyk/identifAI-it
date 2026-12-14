@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
-export const DOMINIOS = Object.freeze(['raw.githubusercontent.com']);
-export const TAMANO_MAXIMO = 100 * 1024 * 1024;
+export const DOMINIOS = Object.freeze(['raw.githubusercontent.com', 'downloads.tatoeba.org']);
+export const TAMANO_MAXIMO = 200 * 1024 * 1024;
 export const PAUSA_MS = 200;
 export const AGENTE = 'mensajes-fetch/1.0';
 
@@ -39,6 +39,8 @@ export const ARCHIVOS_FIJOS = Object.freeze({
   'cldr/territoryInfo.json': `${BASES.cldr}/cldr-json/cldr-core/supplemental/territoryInfo.json`,
   'cldr/aliases.json': `${BASES.cldr}/cldr-json/cldr-core/supplemental/aliases.json`,
   'cldr/LICENSE': `${BASES.cldr}/LICENSE`,
+  'cldr/languages_es.json': `${BASES.cldr}/cldr-json/cldr-localenames-full/main/es/languages.json`,
+  'cldr/languages_en.json': `${BASES.cldr}/cldr-json/cldr-localenames-full/main/en/languages.json`,
   'glottolog/languages.csv': `${BASES.glottolog}/cldf/languages.csv`,
   'glottolog/LICENSE': `${BASES.glottolog}/LICENSE`,
   'naturalearth/ne_10m_admin_0_countries.geojson': `${BASES.naturalEarth}/geojson/ne_10m_admin_0_countries.geojson`,
@@ -326,7 +328,7 @@ export function leerCsv(texto) {
   });
 }
 
-// languages.csv de Glottolog -> Map iso -> {glottocode, nombre, lat, lon, familia}
+// languages.csv de Glottolog -> Map iso -> {glottocode, nombre, lat, lon, familia, paises}
 export function leerGlottolog(texto) {
   const filas = leerCsv(texto);
   for (const campo of ['ID', 'Name', 'Latitude', 'Longitude', 'ISO639P3code', 'Level', 'Family_ID']) {
@@ -348,6 +350,9 @@ export function leerGlottolog(texto) {
       lat: coordenadas ? lat : null,
       lon: coordenadas ? lon : null,
       familia: /^[a-z0-9]{8}$/.test(f.Family_ID) ? f.Family_ID : null,
+      paises: String(f.Countries ?? '')
+        .split(';')
+        .filter((c) => /^[A-Z]{2}$/.test(c)),
       lengua: f.Level === 'language'
     });
   }
@@ -366,7 +371,8 @@ export function leerJson(texto, nombre = 'JSON') {
   }
 }
 
-// territoryInfo.json -> Map territorio -> {poblacion, lenguas: Map(codigoCLDR -> porcentaje)}
+// territoryInfo.json -> Map territorio -> {poblacion, lenguas: Map(codigoCLDR -> porcentaje), oficiales: Set(codigoCLDR)}
+// (officialStatus official o de_facto_official). CLDR no distingue lengua materna de segunda lengua.
 export function leerTerritorios(texto) {
   const info = leerJson(texto, 'territoryInfo.json')?.supplemental?.territoryInfo;
   if (!esObjeto(info)) throw new Error('territoryInfo.json: estructura no reconocida.');
@@ -375,11 +381,13 @@ export function leerTerritorios(texto) {
     const poblacion = Number(d?._population);
     if (!/^[A-Z]{2}$/.test(territorio) || !Number.isFinite(poblacion)) continue;
     const lenguas = new Map();
+    const oficiales = new Set();
     for (const [codigo, l] of Object.entries(d.languagePopulation ?? {})) {
       const pct = Number(l?._populationPercent);
       if (Number.isFinite(pct)) lenguas.set(codigo, pct);
+      if (l?._officialStatus === 'official' || l?._officialStatus === 'de_facto_official') oficiales.add(codigo);
     }
-    salida.set(territorio, { poblacion, lenguas });
+    salida.set(territorio, { poblacion, lenguas, oficiales });
   }
   if (salida.size === 0) throw new Error('territoryInfo.json: sin territorios.');
   return salida;
@@ -394,6 +402,13 @@ export function leerAlias(texto) {
       .filter(([, v]) => typeof v?._replacement === 'string')
       .map(([k, v]) => [k, { destino: v._replacement, motivo: String(v._reason ?? '') }])
   );
+}
+
+// cldr-localenames: languages.json de un idioma -> Map codigo -> nombre (sin las variantes -alt-).
+export function leerNombresCldr(texto, idioma) {
+  const nombres = leerJson(texto, `languages_${idioma}.json`)?.main?.[idioma]?.localeDisplayNames?.languages;
+  if (!esObjeto(nombres)) throw new Error(`languages_${idioma}.json: estructura no reconocida.`);
+  return new Map(Object.entries(nombres).filter(([k, v]) => !k.includes('-alt-') && typeof v === 'string' && v !== ''));
 }
 
 // GeoJSON de países -> [{propiedades, poligonos}] (poligonos: listas de anillos [lon, lat]).

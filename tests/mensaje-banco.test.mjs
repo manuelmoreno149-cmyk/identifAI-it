@@ -81,14 +81,15 @@ test('505 solo coordenadas, sin nada, y macrolengua de respaldo marcada', () => 
   assert.deepEqual([b.idiomas.xaa.paises, b.idiomas.xaa.circulos.length, b.idiomas.xaa.elegible], [[], 1, true]);
   assert.equal(b.idiomas.xab.elegible, false);
   assert.ok(b.idiomas.xab.motivos.includes(MOTIVOS.zona));
-  // quy no está en CLDR: se usa quechua (qu), y queda marcado; conserva su propio nombre.
-  assert.deepEqual(b.idiomas.quy.paises, ['PE']);
+  // quy no está en CLDR: se usan los hablantes del quechua (qu), queda marcado y sin países; conserva su nombre.
+  assert.deepEqual(b.idiomas.quy.paises, []);
   assert.equal(b.idiomas.quy.cldr, 'qu');
   assert.equal(b.idiomas.quy.grupo, 'que');
   assert.match(b.idiomas.quy.avisos.join(' '), /macrolengua "qu"/);
   assert.notEqual(b.idiomas.quy.nombre.es, 'quechua');
   const arabe = datosCldr('arb', { territorios: new Map([['EG', { poblacion: 1e8, lenguas: new Map([['ar', 100]]) }]]), alias: ALIAS });
-  assert.deepEqual([arabe.codigo, arabe.macrolengua, arabe.paises, arabe.hablantes], ['ar', true, ['EG'], 1e8]);
+  assert.deepEqual([arabe.codigo, arabe.macrolengua, arabe.hablantes, arabe.origen.tabla], ['ar', true, 1e8, 'manual']);
+  assert.ok(arabe.paises.includes('EG'));
   assert.equal(codigoNombre('arb', ALIAS), 'ar');
   assert.equal(codigoNombre('cnr', ALIAS), 'cnr');
   assert.equal(codigoNombre('lit', ALIAS), 'lt');

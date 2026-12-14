@@ -25,13 +25,39 @@ export const TIPOGRAFIAS = [
 // existan sus textos (creditos.mensajes, creditos.mensajes_intro) y fonts/OFL-noto.txt [DP-167].
 export const TIPOGRAFIA_MENSAJES = Object.freeze({ familia: 'Noto', licencia: 'SIL Open Font License 1.1', archivo: 'fonts/OFL-noto.txt' });
 
+// Créditos de las frases que han salido publicadas: id, autor y licencia de cada una, sacados de las fichas (v2).
+// Preparado para la fase 2; la página no lo usa todavía.
+export function frasesDeFichas(fichas) {
+  const vistas = new Map();
+  for (const f of fichas) {
+    for (const [id, autor, cc0] of f?.s ?? []) {
+      vistas.set(id, {
+        id,
+        autor,
+        licencia: cc0 ? 'CC0 1.0' : 'CC BY 2.0 FR',
+        url: `https://tatoeba.org/en/sentences/show/${id}`,
+        licenciaUrl: cc0 ? 'https://creativecommons.org/publicdomain/zero/1.0/' : 'https://creativecommons.org/licenses/by/2.0/fr/'
+      });
+    }
+  }
+  return [...vistas.values()].sort((a, b) => a.id - b.id);
+}
+
+// La UDHR está desactivada (FUENTE_UDHR en mensajes-banco) hasta tener permiso escrito de la ONU.
+export const CREDITO_UDHR = Object.freeze({
+  nombre: 'UDHR in Unicode / OHCHR',
+  licencia: 'OHCHR: reproduction with a link to the source',
+  url: 'https://www.ohchr.org/en/human-rights/universal-declaration/universal-declaration-human-rights/about-universal-declaration-human-rights-translation-project',
+  atribucion: 'Universal Declaration of Human Rights translations: Office of the United Nations High Commissioner for Human Rights (OHCHR), in the XML edition of the UDHR in Unicode project.'
+});
+
 export const FUENTES_MENSAJES = Object.freeze(
   [
     {
-      nombre: 'UDHR in Unicode / OHCHR',
-      licencia: 'OHCHR: reproduction with a link to the source',
-      url: 'https://www.ohchr.org/en/human-rights/universal-declaration/universal-declaration-human-rights/about-universal-declaration-human-rights-translation-project',
-      atribucion: 'Universal Declaration of Human Rights translations: Office of the United Nations High Commissioner for Human Rights (OHCHR), in the XML edition of the UDHR in Unicode project.'
+      nombre: 'Tatoeba',
+      licencia: 'CC BY 2.0 FR; some sentences CC0 1.0',
+      url: 'https://tatoeba.org',
+      atribucion: 'Sentences from Tatoeba (https://tatoeba.org) by their authors, CC BY 2.0 FR (https://creativecommons.org/licenses/by/2.0/fr/) unless marked CC0 1.0. Changes: some messages join two or three sentences; spacing and Unicode form normalised. Invented texts are generated from a statistical model of Tatoeba sentences.'
     },
     {
       nombre: 'Unicode CLDR',

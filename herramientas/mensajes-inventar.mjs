@@ -3,6 +3,7 @@
 // repite 20 grafemas seguidos de ningún texto real del banco.
 import { contarGrafemas, textoMensajeValido } from '../js/mensaje.js';
 import { frases, sinSignos, CJK, elegibles, FIN_COMPLETO, FIN_CORTADO } from './mensajes-banco.mjs';
+import { parentesisEnOrden } from './mensajes-texto.mjs';
 import { azarDe, elegir, semillaDe } from './mensajes-azar.mjs';
 
 export const VENTANA_COINCIDENCIA = 20;
@@ -61,7 +62,7 @@ function grafemasLargo(texto) {
   return salida;
 }
 
-function* ventanas(texto) {
+export function* ventanas(texto) {
   const g = grafemasLargo(normalizar(texto));
   for (let k = 0; k + VENTANA_COINCIDENCIA <= g.length; k++) yield g.slice(k, k + VENTANA_COINCIDENCIA).join('');
 }
@@ -159,7 +160,7 @@ function intento(modelo, objetivo, azar) {
 const PAREJAS = [['(', ')'], ['[', ']'], ['«', '»'], ['“', '”']];
 export function bienFormado(texto) {
   if (/^[\p{P}\p{M}\p{Z}ๆฯໆ]/u.test(texto) && !/^[¿¡«“("']/.test(texto)) return false;
-  if (PAREJAS.some(([a, b]) => texto.split(a).length !== texto.split(b).length)) return false;
+  if (PAREJAS.some(([a, b]) => texto.split(a).length !== texto.split(b).length) || !parentesisEnOrden(texto)) return false;
   if (/[\p{Cc}\uFFFD{}<>_*|]/u.test(texto)) return false;
   return (texto.split('"').length - 1) % 2 === 0;
 }
@@ -202,7 +203,8 @@ export function crearGenerador(banco, fuentes = { cubre: () => true }) {
     for (let k = 0; k < INTENTOS; k++) {
       const texto = intento(modelo, elegir(cacheLongitudes.get(alfabeto), azar), azar);
       if (texto === null || !textoMensajeValido(texto) || !bienFormado(texto) || !finalCreible(texto, modelo.porEspacios) || !fuentes.cubre(alfabeto, texto)) continue;
-      if (indiceDe(alfabeto).coincide(texto)) continue;
+      // Primero la muestra del banco (rápida) y después todas las frases del alfabeto, si se han dado.
+      if (indiceDe(alfabeto).coincide(texto) || fuentes.existe?.(alfabeto, [...ventanas(texto)])) continue;
       return texto;
     }
     return null;
