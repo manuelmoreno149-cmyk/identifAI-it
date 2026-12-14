@@ -21,6 +21,45 @@ export const TIPOGRAFIAS = [
   { familia: 'Special Elite', licencia: 'Apache License 2.0', archivo: 'fonts/LICENSE-special-elite.txt' }
 ];
 
+// Mensaje interceptado (spec 17.10): preparado y SIN publicar. La página de créditos no lo usa hasta la fase 2, cuando
+// existan sus textos (creditos.mensajes, creditos.mensajes_intro) y fonts/OFL-noto.txt [DP-167].
+export const TIPOGRAFIA_MENSAJES = Object.freeze({ familia: 'Noto', licencia: 'SIL Open Font License 1.1', archivo: 'fonts/OFL-noto.txt' });
+
+export const FUENTES_MENSAJES = Object.freeze(
+  [
+    {
+      nombre: 'UDHR in Unicode / OHCHR',
+      licencia: 'OHCHR: reproduction with a link to the source',
+      url: 'https://www.ohchr.org/en/human-rights/universal-declaration/universal-declaration-human-rights/about-universal-declaration-human-rights-translation-project',
+      atribucion: 'Universal Declaration of Human Rights translations: Office of the United Nations High Commissioner for Human Rights (OHCHR), in the XML edition of the UDHR in Unicode project.'
+    },
+    {
+      nombre: 'Unicode CLDR',
+      licencia: 'Unicode License v3',
+      url: 'https://www.unicode.org/license.txt',
+      atribucion: 'Unicode CLDR data: Copyright © Unicode, Inc. Distributed under the Unicode License v3.'
+    },
+    {
+      nombre: 'Glottolog 5.4',
+      licencia: 'CC BY 4.0',
+      url: 'https://glottolog.org',
+      atribucion: 'Hammarström, Harald & Forkel, Robert & Haspelmath, Martin & Bank, Sebastian. 2026. Glottolog 5.4. Leipzig: Max Planck Institute for Evolutionary Anthropology. (Available online at https://glottolog.org). CC BY 4.0. Coordinates used to draw 250 km zones.'
+    },
+    {
+      nombre: 'Natural Earth',
+      licencia: 'Public domain',
+      url: 'https://www.naturalearthdata.com/about/terms-of-use/',
+      atribucion: 'Made with Natural Earth.'
+    },
+    {
+      nombre: 'Noto',
+      licencia: 'SIL Open Font License 1.1',
+      url: 'https://openfontlicense.org',
+      atribucion: 'Noto fonts: Copyright 2022 The Noto Project Authors; Noto CJK: © 2014-2021 Adobe. SIL Open Font License 1.1.'
+    }
+  ].map((f) => Object.freeze(f))
+);
+
 // Página de créditos de cada idioma [10.10]: creditos.html y creditos.es.html ya solo redirigen (los escribe paginas.mjs).
 export const ARCHIVOS_CREDITOS = ARCHIVOS_CREDITOS_PAGINA;
 
