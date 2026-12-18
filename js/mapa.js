@@ -133,6 +133,36 @@ export function encuadrar(vista, caja, margen = 0.15) {
   return acotarVista({ ...vista, zoom, cx: (caja.xmin + caja.xmax) / 2, cy: (caja.ymin + caja.ymax) / 2 });
 }
 
+// Área del mapa libre de los botones de zoom. `reservado` es el rectángulo {x0, y0, x1, y1} (px del mapa) que ocupan,
+// ya con su margen de seguridad. Si es más ancho que alto (fila) se excluye la franja de arriba; si no, la de la derecha.
+export function areaLibre(ancho, alto, reservado) {
+  const todo = { x0: 0, y0: 0, x1: ancho, y1: alto };
+  if (!reservado) return todo;
+  const w = reservado.x1 - reservado.x0;
+  const h = reservado.y1 - reservado.y0;
+  if (!(w > 0 && h > 0)) return todo;
+  const area = w >= h ? { ...todo, y0: Math.min(alto * 0.5, Math.max(0, reservado.y1)) } : { ...todo, x1: Math.max(ancho * 0.5, Math.min(ancho, reservado.x0)) };
+  return area;
+}
+
+// Como encuadrar, pero dentro de un área de pantalla (la caja con su margen cabe en el área).
+export function encuadrarEnArea(vista, caja, area, margen = 0.15) {
+  const ancho = (caja.xmax - caja.xmin) * (1 + 2 * margen);
+  const alto = (caja.ymax - caja.ymin) * (1 + 2 * margen);
+  const aw = area.x1 - area.x0;
+  const ah = area.y1 - area.y0;
+  const zx = ancho > 0 ? aw / (vista.escala0 * ancho) : Infinity;
+  const zy = alto > 0 ? ah / (vista.escala0 * alto) : Infinity;
+  const zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, Math.min(zx, zy)));
+  const s = vista.escala0 * zoom;
+  const ccx = (caja.xmin + caja.xmax) / 2;
+  const ccy = (caja.ymin + caja.ymax) / 2;
+  // El centro de la caja debe caer en el centro del área: el de la vista se desplaza la diferencia.
+  const cx = ccx - ((area.x0 + area.x1) / 2 - vista.ancho / 2) / s;
+  const cy = ccy + ((area.y0 + area.y1) / 2 - vista.alto / 2) / s;
+  return acotarVista({ ...vista, zoom, cx, cy });
+}
+
 // Caja proyectada de una lista de {lat, lon}; null si está vacía.
 export function cajaDePuntos(puntos) {
   if (!Array.isArray(puntos) || puntos.length === 0) return null;
@@ -622,7 +652,16 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     if (!caja) return null;
     const cruza = puntos.some((p) => p.lon < -180 || p.lon > 180);
     if (cruza || caja.xmax - caja.xmin > 0.7 * 2 * X_MAX) return { ...vistaInicial(vista.ancho, vista.alto), escala0: vista.escala0 };
-    return encuadrar(vista, caja, 0.15);
+    return encuadrarEnArea(vista, caja, areaDeZoom(), 0.15);
+  }
+
+  // Rectángulo de los botones de zoom (con 8 px de seguridad) respecto al mapa; null si no se ven.
+  function areaDeZoom() {
+    const zoom = contenedor.querySelector('#mensaje-zoom');
+    const r = zoom?.getBoundingClientRect?.();
+    const c = contenedor.getBoundingClientRect();
+    if (!r || !r.width || !r.height) return areaLibre(vista.ancho, vista.alto, null);
+    return areaLibre(vista.ancho, vista.alto, { x0: r.left - c.left - 8, y0: r.top - c.top - 8, x1: r.right - c.left + 8, y1: r.bottom - c.top + 8 });
   }
 
   return {

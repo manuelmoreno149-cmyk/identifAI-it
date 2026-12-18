@@ -17,7 +17,9 @@ import {
   encuadrar,
   cajaDePuntos,
   pasoTeclado,
-  interpolarVista
+  interpolarVista,
+  areaLibre,
+  encuadrarEnArea
 } from '../js/mapa.js';
 
 const cerca = (valor, esperado, tolerancia) => assert.ok(Math.abs(valor - esperado) <= tolerancia, `${valor} no está a ${tolerancia} de ${esperado}`);
@@ -147,4 +149,30 @@ test('527 encuadrar, cajaDePuntos, pasoTeclado e interpolarVista', () => {
   const mitad = interpolarVista(v, b, 0.5);
   cerca(mitad.zoom, Math.sqrt(8), 1e-12);
   cerca(mitad.cx, 0.5, 1e-12);
+});
+
+test('528 encuadrarEnArea deja la caja fuera de los botones de zoom (fila arriba y columna a la derecha)', () => {
+  const casos = [
+    { ancho: 340, alto: 300, reservado: { x0: 340 - 102 - 8, y0: 0, x1: 340, y1: 60 } }, // fila (móvil)
+    { ancho: 900, alto: 520, reservado: { x0: 900 - 60, y0: 0, x1: 900, y1: 110 } } // columna (escritorio)
+  ];
+  const cajas = [
+    cajaDePuntos([{ lat: 40, lon: -4 }, { lat: 41, lon: -3 }]),
+    cajaDePuntos([{ lat: 60, lon: 100 }, { lat: 62, lon: 110 }]),
+    cajaDePuntos([{ lat: -20, lon: 40 }, { lat: 5, lon: 70 }])
+  ];
+  for (const { ancho, alto, reservado } of casos) {
+    const v = vistaInicial(ancho, alto);
+    const area = areaLibre(ancho, alto, reservado);
+    for (const caja of cajas) {
+      const e = encuadrarEnArea(v, caja, area, 0.15);
+      for (const [x, y] of [[caja.xmin, caja.ymin], [caja.xmax, caja.ymax], [caja.xmin, caja.ymax], [caja.xmax, caja.ymin]]) {
+        const { px, py } = aPantalla(e, { x, y });
+        const dentroReservado = px >= reservado.x0 && px <= reservado.x1 && py >= reservado.y0 && py <= reservado.y1;
+        assert.equal(dentroReservado, false, 'una esquina de la caja cae bajo los botones');
+        assert.ok(px >= -0.5 && px <= ancho + 0.5 && py >= -0.5 && py <= alto + 0.5);
+      }
+    }
+  }
+  assert.deepEqual(areaLibre(300, 200, null), { x0: 0, y0: 0, x1: 300, y1: 200 });
 });
