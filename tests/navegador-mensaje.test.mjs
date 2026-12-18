@@ -1030,3 +1030,149 @@ test('textos de 250 grafemas (latino, CJK, árabe, devanagari) a 360x640 y 640x3
     }
   }
 });
+
+// ---- 548: zoom y gestos; 553: medianoche ----
+const botonZoom = (page, accion) => page.evaluate((a) => document.querySelector(`#mensaje-zoom [data-accion="${a}"]`).disabled, accion);
+const rectChincheta = (page) =>
+  page.evaluate(() => {
+    const r = document.getElementById('mensaje-chincheta').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, oculta: document.getElementById('mensaje-chincheta').hidden };
+  });
+const centroMapa = (page) =>
+  page.evaluate(() => {
+    const r = document.getElementById('mensaje-lienzo').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+
+test('548 zoom y gestos: botones en 1 y 24, rueda, arrastre de la vista y de la chincheta, pellizco', { skip: saltar, timeout: 200000 }, async () => {
+  for (const [motor, nav] of MOTORES()) {
+    const page = await pagina(nav, { ancho: 1280, alto: 720, idioma: 'en', tactil: motor === 'chromium' });
+    try {
+      await abrirPartida(page);
+      // Botones: − desactivado en 1; + desactivado en 24 y − activo; vuelta.
+      assert.equal(await botonZoom(page, 'mensaje-alejar'), true, `${motor}: − desactivado en zoom 1`);
+      assert.equal(await botonZoom(page, 'mensaje-acercar'), false);
+      for (let i = 0; i < 6; i++) {
+        if (await botonZoom(page, 'mensaje-acercar')) break;
+        await page.click('#mensaje-zoom [data-accion="mensaje-acercar"]');
+        await page.waitForTimeout(420);
+      }
+      assert.equal(await botonZoom(page, 'mensaje-acercar'), true, `${motor}: + desactivado en zoom 24`);
+      assert.equal(await botonZoom(page, 'mensaje-alejar'), false);
+      for (let i = 0; i < 8; i++) {
+        if (await botonZoom(page, 'mensaje-alejar')) break;
+        await page.click('#mensaje-zoom [data-accion="mensaje-alejar"]');
+        await page.waitForTimeout(420);
+      }
+      assert.equal(await botonZoom(page, 'mensaje-alejar'), true, `${motor}: − desactivado otra vez en zoom 1`);
+      // Rueda: acerca y aleja.
+      const c = await centroMapa(page);
+      await page.mouse.move(c.x, c.y);
+      await page.mouse.wheel(0, -400);
+      await page.waitForFunction(() => !document.querySelector('#mensaje-zoom [data-accion="mensaje-alejar"]').disabled, null, { timeout: 5000 });
+      await page.mouse.wheel(0, 4000);
+      await page.waitForFunction(() => document.querySelector('#mensaje-zoom [data-accion="mensaje-alejar"]').disabled, null, { timeout: 5000 });
+      // Arrastre de la vista (con zoom > 1) y de la chincheta.
+      await clavar(page, 0, 0);
+      await page.click('#mensaje-zoom [data-accion="mensaje-acercar"]');
+      await page.click('#mensaje-zoom [data-accion="mensaje-acercar"]');
+      await page.waitForTimeout(600);
+      const antes = await rectChincheta(page);
+      await page.mouse.move(antes.x + 140, antes.y + 70);
+      await page.mouse.down();
+      await page.mouse.move(antes.x + 170, antes.y + 70, { steps: 4 });
+      await page.mouse.move(antes.x + 200, antes.y + 70, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(150);
+      const tras = await rectChincheta(page);
+      assert.ok(Math.abs(tras.x - antes.x - 60) < 12 && Math.abs(tras.y - antes.y) < 6, `${motor}: arrastrar la vista mueve el mapa (${JSON.stringify({ antes, tras })})`);
+      assert.equal(await page.evaluate(() => document.getElementById('pantalla-mensaje').dataset.eleccion), 'punto', 'arrastrar la vista no quita la chincheta');
+      // Arrastrar la chincheta la mueve.
+      await page.mouse.move(tras.x, tras.y + 1);
+      await page.mouse.down();
+      await page.mouse.move(tras.x + 25, tras.y + 21, { steps: 4 });
+      await page.mouse.move(tras.x + 50, tras.y + 41, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(150);
+      const fin = await rectChincheta(page);
+      assert.ok(Math.abs(fin.x - tras.x - 50) < 12 && Math.abs(fin.y - tras.y - 40) < 12, `${motor}: arrastrar la chincheta la mueve (${JSON.stringify({ tras, fin })})`);
+      assert.equal(await page.evaluate(() => document.getElementById('pantalla-mensaje').dataset.eleccion), 'punto');
+      assert.deepEqual(page.errores, []);
+    } finally {
+      await page.ctx.close().catch(() => {});
+    }
+  }
+  // Pellizco: eventos táctiles por CDP (solo Chromium).
+  if (chromium && (!process.env.SOLO || process.env.SOLO === 'chromium')) {
+    const page = await pagina(chromium, { ancho: 1280, alto: 720, idioma: 'en', tactil: true });
+    try {
+      await abrirPartida(page);
+      assert.equal(await botonZoom(page, 'mensaje-alejar'), true);
+      const c = await centroMapa(page);
+      const cdp = await page.ctx.newCDPSession(page);
+      const tocar = (tipo, puntos) => cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: puntos.map(([x, y], id) => ({ x, y, id })) });
+      await tocar('touchStart', [[c.x - 30, c.y], [c.x + 30, c.y]]);
+      for (let k = 1; k <= 8; k++) await tocar('touchMove', [[c.x - 30 - k * 15, c.y], [c.x + 30 + k * 15, c.y]]);
+      await tocar('touchEnd', []);
+      await page.waitForFunction(() => !document.querySelector('#mensaje-zoom [data-accion="mensaje-alejar"]').disabled, null, { timeout: 5000 });
+      assert.equal(await page.evaluate(() => document.getElementById('pantalla-mensaje').dataset.eleccion), 'ninguna', 'el pellizco no clava la chincheta');
+    } finally {
+      await page.ctx.close().catch(() => {});
+    }
+  }
+});
+
+test('548 con prefers-reduced-motion: reduce el encuadre de la revelación es inmediato (también si cambia en caliente)', { skip: saltar, timeout: 120000 }, async () => {
+  for (const [motor, nav] of MOTORES()) {
+    const page = await pagina(nav, { ancho: 1280, alto: 720, idioma: 'en' });
+    try {
+      await abrirPartida(page);
+      await page.emulateMedia({ reducedMotion: 'reduce' }); // cambia con el mapa ya creado
+      await page.click('#mensaje-sello'); // el 1.º es inventado: sin encuadre; se pasa al 2.º, real
+      await confirmar(page);
+      await siguiente(page);
+      await listo(page);
+      await clavar(page, centro(1).lat + 15, centro(1).lon + 15);
+      await confirmar(page);
+      await page.waitForTimeout(120);
+      const a = await rectChincheta(page);
+      await page.waitForTimeout(1200);
+      const b = await rectChincheta(page);
+      assert.ok(Math.abs(a.x - b.x) < 1.5 && Math.abs(a.y - b.y) < 1.5, `${motor}: el encuadre debe ser inmediato (${JSON.stringify({ a, b })})`);
+    } finally {
+      await page.ctx.close().catch(() => {});
+    }
+  }
+});
+
+test('553 medianoche: la partida del 22 a medias, al cargar el 23 (page.clock 23:59:58 de Madrid), queda terminada con los pendientes a 0', { skip: saltar, timeout: 120000 }, async () => {
+  for (const [motor, nav] of MOTORES()) {
+    const ctx = await nav.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' });
+    try {
+      const p1 = await pagina(nav, { contexto: ctx, fecha: '2026-12-22' });
+      await abrirPartida(p1);
+      await p1.click('#mensaje-sello');
+      await confirmar(p1);
+      await siguiente(p1);
+      await listo(p1); // en el 2.º, sin responder
+      const antes = await p1.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')).partidas['2026-12-22']);
+      assert.equal(antes.estado, 'en_curso');
+      await p1.close();
+      const p2 = await ctx.newPage();
+      await p2.clock.install({ time: new Date('2026-12-23T22:59:58Z') }); // 23:59:58 en Madrid (UTC+1)
+      p2.errores = [];
+      p2.on('pageerror', (e) => p2.errores.push(e.message));
+      await p2.goto(`http://127.0.0.1:${puerto}/en/?probar=mensaje&fecha=2026-12-23`);
+      await p2.waitForSelector('#pantalla-portada:not([hidden])');
+      await p2.clock.runFor(3000);
+      await p2.waitForTimeout(300);
+      const despues = await p2.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')).partidas['2026-12-22']);
+      assert.equal(despues.estado, 'terminada', `${motor}: la del 22 queda terminada`);
+      assert.deepEqual(despues.respuestas.map((r) => r.tipo), ['sello', 'ausente', 'ausente', 'ausente', 'ausente'], 'lo respondido se conserva y lo pendiente queda ausente');
+      assert.deepEqual(despues.puntos.slice(1), [0, 0, 0, 0], 'los pendientes cuentan 0');
+      assert.deepEqual(p2.errores, []);
+    } finally {
+      await ctx.close().catch(() => {});
+    }
+  }
+});
