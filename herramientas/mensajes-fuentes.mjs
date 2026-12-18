@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
-export const DOMINIOS = Object.freeze(['raw.githubusercontent.com', 'downloads.tatoeba.org']);
+export const DOMINIOS = Object.freeze(['raw.githubusercontent.com', 'downloads.tatoeba.org', 'query.wikidata.org']);
 export const TAMANO_MAXIMO = 200 * 1024 * 1024;
 export const PAUSA_MS = 200;
 export const AGENTE = 'mensajes-fetch/1.0';
@@ -24,6 +24,9 @@ export const VERSIONES = Object.freeze({
   notoCjk: 'f8d157532fbfaeda587e826d4cd5b21a49186f7c'
 });
 
+const CONSULTA_GENTILICIOS = 'SELECT ?cc ?d WHERE { ?c wdt:P297 ?cc . ?c wdt:P1549 ?d . }';
+export const GENTILICIOS_URL = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(CONSULTA_GENTILICIOS)}`;
+
 export const BASES = Object.freeze({
   udhr: `${RAW}/eric-muller/udhr/${VERSIONES.udhr}/data/udhr`,
   cldr: `${RAW}/unicode-org/cldr-json/${VERSIONES.cldr}`,
@@ -39,6 +42,8 @@ export const ARCHIVOS_FIJOS = Object.freeze({
   'cldr/territoryInfo.json': `${BASES.cldr}/cldr-json/cldr-core/supplemental/territoryInfo.json`,
   'cldr/aliases.json': `${BASES.cldr}/cldr-json/cldr-core/supplemental/aliases.json`,
   'cldr/locales.json': `${BASES.cldr}/cldr-json/cldr-core/availableLocales.json`,
+  // Gentilicios (propiedad P1549 de Wikidata, CC0 1.0): CLDR no los tiene [D-345].
+  'wikidata/gentilicios.json': GENTILICIOS_URL,
   'cldr/LICENSE': `${BASES.cldr}/LICENSE`,
   'cldr/languages_es.json': `${BASES.cldr}/cldr-json/cldr-localenames-full/main/es/languages.json`,
   'cldr/languages_en.json': `${BASES.cldr}/cldr-json/cldr-localenames-full/main/en/languages.json`,
@@ -383,12 +388,14 @@ export function leerTerritorios(texto) {
     if (!/^[A-Z]{2}$/.test(territorio) || !Number.isFinite(poblacion)) continue;
     const lenguas = new Map();
     const oficiales = new Set();
+    const regionales = new Set();
     for (const [codigo, l] of Object.entries(d.languagePopulation ?? {})) {
+      if (l?._officialStatus === 'official_regional') regionales.add(codigo);
       const pct = Number(l?._populationPercent);
       if (Number.isFinite(pct)) lenguas.set(codigo, pct);
       if (l?._officialStatus === 'official' || l?._officialStatus === 'de_facto_official') oficiales.add(codigo);
     }
-    salida.set(territorio, { poblacion, lenguas, oficiales });
+    salida.set(territorio, { poblacion, lenguas, oficiales, regionales });
   }
   if (salida.size === 0) throw new Error('territoryInfo.json: sin territorios.');
   return salida;

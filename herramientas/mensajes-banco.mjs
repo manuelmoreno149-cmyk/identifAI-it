@@ -422,7 +422,7 @@ const AUTONIMOS = Object.freeze({ zh: ['中文', '汉语', '漢語', '普通话'
 // Nombres que delatan [D-341]: el idioma en todas las lenguas de CLDR (el suyo y el de su macrolengua), su autónimo, el de
 // Glottolog y los países donde se habla (zona del banco antes de filtrar por el mapa) en todas las lenguas de CLDR. Una
 // variedad con país claro o una gran lengua solo nombra los países de su lista; el resto, también los de Glottolog.
-function nombresPropios(iso, base, territorios, indices, alias) {
+function nombresPropios(iso, base, territorios, indices, alias, gentilicios = null) {
   const codigo = base.cldr.codigo;
   let autonimo = null;
   try {
@@ -436,14 +436,15 @@ function nombresPropios(iso, base, territorios, indices, alias) {
   const macro = MACRO_DE.get(iso);
   const codigos = [iso, codigo, codigoNombre(iso, alias), ...(macro ? [macro, codigoCldr(macro, alias)] : [])];
   const propios = [base.nombre.en, base.nombre.es, autonimo, base.g?.nombre, ...(AUTONIMOS[codigo] ?? [])];
-  if (indices) return nombresQueDelatan({ indices, codigos, paises, extra: propios });
-  const oficiales = paises.flatMap((c) => [...(territorios.get(c)?.oficiales ?? [])].map((o) => o.split('_')[0]));
+  // Idiomas oficiales (también regionales) de los países de la zona.
+  const oficiales = [...new Set(paises.flatMap((c) => [...(territorios.get(c)?.oficiales ?? []), ...(territorios.get(c)?.regionales ?? [])].map((o) => o.split('_')[0])))];
+  if (indices) return nombresQueDelatan({ indices, codigos, paises, oficiales, gentilicios, extra: propios });
   return [...propios, ...nombresDeRegiones(new Set(['en', 'es', codigo, ...oficiales]), paises)];
 }
 
 // `codigos` = códigos ISO 639-3 de Tatoeba; `leerFrases(iso, contar)` = frases (leerFrases de mensajes-tatoeba), o null
 // si el idioma no tiene exports. `todas(alfabeto, texto)` recibe cada frase, para la comprobación de coincidencias.
-export function construirBancoTatoeba({ codigos, leerFrases, territorios, alias, glottolog, paisesMapa, nombres, nombresCldr = null, ajustes = {}, fuentes, anterior = null, fecha, manifiesto = '', todas = null }) {
+export function construirBancoTatoeba({ codigos, leerFrases, territorios, alias, glottolog, paisesMapa, nombres, nombresCldr = null, gentilicios = null, ajustes = {}, fuentes, anterior = null, fecha, manifiesto = '', todas = null }) {
   comprobarAjustes(ajustes);
   const idiomas = {};
   const descartes = {};
@@ -451,7 +452,7 @@ export function construirBancoTatoeba({ codigos, leerFrases, territorios, alias,
   for (const iso of [...codigos].sort()) {
     if (!/^[a-z]{3}$/.test(iso) || NO_SON_LENGUAS.has(iso)) continue;
     const base = fichaDeIdioma(iso, { territorios, alias, glottolog, paisesMapa, ajustes, nombres });
-    const nombresDelatores = nombresPropios(iso, base, territorios, nombresCldr, alias);
+    const nombresDelatores = nombresPropios(iso, base, territorios, nombresCldr, alias, gentilicios);
     const leidas = leerFrases(iso, contar);
     const utiles = leidas
       ? frasesUtiles(leidas, {

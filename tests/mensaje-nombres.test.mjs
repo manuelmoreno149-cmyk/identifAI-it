@@ -1,9 +1,10 @@
 // Mensaje interceptado: nombres de idiomas y países en todas las lenguas de CLDR (17.5.3) [D-341].
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leerLocales, archivosNombres, indicesNombres, nombresQueDelatan, rutaNombres } from '../herramientas/mensajes-nombres.mjs';
+import { leerLocales, archivosNombres, indicesNombres, nombresQueDelatan, rutaNombres, leerGentilicios } from '../herramientas/mensajes-nombres.mjs';
 import { comprobarUrl } from '../herramientas/mensajes-fuentes.mjs';
 import { delatores } from '../herramientas/mensajes-tatoeba.mjs';
+import { GRANDES } from '../herramientas/mensajes-zonas.mjs';
 
 const LOCALES = JSON.stringify({ availableLocales: { modern: [], full: ['ar', 'ar-EG', 'en', 'en-AU', 'sr-Cyrl', 'sr-Cyrl-BA', 'es', 'root', '../x'] } });
 
@@ -44,4 +45,19 @@ test('517 nombresQueDelatan: idioma, macrolengua, países y extras; el filtro lo
   const d = delatores(nombres);
   assert.ok(d('He lives in Egypt.') && d('Speaks Arabic daily.') && d('تكلم بالعربية المصرية') && d('Ella dijo Egipto: Egypt.'));
   assert.ok(!d('He lives in Spain.') && !d('The sky is blue.'));
+});
+
+test('518 gentilicios de Wikidata e idiomas oficiales de la zona delatan', () => {
+  const fila = (cc, d, lang = 'es') => ({ cc: { type: 'literal', value: cc }, d: { 'xml:lang': lang, type: 'literal', value: d } });
+  const g = leerGentilicios(JSON.stringify({ results: { bindings: [fila('EG', 'Egipcio'), fila('EG', 'Egyptian', 'en'), fila('xx', 'mal'), fila('EG', 'eg')] } }));
+  assert.deepEqual([...g.get('EG')].sort(), ['eg', 'egipcio', 'egyptian']);
+  assert.equal(g.has('xx'), false);
+  assert.throws(() => leerGentilicios('{}'), /estructura/);
+  const i = indicesNombres((r) => ARCHIVOS[r], ['en', 'ar']);
+  const nombres = nombresQueDelatan({ indices: i, codigos: ['xyz'], paises: ['EG'], oficiales: ['ar'], gentilicios: g });
+  const d = delatores(nombres);
+  assert.ok(d('Un egipcio llegó.') && d('He is Egyptian.') && d('She speaks Arabic.') && !d('Un gato llegó.'));
+  assert.ok(!d('Eg is short.'), 'los de 1 o 2 letras se ignoran');
+  assert.deepEqual(GRANDES.sw, ['KE', 'TZ']);
+  assert.ok(GRANDES.pt.includes('MZ') && GRANDES.fr.includes('LU') && GRANDES.ur.includes('PK') && GRANDES.id.includes('ID'));
 });

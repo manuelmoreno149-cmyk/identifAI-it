@@ -57,14 +57,32 @@ export function indicesNombres(leer, locales) {
   return { idiomas, territorios };
 }
 
+// Gentilicios de Wikidata (propiedad P1549, CC0 1.0), consulta SPARQL `?cc ?d` -> Map(país -> Set de gentilicios en
+// minúsculas, de todas las lenguas). Lector estricto: solo cadenas cortas, códigos de país de 2 letras.
+export function leerGentilicios(texto) {
+  const filas = leerJson(texto, 'gentilicios.json')?.results?.bindings;
+  if (!Array.isArray(filas)) throw new Error('gentilicios.json: estructura no reconocida.');
+  const salida = new Map();
+  for (const f of filas) {
+    const cc = f?.cc?.value;
+    const d = f?.d?.value;
+    if (typeof cc === 'string' && /^[A-Z]{2}$/.test(cc)) anadir(salida, cc, d);
+  }
+  return salida;
+}
+
 // Nombres (minúsculas, NFC) que no deben aparecer en un texto de un idioma: sus nombres en todas las lenguas, su
-// autónimo y los nombres de sus países en todas las lenguas. `codigos` = códigos CLDR/ISO del idioma y de su macrolengua;
-// `paises` = códigos de país; `extra` = otros nombres sueltos (Glottolog, Intl).
-export function nombresQueDelatan({ indices, codigos, paises, extra = [] }) {
+// autónimo, los nombres de sus países y sus gentilicios y los nombres de los idiomas oficiales de esos países (todos en
+// todas las lenguas de CLDR). `codigos` = códigos CLDR/ISO del idioma y de su macrolengua; `paises` = códigos de país;
+// `oficiales` = códigos CLDR de los idiomas oficiales de esos países; `extra` = otros nombres sueltos.
+export function nombresQueDelatan({ indices, codigos, paises, oficiales = [], gentilicios = null, extra = [] }) {
   const salida = new Set();
   const nfc = (s) => (typeof s === 'string' ? s.normalize('NFC').toLocaleLowerCase('und').trim() : '');
-  for (const c of new Set(codigos)) for (const n of indices?.idiomas.get(c) ?? []) salida.add(n);
-  for (const p of new Set(paises)) for (const n of indices?.territorios.get(p) ?? []) salida.add(n);
+  for (const c of new Set([...codigos, ...oficiales])) for (const n of indices?.idiomas.get(c) ?? []) salida.add(n);
+  for (const p of new Set(paises)) {
+    for (const n of indices?.territorios.get(p) ?? []) salida.add(n);
+    for (const n of gentilicios?.get(p) ?? []) salida.add(n);
+  }
   for (const n of extra) if (nfc(n)) salida.add(nfc(n));
   return [...salida].sort();
 }

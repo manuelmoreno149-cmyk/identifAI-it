@@ -17,7 +17,7 @@ import {
   leerNombresCldr,
   leerJson
 } from './mensajes-fuentes.mjs';
-import { leerLocales, archivosNombres, indicesNombres, LOCALES_CLDR } from './mensajes-nombres.mjs';
+import { leerLocales, archivosNombres, indicesNombres, leerGentilicios, LOCALES_CLDR } from './mensajes-nombres.mjs';
 import { descargarTatoeba, listadosDe, listaArchivos, rutaTatoeba, REVISIONES, SUFIJOS } from './mensajes-tatoeba-descargas.mjs';
 import { leerFrases, leerRevisiones } from './mensajes-tatoeba.mjs';
 import { escritorCorpus, estaEnArchivo, rutaCorpus } from './mensajes-corpus.mjs';
@@ -159,6 +159,7 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
     glottolog: leerGlottolog(leer('glottolog/languages.csv')),
     nombres: { en: leerNombresCldr(leer('cldr/languages_en.json'), 'en'), es: leerNombresCldr(leer('cldr/languages_es.json'), 'es') },
     nombresCldr: FUENTE_UDHR ? null : indicesNombres(leer, leerLocales(leer(LOCALES_CLDR))),
+    gentilicios: FUENTE_UDHR ? null : leerGentilicios(leer('wikidata/gentilicios.json')),
     paisesMapa: new Set(Object.keys(mapa.paises)),
     ajustes,
     fuentes: cobertura,

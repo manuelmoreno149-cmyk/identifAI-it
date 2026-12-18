@@ -8,6 +8,8 @@ Parte de la especificación **3.6** (índice en `docs/ESPECIFICACION.md`) [D-319
 - **Fase 1 (esta, se implementa ya)**: solo datos y herramientas, sin interfaz. Banco privado, `data/mapa.json`, formato de `data/mensajes/`, funciones puras de `js/mensaje.js` (geodesia, puntuación, ofuscación, validación), `npm run mensajes`, página de revisión, `validar`, créditos preparados y una **revisión de PRUEBA de 7 días** que no publica nada. La tarjeta de la portada sigue «Próximamente».
 - **Fase 2 (interfaz)** y **fase 3 (archivo y compartir)**: aquí solo lo que condiciona los datos (17.11). Tendrán su propia sección.
 
+**Revisión de zonas y filtro (2026-12-18, D-345)**: portugués + Mozambique, francés + Luxemburgo, urdu = Pakistán, indonesio = Indonesia, suajili = Tanzania y Kenia; el filtro añade gentilicios (Wikidata) e idiomas oficiales de la zona.
+
 **Segundos ajustes del usuario (2026-12-18, sin subir versión, D-341)**: ventana de 45 números (no 60); las grandes lenguas internacionales usan solo una lista manual de países; las variantes con país claro tienen su país; se descartan los textos que nombran el idioma o un país donde se habla (en cualquier lengua de CLDR); entre varios textos válidos se prefieren los originales de autor nativo. Detalle en 17.3, 17.5.3 y 17.6.5.
 
 **Ajustes del usuario (2026-12-14, sin subir versión)**: los textos salen de **Tatoeba** y no de la UDHR (desactivada, código conservado, hasta tener permiso escrito de la ONU); las zonas cuentan solo los países donde el idioma es la lengua oficial principal o la lengua materna de al menos el 20 %; los nombres de idioma salen de CLDR.
@@ -134,7 +136,7 @@ Inventado:
 Zona de un idioma real = **unión** de:
 - **(a) Países**, por este orden de reglas (`herramientas/mensajes-zonas.mjs`) [D-341]:
   1. **Variantes con país claro** (tabla manual `VARIANTES`, por ISO 639-3: `arz` Egipto, `ary` Marruecos, `arq` Argelia, `aeb` Túnez, `ayl` Libia, `apd` Sudán, `acm` Irak, `gsw` Suiza y Liechtenstein, `bar` Austria, `yue` Hong Kong y Macao…): reciben **solo** esos países, además del círculo.
-  2. **Grandes lenguas internacionales** (tabla manual `GRANDES`, por código CLDR: `en`, `fr`, `es`, `pt`, `ar`, `ru`, `de`, `zh`, `it`, `nl`, `hi`, `ur`, `bn`, `fa`, `tr`, `ms`, `id`, `sw`, `ro`, `el`, `sr`, `hr`, `bs`): **solo** la lista hecha a mano de países donde es lengua materna de una parte importante de la población. No se aplica la regla de "lengua oficial principal" (el inglés no es de Nigeria ni de la India) ni el 20 % de CLDR; una lista vacía (`ur`, `id`, `sw`) deja solo el círculo. La tabla es una estimación pendiente de revisión por el usuario.
+  2. **Grandes lenguas internacionales** (tabla manual `GRANDES`, por código CLDR: `en`, `fr`, `es`, `pt`, `ar`, `ru`, `de`, `zh`, `it`, `nl`, `hi`, `ur`, `bn`, `fa`, `tr`, `ms`, `id`, `sw`, `ro`, `el`, `sr`, `hr`, `bs`): **solo** la lista hecha a mano de países donde es lengua materna de una parte importante de la población. No se aplica la regla de "lengua oficial principal" (el inglés no es de Nigeria ni de la India) ni el 20 % de CLDR; `ur` = Pakistán, `id` = Indonesia, `sw` = Tanzania y Kenia, `pt` incluye Mozambique y `fr` Luxemburgo (revisión del usuario, 2026-12-18); el círculo de Glottolog se añade siempre. La tabla es una estimación pendiente de revisión por el usuario.
   3. **El resto**: **lengua oficial principal** (CLDR: entre las lenguas con `officialStatus` `official` o `de_facto_official`, la de mayor `populationPercent`; `official_regional` no cuenta) o **lengua materna de al menos el 20 %**. CLDR no distingue lengua materna de segunda lengua (`populationPercent` incluye a quien la usa), así que aquí se usa `populationPercent ≥ 20`.
   - `ajustes.json` puede fijar la lista de un idioma (`paises`) y manda sobre todo lo anterior.
   - El ISO 639-3 se pasa a código CLDR con `languageAlias` (`lit` → `lt`, `arb` → `ar`). Si el código individual no tiene datos, se toman los hablantes de su macrolengua (para la dificultad) y la revisión lo marca; salvo que sea el miembro principal o esté en `VARIANTES`, esa variedad **no recibe países**, solo el círculo. Territorios sin geometría propia en el mapa se descartan con aviso [DP-165].
@@ -207,13 +209,14 @@ Carpeta **`privado/mensajes/`**, en `.gitignore` (nunca se sube; el usuario hace
 | **Tatoeba** (`downloads.tatoeba.org/exports`): por idioma, `sentences_detailed`, `sentences_base`, `sentences_CC0`, `tags` y `user_languages`; global, `users_sentences.csv` (revisiones) | frases, autor, si son originales, etiquetas y revisiones de duda, nivel del autor, licencia | CC BY 2.0 FR; parte, CC0 1.0 (17.10) |
 | Unicode CLDR 49.0.0 (`territoryInfo.json`, `aliases.json`, `availableLocales.json` y, de `cldr-localenames-full`, `languages.json` y `territories.json` de cada idioma de CLDR, sin variantes por región) | población, lenguas y estatus oficial de cada territorio, alias, nombres de idioma y de país en todas las lenguas | Unicode License v3 |
 | Glottolog (`glottolog-cldf`, `cldf/languages.csv`, v5.4) | ISO 639-3 → Glottocode, latitud, longitud, familia | CC BY 4.0 |
+| **Wikidata** (`query.wikidata.org/sparql`, propiedad P1549 "demonym" de cada país con código ISO 3166-1, consulta fija en `GENTILICIOS_URL`) | gentilicios en todas las lenguas (CLDR no los tiene) | CC0 1.0 (datos de Wikidata) |
 | Natural Earth (v5.1.2, `ne_10m_admin_0_countries.geojson`) | geometrías de países | dominio público |
 | Noto (`notofonts` y `noto-cjk`) | fuentes de origen (17.6.3) | SIL OFL 1.1 |
 | UDHR in Unicode (**desactivada**, `FUENTE_UDHR = false`) | solo si hay permiso escrito de la ONU | — |
 
 Los exports semanales de Tatoeba no están fijados a una versión: `--descargar` baja lo que falta y el manifiesto guarda fecha y SHA-256 de cada archivo. Los exports oficiales ya excluyen las frases sin licencia declarada y las no aprobadas.
 
-**Descargas = datos no fiables** [D-331]: solo `https` a `raw.githubusercontent.com` y `downloads.tatoeba.org`; tamaño máximo por archivo (200 MB); se guardan en su carpeta, nunca se ejecutan ni se importan como código; se leen con lectores propios estrictos (bzip2 propio con comprobación de CRC, TSV, XML mínimo para UDHR, JSON, CSV con comillas, GeoJSON) que rechazan lo inesperado; todo texto que acaba en HTML (página de revisión) se escapa; las fuentes solo se pasan a `subset-font`. Las peticiones van en serie con pausa de 200 ms y `User-Agent` genérico. Los tests nunca usan la red: usan miniaturas en `tests/fixtures/mensajes/`.
+**Descargas = datos no fiables** [D-331]: solo `https` a `raw.githubusercontent.com`, `downloads.tatoeba.org` y `query.wikidata.org` (solo la consulta de gentilicios, D-345); tamaño máximo por archivo (200 MB); se guardan en su carpeta, nunca se ejecutan ni se importan como código; se leen con lectores propios estrictos (bzip2 propio con comprobación de CRC, TSV, XML mínimo para UDHR, JSON, CSV con comillas, GeoJSON) que rechazan lo inesperado; todo texto que acaba en HTML (página de revisión) se escapa; las fuentes solo se pasan a `subset-font`. Las peticiones van en serie con pausa de 200 ms y `User-Agent` genérico. Los tests nunca usan la red: usan miniaturas en `tests/fixtures/mensajes/`.
 
 ### 17.5.2 `banco.json` (versión 1)
 
@@ -263,6 +266,7 @@ El ejemplo anterior es el de la fuente UDHR. Con Tatoeba, el banco lleva `fuente
 Se descarta todo texto (real o inventado) que contenga:
 - el **nombre del idioma** en cualquier lengua de CLDR (`languages.json` de cada idioma de `cldr-localenames-full`, con sus variantes `-alt-`, y los de su macrolengua), su autónimo (Intl y CLDR) y el nombre de Glottolog;
 - el **nombre de un país donde se habla** en cualquier lengua de CLDR (`territories.json`): los de su zona antes de filtrar por el mapa (variantes y grandes lenguas: solo los de su lista; el resto, además los de Glottolog);
+- los **gentilicios** de esos países (Wikidata P1549, todas las lenguas) y los **nombres de los idiomas oficiales** de esos países (`official`, `de_facto_official` y `official_regional` de `territoryInfo`) en todas las lenguas de CLDR (caso del osetio que dice "al ruso"); las reglas de coincidencia y longitud son las mismas;
 - una URL, un correo o "tatoeba".
 
 Comparación (minúsculas, NFC), en `delatores` de `mensajes-tatoeba.mjs`:
