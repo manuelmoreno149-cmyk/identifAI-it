@@ -264,3 +264,40 @@ test('512 los id de fuente son aleatorios y sin palabras prohibidas', async (t) 
     assert.ok(!PROHIBIDAS.test(id), id);
   }
 });
+
+test('537 --ejemplo escribe el lote de prueba del juego (data/mensajes y fonts/mensajes)', async (t) => {
+  const { raiz, r } = raizNueva(t);
+  await bien(raiz, ['--dias=1']);
+  await bien(raiz, ['--revisado']);
+  const antes = foto(raiz);
+  const salida = await bien(raiz, ['--ejemplo']);
+  assert.match(salida, /^Lote de prueba: 7 días en capturas\/mensajes\/ejemplo\/ \(data\/mensajes y fonts\/mensajes\)\./m);
+  const propuesta = leer(path.join(r.ejemplo, 'propuesta.json'));
+  const dirDatos = path.join(r.ejemplo, 'data', 'mensajes');
+  const dirFuentes = path.join(r.ejemplo, 'fonts', 'mensajes');
+  assert.deepEqual(fs.readdirSync(dirDatos).sort(), [1, 2, 3, 4, 5, 6, 7].map((n) => `${n}.json`));
+  const ids = propuesta.dias.flatMap((d) => d.mensajes.map((m) => m.fuente.id));
+  assert.equal(ids.length, 35);
+  assert.deepEqual(fs.readdirSync(dirFuentes).sort(), ids.map((id) => `${id}.woff2`).sort());
+  const claves = new Set();
+  for (const d of propuesta.dias) {
+    const dia = leer(path.join(dirDatos, `${d.n}.json`));
+    assert.ok(validarDiaMensajes(dia, d.n));
+    claves.add(dia.clave);
+    d.mensajes.forEach((m, i) => {
+      assert.deepEqual(desofuscarTextoMensaje(dia.textos[i], dia.clave, d.n, i), { fuente: m.fuente.id, texto: m.texto });
+      assert.deepEqual(desofuscarFichaMensaje(dia.fichas[i], dia.clave, d.n, i), m.ficha);
+    });
+  }
+  assert.equal(claves.size, 7, 'una clave nueva por día');
+  // La consola no dice ningún texto ni idioma.
+  for (const s of secretos(propuesta).largas) assert.ok(!salida.includes(s));
+  // Una segunda ejecución no deja restos de la primera y no toca nada publicable.
+  const primeras = new Set(ids);
+  await bien(raiz, ['--ejemplo']);
+  const nuevos = fs.readdirSync(dirFuentes).map((f) => f.replace(/\.woff2$/, ''));
+  assert.equal(nuevos.length, 35);
+  assert.ok(nuevos.every((id) => !primeras.has(id)), 'sin fuentes de la primera ejecución');
+  assert.equal(fs.readdirSync(dirDatos).length, 7);
+  assert.deepEqual(foto(raiz), antes);
+});

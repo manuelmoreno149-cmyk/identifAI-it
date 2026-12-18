@@ -34,7 +34,9 @@ import {
   historial,
   ultimoNumeroDelCalendario,
   idsOcupados,
-  semillaNueva
+  semillaNueva,
+  diasOfuscados,
+  escribirLote
 } from './mensajes-propuesta.mjs';
 import { paginaRevision, recuentoDia, LISTA_REVISION_MENSAJES } from './mensajes-revision.mjs';
 import { validarMapa } from '../js/mensaje.js';
@@ -279,10 +281,19 @@ async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = fal
     ocupados: idsOcupados(raiz, banco)
   });
   escribirPropuesta(carpeta, rutaPropuesta, propuesta, banco, mapa, dirFuentes, ejemplo);
+  if (ejemplo) {
+    // Lote de prueba para el juego en local (18.11.1): mismo formato y mismo código que --revisado.
+    for (const sub of ['data', 'fonts']) fs.rmSync(path.join(r.ejemplo, sub), { recursive: true, force: true });
+    const ids = propuesta.dias.flatMap((d) => d.mensajes.map((m) => m.fuente.id));
+    escribirLote({ destino: r.ejemplo, dias: diasOfuscados(propuesta), ids, dir: dirFuentes });
+  }
   return [
     ...resumenDias(propuesta),
     ...(seleccion.error ? [`AVISO: ${seleccion.error.message}. Se proponen los días anteriores.`] : []),
-    `Página de revisión${ejemplo ? ' de PRUEBA (no publica nada)' : ''}: ${relativa(raiz, path.join(carpeta, 'revision.html'))} (huella ${propuesta.huella.slice(0, 12)}).`
+    `Página de revisión${ejemplo ? ' de PRUEBA (no publica nada)' : ''}: ${relativa(raiz, path.join(carpeta, 'revision.html'))} (huella ${propuesta.huella.slice(0, 12)}).`,
+    ...(ejemplo
+      ? [`Lote de prueba: ${propuesta.dias.length} días en ${relativa(raiz, r.ejemplo)}/ (data/mensajes y fonts/mensajes). Pruébalo con npx serve y ?probar=mensaje&fecha=2026-12-21.`]
+      : [])
   ];
 }
 

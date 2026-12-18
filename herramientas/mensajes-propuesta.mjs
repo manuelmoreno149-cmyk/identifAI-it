@@ -198,6 +198,15 @@ export function diasOfuscados(propuesta, { bytes = randomBytes, relleno = rellen
   });
 }
 
+// Escritura común del lote real y del de prueba (18.11.1): días ofuscados y fuentes bajo `destino`.
+// Nunca sobrescribe: si algo ya existe, falla.
+export function escribirLote({ destino, dias, ids, dir }) {
+  fs.mkdirSync(path.join(destino, 'fonts', 'mensajes'), { recursive: true });
+  fs.mkdirSync(path.join(destino, 'data', 'mensajes'), { recursive: true });
+  for (const id of ids) fs.copyFileSync(path.join(dir, `${id}.woff2`), path.join(destino, rutaFuenteMensaje(id)), fs.constants.COPYFILE_EXCL);
+  for (const dia of dias) fs.writeFileSync(path.join(destino, rutaMensajes(dia.n)), `${JSON.stringify(dia, null, 1)}\n`, { flag: 'wx' });
+}
+
 // Publica exactamente la propuesta revisada. No regenera nada: si algo no cuadra, no escribe.
 export function publicar({ raiz, propuesta, dir, banco, licencia }) {
   comprobarPropuesta(propuesta, dir);
@@ -217,12 +226,9 @@ export function publicar({ raiz, propuesta, dir, banco, licencia }) {
   if (propuesta.dias.some((d) => fs.existsSync(path.join(raiz, rutaMensajes(d.n))))) throw new Error('Hay un número ya publicado: usa --nueva.');
   const dias = diasOfuscados(propuesta);
 
-  fs.mkdirSync(path.join(raiz, 'fonts', 'mensajes'), { recursive: true });
-  fs.mkdirSync(path.join(raiz, 'data', 'mensajes'), { recursive: true });
-  for (const id of ids) fs.copyFileSync(path.join(dir, `${id}.woff2`), path.join(raiz, rutaFuenteMensaje(id)), fs.constants.COPYFILE_EXCL);
+  escribirLote({ destino: raiz, dias, ids, dir });
   const rutaLicencia = path.join(raiz, 'fonts', 'OFL-noto.txt');
   if (!fs.existsSync(rutaLicencia)) fs.writeFileSync(rutaLicencia, textoLicenciaNoto(licencia()));
-  for (const dia of dias) fs.writeFileSync(path.join(raiz, rutaMensajes(dia.n)), `${JSON.stringify(dia, null, 1)}\n`, { flag: 'wx' });
   banco.usos = [...(banco.usos ?? []), ...nuevos];
   return dias.length;
 }
