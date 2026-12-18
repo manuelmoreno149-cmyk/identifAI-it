@@ -68,6 +68,34 @@
   --color-probar: #9b1c1c;       /* "Probar codigo": blanco encima, 7:1 */
   --color-sirena: rgba(214, 69, 69, 0.9);
 
+  /* Mensaje interceptado (18.5, 18.6): mapa, ficha, tira y tramos */
+  --color-mapa-oceano: #1b2a40;
+  --color-mapa-tierra: #7d725b;
+  --color-mapa-frontera: #121826;
+  --color-mapa-zona: #f2a93b;
+  --color-mapa-linea: #e9dcc0;
+  --color-mapa-fondo: #0d131d;
+  --color-chincheta: #e05a4f;
+  --color-mensaje-papel: #e9dcc0;
+  --color-mensaje-tinta: #1d1a14;
+  --color-mensaje-gris: #625a49;     /* ficha de un texto inventado revelado (AA sobre el papel: 5:1) */
+  --color-mensaje-consigna: #b8bec9;
+  --color-tira-hecho: #1e5d3a;
+  --color-tira-pendiente: #3a3f4a;
+  --color-tira-pendiente-texto: #8f98a8;
+  --color-tramo-alto: #1e5d3a;       /* casillas del resultado (texto blanco) */
+  --color-tramo-medio: #f2a93b;      /* texto oscuro */
+  --color-tramo-bajo: #9b1c1c;       /* texto blanco */
+  --color-puntos-alto: #4fa173;      /* puntos grandes sobre fondo oscuro */
+  --color-puntos-medio: #f2a93b;
+  --color-puntos-bajo: #e05a4f;
+  --color-sello-suave: #f3d0c8;      /* sello marcado */
+  --duracion-mensaje-zoom: 250ms;
+  --texto-mensaje: 17px;             /* el JS lo lee: punto de partida y minimo del ajuste (18.4.7) */
+  --texto-mensaje-min: 13px;
+  --interlineado-mensaje: 1.5;
+  --interlineado-mensaje-min: 1.35;
+
   /* Foco */
   --color-foco: #ffd166;
 
