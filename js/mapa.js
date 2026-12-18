@@ -334,6 +334,15 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     ctx.restore();
     posicionarMarca();
     avisarZoom();
+    actualizarBotonesZoom();
+  }
+
+  // `+` desactivado en el zoom máximo y `−` en el mínimo [18.5.2].
+  function actualizarBotonesZoom() {
+    const mas = contenedor.querySelector('[data-accion="mensaje-acercar"]');
+    const menos = contenedor.querySelector('[data-accion="mensaje-alejar"]');
+    if (mas && mas.disabled !== vista.zoom >= ZOOM.max - 1e-9) mas.disabled = vista.zoom >= ZOOM.max - 1e-9;
+    if (menos && menos.disabled !== vista.zoom <= ZOOM.min + 1e-9) menos.disabled = vista.zoom <= ZOOM.min + 1e-9;
   }
 
   // Avisa del zoom cuando se estabiliza (no en cada fotograma de un gesto o una animación).
@@ -708,6 +717,13 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
       pedir();
       const destino = destinoDeEncuadre({ zonas, chincheta: pin, cercano, arco });
       if (destino) animarA(destino, DURACION_ENCUADRE_MS);
+    },
+    // Cambia solo el texto de la etiqueta de km (cambio de idioma en la revelación), sin tocar la vista.
+    ponerEtiqueta(texto) {
+      if (revelacion?.punto && typeof texto === 'string') {
+        revelacion = { ...revelacion, etiqueta: texto };
+        pedir();
+      }
     },
     limpiarRevelacion() {
       revelacion = null;

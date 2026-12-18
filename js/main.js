@@ -2362,7 +2362,7 @@ function asegurarMapa() {
       const num = String(Math.round(zoom * 10) / 10);
       anunciarMensaje(rellenar(t().mensaje.anuncio_zoom, { zoom: estado.idioma === 'es' ? num.replace('.', ',') : num }));
     },
-    movimientoReducido: movimientoReducido()
+    movimientoReducido
   });
   mapa.bloquear(true);
   return mapa;
@@ -2653,6 +2653,9 @@ function despuesDeRenderMensaje(previo, nuevo) {
     mostrarRevelacionMapa(nuevo);
     if (!m.texto && (antes === null || antes.indice !== m.indice)) presentarTextoRevelacion();
     else textoMensajeListo = true;
+  }
+  if (m.fase === 'revelacion' && !cambiaMensaje && previo.idioma !== nuevo.idioma && m.cercano && !m.cercano.dentro && m.ficha?.t === 0) {
+    mapa?.ponerEtiqueta(rellenar(t().mensaje.km, { km: formatearMiles(Math.max(1, Math.round(m.cercano.km)), nuevo.idioma) }));
   }
   if (antes && antes.indice === m.indice && m.fase === 'responder' && antes.fase === 'responder') anunciarSeleccion(antes, m);
 }
