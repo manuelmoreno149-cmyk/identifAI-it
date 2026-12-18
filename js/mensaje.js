@@ -1,7 +1,7 @@
 // Mensaje interceptado (spec 17.4): funciones puras de geodesia, puntuación, ofuscación y validación.
 // Sin DOM ni red. Las usan el juego (fase 2) y las herramientas.
 
-import { ofuscarBloque, desofuscarBloque } from './diario.js';
+import { ofuscarBloque, desofuscarBloque, HOSTS_LOCALES, fechaPrevisualizada } from './diario.js';
 
 export const RADIO_TIERRA_KM = 6371.0088;
 export const DISTANCIA_CERO_KM = 4000;
@@ -312,4 +312,264 @@ export function desofuscarFichaMensaje(cadena, clave, n, i) {
   } catch {
     return null;
   }
+}
+
+// ---------- Interfaz (spec 18.4.1): funciones puras de la fase 2 ----------
+
+export const PRUEBA_MENSAJE = Object.freeze({ lanzamiento: '2026-12-21', dias: 7, carpeta: 'capturas/mensajes/ejemplo/' });
+
+// Prueba local [18.1.2]: solo en un host local, con ?probar=mensaje y sin lanzamiento. Si no, null.
+export function pruebaMensaje(search, hostname, lanzado) {
+  try {
+    if (lanzado !== false || !HOSTS_LOCALES.includes(hostname)) return null;
+    if (new URLSearchParams(search).get('probar') !== 'mensaje') return null;
+    const fecha = fechaPrevisualizada(search, hostname) ?? PRUEBA_MENSAJE.lanzamiento;
+    return { lanzamiento: PRUEBA_MENSAJE.lanzamiento, dias: PRUEBA_MENSAJE.dias, carpeta: PRUEBA_MENSAJE.carpeta, fecha };
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Tramos, total y frases ----------
+
+export const TRAMOS = Object.freeze({ alto: 750, medio: 250 });
+
+const esPuntoEntero = (p) => Number.isInteger(p) && p >= 0 && p <= PUNTOS_MAX;
+
+export function tramoPuntos(p) {
+  if (!esPuntoEntero(p)) throw new TypeError('Los puntos deben ser un entero de 0 a 1000.');
+  if (p >= TRAMOS.alto) return 'alto';
+  return p >= TRAMOS.medio ? 'medio' : 'bajo';
+}
+
+export function totalMensaje(puntos) {
+  return (Array.isArray(puntos) ? puntos : []).reduce((s, p) => s + (typeof p === 'number' ? p : 0), 0);
+}
+
+export function fraseMensaje(total) {
+  if (!Number.isInteger(total) || total < 0 || total > 5 * PUNTOS_MAX) throw new RangeError('El total debe ser un entero de 0 a 5000.');
+  if (total === 5000) return 5;
+  if (total >= 4500) return 4;
+  if (total >= 3500) return 3;
+  if (total >= 2500) return 2;
+  return total >= 1500 ? 1 : 0;
+}
+
+export function esPlenoMensaje(puntos) {
+  return totalMensaje(puntos) === 5 * PUNTOS_MAX;
+}
+
+const EMOJI_TRAMO = { alto: '🟩', medio: '🟨', bajo: '🟥' };
+
+export function filaMensaje(puntos) {
+  return puntos.map((p) => (p === null || p === undefined ? '⬜' : EMOJI_TRAMO[tramoPuntos(p)])).join('');
+}
+
+// ---------- Puntos ----------
+
+const redondear2 = (x) => Math.round(x * 100) / 100 + 0;
+
+// Lo que se guarda, se puntúa y se dibuja [18.2.2].
+export function redondearPunto({ lat, lon } = {}) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new TypeError('Punto no válido.');
+  const la = Math.min(90, Math.max(-90, redondear2(lat)));
+  let lo = redondear2(normalizarLon(redondear2(lon)));
+  if (lo >= 180) lo = -180;
+  return { lat: la, lon: lo };
+}
+
+const normalizarSuave = (lon) => (lon >= -180 && lon < 180 ? lon : normalizarLon(lon));
+const aGrados = (v) => ({ lat: (Math.atan2(v[2], Math.hypot(v[0], v[1])) / RAD), lon: normalizarSuave(Math.atan2(v[1], v[0]) / RAD) });
+
+// Misma geometría y mismas operaciones que distanciaArcoKm, devolviendo también el punto.
+export function puntoMasCercanoArco(p, a, b) {
+  const enExtremo = () => {
+    const da = distanciaKm(p, a);
+    const db = distanciaKm(p, b);
+    const [e, km] = da <= db ? [a, da] : [b, db];
+    return { punto: { lat: e.lat, lon: normalizarSuave(e.lon) }, km };
+  };
+  if (distanciaKm(a, b) < 1e-9) return { punto: { lat: a.lat, lon: normalizarSuave(a.lon) }, km: distanciaKm(p, a) };
+  const va = vector(a);
+  const vb = vector(b);
+  const vp = vector(p);
+  let n = vectorial(va, vb);
+  const mn = modulo(n);
+  if (mn < 1e-12) return enExtremo();
+  n = [n[0] / mn, n[1] / mn, n[2] / mn];
+  const pn = escalar(vp, n);
+  let c = [vp[0] - pn * n[0], vp[1] - pn * n[1], vp[2] - pn * n[2]];
+  const mc = modulo(c);
+  if (mc < 1e-12) return enExtremo();
+  c = [c[0] / mc, c[1] / mc, c[2] / mc];
+  if (escalar(vectorial(va, c), n) >= 0 && escalar(vectorial(c, vb), n) >= 0) {
+    return { punto: aGrados(c), km: RADIO_TIERRA_KM * Math.asin(Math.min(1, Math.abs(pn))) };
+  }
+  return enExtremo();
+}
+
+export function puntoMasCercanoPoligono(p, poligono) {
+  if (dentroDePoligono(p, poligono)) return { punto: { lat: p.lat, lon: normalizarSuave(p.lon) }, km: 0, dentro: true };
+  let mejor = null;
+  for (const anillo of poligono) {
+    for (let k = 0, j = anillo.length - 1; k < anillo.length; j = k++) {
+      const [xa, ya] = anillo[j];
+      const [xb, yb] = anillo[k];
+      if (Math.abs(ya) === 90 && Math.abs(yb) === 90) continue;
+      const tramos = Math.max(1, Math.ceil(Math.max(Math.abs(xb - xa), Math.abs(yb - ya))));
+      let previo = { lon: xa, lat: ya };
+      for (let t = 1; t <= tramos; t++) {
+        const actual = { lon: xa + ((xb - xa) * t) / tramos, lat: ya + ((yb - ya) * t) / tramos };
+        const r = puntoMasCercanoArco(p, previo, actual);
+        if (mejor === null || r.km < mejor.km) mejor = r;
+        previo = actual;
+      }
+    }
+  }
+  return mejor === null ? { punto: { lat: p.lat, lon: normalizarSuave(p.lon) }, km: Infinity, dentro: false } : { punto: mejor.punto, km: mejor.km, dentro: false };
+}
+
+// Punto a `km` del origen en el rumbo `rumbo` (radianes), en la esfera. Longitud sin normalizar: origen.lon + delta.
+function destino(origen, rumbo, km) {
+  const d = km / RADIO_TIERRA_KM;
+  const f1 = origen.lat * RAD;
+  const f2 = Math.asin(Math.sin(f1) * Math.cos(d) + Math.cos(f1) * Math.sin(d) * Math.cos(rumbo));
+  const dl = Math.atan2(Math.sin(rumbo) * Math.sin(d) * Math.cos(f1), Math.cos(d) - Math.sin(f1) * Math.sin(f2));
+  return { lat: f2 / RAD, delta: dl / RAD };
+}
+
+function rumboInicial(a, b) {
+  const f1 = a.lat * RAD;
+  const f2 = b.lat * RAD;
+  const dl = (b.lon - a.lon) * RAD;
+  return Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl));
+}
+
+export function puntoMasCercanoCirculo(p, [lat, lon, r]) {
+  const centro = { lat, lon };
+  const d = distanciaKm(p, centro);
+  if (d <= r) return { punto: { lat: p.lat, lon: p.lon }, km: 0, dentro: true };
+  const { lat: la, delta } = destino(centro, rumboInicial(centro, p), r);
+  return { punto: { lat: la, lon: normalizarSuave(lon + delta) }, km: d - r, dentro: false };
+}
+
+// Mismo orden que distanciaZonasKm: primero los círculos, luego cada país y cada polígono. Gana el primero de menor km.
+export function puntoMasCercanoZonas(p, ficha, paises) {
+  if (ficha.c.length + ficha.p.length === 0) return null;
+  let mejor = null;
+  const probar = (r, zona) => {
+    if (mejor === null || r.km < mejor.km) mejor = { ...r, zona };
+  };
+  ficha.c.forEach((circulo, indice) => probar(puntoMasCercanoCirculo(p, circulo), { tipo: 'circulo', indice }));
+  for (const codigo of ficha.p) {
+    const poligonos = paises.get(codigo);
+    if (!poligonos) throw new TypeError('Zona con un país que no está en el mapa.');
+    poligonos.forEach((poligono, indice) => probar(puntoMasCercanoPoligono(p, poligono), { tipo: 'pais', codigo, poligono: indice }));
+  }
+  return mejor;
+}
+
+// ---------- Figuras para dibujar la revelación ----------
+
+// Polígono de `puntos` vértices a r km del centro; longitudes continuas (pueden salir de ±180).
+export function circuloGeodesico([lat, lon, r], puntos = 64) {
+  const salida = [];
+  let previa = null;
+  for (let k = 0; k < puntos; k++) {
+    const d = destino({ lat, lon }, (2 * Math.PI * k) / puntos, r);
+    let x = lon + d.delta;
+    if (previa !== null) x += 360 * Math.round((previa - x) / 360);
+    salida.push([x, d.lat]);
+    previa = x;
+  }
+  return salida;
+}
+
+// puntos + 1 puntos del arco de círculo máximo a -> b, con longitudes continuas desde a.lon.
+export function arcoGeodesico(a, b, puntos = 64) {
+  const va = vector(a);
+  const vb = vector(b);
+  const omega = Math.acos(Math.min(1, Math.max(-1, escalar(va, vb))));
+  const salida = [{ lat: a.lat, lon: a.lon }];
+  let previa = a.lon;
+  for (let k = 1; k < puntos; k++) {
+    const t = k / puntos;
+    let lat;
+    let x;
+    if (omega < 1e-12 || Math.sin(omega) < 1e-12) {
+      lat = a.lat + (b.lat - a.lat) * t;
+      x = a.lon + (b.lon - a.lon) * t;
+    } else {
+      const wa = Math.sin((1 - t) * omega) / Math.sin(omega);
+      const wb = Math.sin(t * omega) / Math.sin(omega);
+      const v = [wa * va[0] + wb * vb[0], wa * va[1] + wb * vb[1], wa * va[2] + wb * vb[2]];
+      lat = Math.atan2(v[2], Math.hypot(v[0], v[1])) / RAD;
+      x = Math.atan2(v[1], v[0]) / RAD;
+    }
+    x += 360 * Math.round((previa - x) / 360);
+    salida.push({ lat, lon: x });
+    previa = x;
+  }
+  salida.push({ lat: b.lat, lon: b.lon + 360 * Math.round((previa - b.lon) / 360) });
+  return salida;
+}
+
+// ---------- Países para el texto de la revelación ----------
+
+function areaDePais(poligonos) {
+  let total = 0;
+  for (const poligono of poligonos) {
+    poligono.forEach((anillo, k) => {
+      if (anillo.length < 3) return;
+      let suma = 0;
+      let lat = 0;
+      for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+        suma += anillo[j][0] * anillo[i][1] - anillo[i][0] * anillo[j][1];
+        lat += anillo[i][1];
+      }
+      const area = (Math.abs(suma) / 2) * Math.cos((lat / anillo.length) * RAD);
+      total += k === 0 ? area : -area;
+    });
+  }
+  return total;
+}
+
+// Los `max` países de la ficha de mayor área aproximada [DP-182].
+export function paisesPrincipales(ficha, paises, max = 4) {
+  const filas = ficha.p.map((codigo) => ({ codigo, area: areaDePais(paises.get(codigo) ?? []) }));
+  filas.sort((a, b) => b.area - a.area || (a.codigo < b.codigo ? -1 : a.codigo > b.codigo ? 1 : 0));
+  return { codigos: filas.slice(0, max).map((f) => f.codigo), resto: Math.max(0, filas.length - max) };
+}
+
+// País cuyo polígono contiene el centro; si es mar, el más cercano.
+export function paisDeCirculo([lat, lon], paises) {
+  const p = { lat, lon };
+  let mejor = null;
+  let mejorKm = Infinity;
+  for (const [codigo, poligonos] of paises) {
+    for (const poligono of poligonos) {
+      const d = distanciaPoligonoKm(p, poligono);
+      if (d < mejorKm) {
+        mejor = codigo;
+        mejorKm = d;
+      }
+      if (d === 0) return codigo;
+    }
+  }
+  return mejor;
+}
+
+export function partidaMensajeNueva() {
+  return {
+    indice: 0,
+    fase: 'responder',
+    respuestas: [null, null, null, null, null],
+    puntos: [null, null, null, null, null],
+    seleccion: null,
+    activo: false,
+    texto: null,
+    ficha: null,
+    cercano: null,
+    motivo: null
+  };
 }

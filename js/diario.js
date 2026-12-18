@@ -566,7 +566,7 @@ export const LANZAMIENTOS = Object.freeze({
   imagenes: '2026-11-01',
   afirmaciones: '2026-11-01',
   caja: '2026-12-12'
-  // mensaje: 'AAAA-MM-DD'  <- cuando exista; con su propia serie
+  // mensaje: 'AAAA-MM-DD'  <- solo cuando el usuario dé la fecha (18.1.1); con SERIES.mensaje = 'mensajes'
 });
 export const SERIES = Object.freeze({ imagenes: 'casos', afirmaciones: 'casos', caja: 'caja' });
 
@@ -729,7 +729,7 @@ export function listaDeCasos({ calendario, afirmaciones, nHoy } = {}) {
 }
 
 // ---- Pedido por reto [16.3.1] ----
-const RETOS_PEDIDO = ['imagenes', 'afirmaciones', 'caja'];
+const RETOS_PEDIDO = ['imagenes', 'afirmaciones', 'caja', 'mensaje'];
 
 // ?reto=R&caso=N -> {reto, n} o null. Sin reto: 'imagenes'. No conoce nHoy.
 export function leerPedido(search) {
@@ -775,5 +775,37 @@ export function listaDeCajas({ caja, nHoy } = {}) {
     if (caja && typeof caja.mes === 'string') hay = caja.mes === mesDeReto('caja', n) ? dias.some((d) => d?.n === n) : null;
     filas.push({ n, fecha: fechaDeReto('caja', n), hoy: n === nHoy, caja: hay });
   }
+  return filas;
+}
+
+// ---- Mensaje interceptado [18.4.3] ----
+
+// Entero >= 0 con separador de millares desde cuatro cifras: es -> punto, en -> coma. No usa Intl.
+export function formatearMiles(n, idioma = IDIOMA_POR_DEFECTO) {
+  if (!Number.isInteger(n) || n < 0) throw new TypeError(`Entero no válido: ${String(n)}`);
+  const texto = String(n);
+  if (texto.length < 4) return texto;
+  return texto.replace(/\B(?=(\d{3})+(?!\d))/g, idioma === 'es' ? '.' : ',');
+}
+
+const CARDINALES = {
+  en: { n: 'N', s: 'S', e: 'E', o: 'W' },
+  es: { n: 'N', s: 'S', e: 'E', o: 'O' }
+};
+
+// 40.42, 'lat', 'es' -> '40,42° N'. Dos decimales siempre. `cardinales` = TEXTOS[idioma].mensaje.puntos_cardinales.
+export function formatearCoordenada(valor, eje, idioma = IDIOMA_POR_DEFECTO, cardinales = null) {
+  if (!Number.isFinite(valor) || (eje !== 'lat' && eje !== 'lon')) throw new TypeError('Coordenada no válida.');
+  const letras = cardinales ?? CARDINALES[idioma === 'es' ? 'es' : 'en'];
+  const letra = eje === 'lat' ? (valor < 0 ? letras.s : letras.n) : valor < 0 ? letras.o : letras.e;
+  const numero = Math.abs(valor).toFixed(2);
+  return `${idioma === 'es' ? numero.replace('.', ',') : numero}° ${letra}`;
+}
+
+// Filas de la lista de mensajes, de nHoy a 1. No sabe si hay archivo de cada día (validar lo garantiza).
+export function listaDeMensajes({ nHoy, lanzamiento } = {}) {
+  if (!Number.isInteger(nHoy) || nHoy < 1 || fechaDelDia(lanzamiento, 1) === null) return [];
+  const filas = [];
+  for (let n = nHoy; n >= 1; n--) filas.push({ n, fecha: fechaDelDia(lanzamiento, n), hoy: n === nHoy, mensaje: true });
   return filas;
 }
