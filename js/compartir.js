@@ -2,6 +2,8 @@
 // Solo importa funciones puras de la caja: las funciones puras no tocan DOM, navigator, document ni Date.now().
 import { fraseCaja, esPlenoCaja, filaEmoji } from './caja.js';
 import { retoValido } from './juego.js';
+import { esPlenoMensaje, filaMensaje, fraseMensaje, totalMensaje, tramoPuntos } from './mensaje.js';
+import { formatearMiles } from './diario.js';
 
 export const CUADROS = { A: '🟩', F: '🟥' };
 
@@ -94,7 +96,10 @@ export const DISENO = congelar({
     estrellaDiametro: 30,
     estrellaInterior: 0.382,
     estrellaPuntas: 5,
-    estrellaSeparacion: 14
+    estrellaSeparacion: 14,
+    // Mensaje interceptado [18.9.2]: "/ 5.000" a la derecha de la nota, en la misma línea base.
+    subnotaTam: 56,
+    subnotaSeparacion: 16
   },
   frase: { tam: 46, tamMin: 36, paso: 2, linea: 51, maxLineas: 2 },
   polaroids: {
@@ -113,6 +118,26 @@ export const DISENO = congelar({
       bien: [[-22, 2], [-6, 18], [24, -16]],
       mal: [[[-18, -18], [18, 18]], [[18, -18], [-18, 18]]]
     }
+  },
+  // Fichas de Mensaje interceptado [18.9.2]: cinco fichas de papel con los puntos de cada mensaje.
+  // El conjunto (sello + frase + fichas) se centra en vertical entre contenido.arriba y abajo.
+  fichas: {
+    ancho: 132,
+    alto: 156,
+    primerCentroX: 212,
+    paso: 164,
+    abajo: 876,
+    giros: [-3, 2, -1, 3, -2],
+    borde: 3,
+    banda: 14,
+    numeroTam: 22,
+    numeroY: 40,
+    puntosTam: 40,
+    puntosTamMin: 28,
+    puntosY: 108,
+    anchoPuntos: 112,
+    notaTamMin: 110,
+    margenBloque: 32
   },
   // Registro de la caja [15.8.2]: una cápsula por intento con sus pastillas ● ◐ ○ (nunca cifras).
   // El conjunto (sello + frase + registro) se centra en vertical entre contenido.arriba y abajo.
@@ -159,7 +184,13 @@ export const DISENO = congelar({
     exacta: '#4fa173',
     desplazada: '#f2a93b',
     desplazadaBorde: '#c4841f',
-    ausente: '#8f98a8'
+    ausente: '#8f98a8',
+    tramoAlto: '#1e5d3a',
+    tramoMedio: '#f2a93b',
+    tramoMedioTexto: '#9a6a08',
+    tramoBajo: '#9b1c1c',
+    fichaPlenoBanda: '#f2a93b',
+    fichaPlenoTexto: '#7a5406'
   },
   // Color del sello de la caja (sin color, el de la paleta).
   sellos: {
@@ -191,7 +222,7 @@ export const DISENO = congelar({
   }
 });
 
-const RETOS_TARJETA = ['imagenes', 'afirmaciones', 'caja'];
+const RETOS_TARJETA = ['imagenes', 'afirmaciones', 'caja', 'mensaje'];
 const RE_RESULTADOS = /^[AF-]{5}$/;
 // Longitud del código según el máximo de intentos del modo (Fácil 12, Normal 8, Extremo 6) [15.1, 3.4b].
 const LONGITUD_POR_MAX = { 12: 4, 8: 4, 6: 5 };
@@ -248,10 +279,44 @@ function datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, loc
   };
 }
 
+// Tarjeta de Mensaje interceptado [18.9.2]: total en el sello y los puntos de cada mensaje en cinco fichas.
+// Nunca idiomas, textos, países, zonas ni si cada mensaje era real o inventado.
+function datosTarjetaMensaje({ n, fechaTexto, puntos, racha, archivo, locale, idioma, textos }) {
+  if (!Array.isArray(puntos) || puntos.length !== 5 || !puntos.every((p) => Number.isInteger(p) && p >= 0 && p <= 1000)) {
+    throw new TypeError('puntos no válidos');
+  }
+  const may = (s) => String(s).toLocaleUpperCase(locale);
+  const lengua = idioma ?? (String(locale).startsWith('es') ? 'es' : 'en');
+  const total = totalMensaje(puntos);
+  const pleno = esPlenoMensaje(puntos);
+  const enArchivo = archivo === true;
+  return {
+    pleno,
+    paleta: pleno ? 'pleno' : 'normal',
+    logo: 'identifAI-it',
+    caso: rellenar(enArchivo ? textos.mensaje_archivo : textos.mensaje, { n, fecha: may(fechaTexto) }),
+    pestana: may(textos.pestana_mensaje),
+    tema: null,
+    sello: {
+      titulo: pleno ? textos.sello_pleno : textos.sello,
+      estrellas: pleno,
+      nota: formatearMiles(total, lengua),
+      subnota: textos.total_sobre,
+      color: pleno ? 'dorado' : null
+    },
+    frase: may(textos.frases_mensaje[fraseMensaje(total)]),
+    polaroids: null,
+    registro: null,
+    fichas: puntos.map((p, k) => ({ numero: String(k + 1).padStart(2, '0'), puntos: formatearMiles(p, lengua), tramo: tramoPuntos(p) })),
+    pie: { izquierda: pieTarjeta(textos, { archivo: enArchivo, pleno, racha }), derecha: textos.web }
+  };
+}
+
 // Datos de la tarjeta: solo acierto o fallo por posición, nunca la verdad de una prueba [14.3.6].
 // Con la caja, `caja: {final, usados, max, pistas, cierre}` y `frases` (caja.frases, 7) en lugar de `resultados`.
-export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados, racha, archivo, locale, textos, caja, frases }) {
+export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados, racha, archivo, locale, textos, caja, frases, puntos, idioma }) {
   if (!RETOS_TARJETA.includes(reto)) throw new TypeError('reto no válido');
+  if (reto === 'mensaje') return datosTarjetaMensaje({ n, fechaTexto, puntos, racha, archivo, locale, idioma, textos });
   if (reto === 'caja') return datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, locale, textos, frases });
   if (typeof resultados !== 'string' || !RE_RESULTADOS.test(resultados)) throw new TypeError('resultados no válidos');
   const may = (s) => String(s).toLocaleUpperCase(locale);
@@ -307,6 +372,15 @@ export function partirLineas(texto, medir, anchoMax, maxLineas = 2) {
 export function textoCompartirCaja({ plantilla, caso, modo, estado, usados, max, filas, racha, url }) {
   const lineas = (Array.isArray(filas) ? filas : []).map((f) => (typeof f === 'string' ? f : filaEmoji(f)));
   return rellenar(plantilla, { caso, modo, estado, usados, max, filas: lineas.join('\n'), racha, url });
+}
+
+// Reserva de solo texto de Mensaje interceptado [18.9.3]: total y una fila 🟩🟨🟥 por mensaje, nunca idiomas.
+// Con `puntos` (y `idioma`) calcula el total y la fila; `total` y `cuadros` ya preparados mandan si se pasan.
+export function textoCompartirMensaje({ plantilla, caso, puntos, idioma, total, cuadros: fila, racha, url }) {
+  const totalTexto = total ?? formatearMiles(totalMensaje(puntos), idioma);
+  const filaTexto = fila ?? filaMensaje(puntos);
+  const valores = { caso, total: typeof totalTexto === 'number' ? formatearMiles(totalTexto, idioma) : totalTexto, cuadros: filaTexto, racha, url };
+  return rellenar(plantilla, valores).replace(/\s+$/u, '');
 }
 
 export function nombrePng({ reto, n, archivo }) {
@@ -446,10 +520,17 @@ function medirSello(ctx, datos, notaTam) {
     ? anchoTitulo + 2 * (s.estrellaSeparacion + s.estrellaDiametro)
     : anchoTitulo;
   ctx.font = fuenteTitulos(notaTam);
-  const anchoNota = ancho(ctx, datos.sello.nota);
+  const anchoSoloNota = ancho(ctx, datos.sello.nota);
+  let anchoNota = anchoSoloNota;
+  if (datos.sello.subnota) {
+    ctx.font = fuenteTitulos(s.subnotaTam);
+    anchoNota += s.subnotaSeparacion + ancho(ctx, datos.sello.subnota);
+  }
   const notaLinea = Math.round((s.notaLinea * notaTam) / s.notaTam);
   return {
     anchoTitulo,
+    anchoSoloNota,
+    anchoNota,
     ancho: Math.max(anchoGrupo, anchoNota) + 2 * s.rellenoH + 2 * s.borde,
     alto: 2 * s.borde + 2 * s.rellenoV + s.tituloLinea + notaLinea,
     notaLinea
@@ -480,8 +561,22 @@ function dibujarSello(ctx, datos, paleta, cy, notaTam, medida) {
     estrella(ctx, -xTitulo + s.estrellaSeparacion + d / 2, yTitulo, d, s.estrellaInterior);
   }
   ctx.font = fuenteTitulos(notaTam);
-  ctx.textAlign = 'center';
-  textoCentrado(ctx, datos.sello.nota, 0, -h / 2 + s.borde + s.rellenoV + s.tituloLinea + medida.notaLinea / 2);
+  const yNota = -h / 2 + s.borde + s.rellenoV + s.tituloLinea + medida.notaLinea / 2;
+  if (datos.sello.subnota) {
+    // Nota y subnota ("/ 5.000") en la misma línea base, el conjunto centrado en el sello [18.9.2].
+    const x0 = -medida.anchoNota / 2;
+    ctx.textAlign = 'left';
+    const alto = ctx.measureText('H').actualBoundingBoxAscent;
+    const conMetricas = typeof alto === 'number' && Number.isFinite(alto) && alto > 0;
+    const base = conMetricas ? yNota + alto / 2 : yNota;
+    ctx.textBaseline = conMetricas ? 'alphabetic' : 'middle';
+    ctx.fillText(datos.sello.nota, x0, base);
+    ctx.font = fuenteTitulos(s.subnotaTam);
+    ctx.fillText(datos.sello.subnota, x0 + medida.anchoSoloNota + s.subnotaSeparacion, base);
+  } else {
+    ctx.textAlign = 'center';
+    textoCentrado(ctx, datos.sello.nota, 0, yNota);
+  }
   ctx.restore();
 }
 
@@ -605,6 +700,57 @@ function dibujarPolaroids(ctx, datos, paleta) {
     }
     ctx.restore();
   });
+}
+
+function colorTramo(tramo) {
+  const col = DISENO.colores;
+  return tramo === 'alto' ? col.tramoAlto : tramo === 'medio' ? col.tramoMedio : col.tramoBajo;
+}
+
+// Cinco fichas de papel con la banda del color del tramo (en pleno, todas doradas) [18.9.2].
+function dibujarFichas(ctx, datos, paleta, yArriba) {
+  const f = DISENO.fichas;
+  const col = DISENO.colores;
+  const cy = yArriba + f.alto / 2;
+  datos.fichas.forEach((ficha, k) => {
+    const banda = datos.pleno ? col.fichaPlenoBanda : colorTramo(ficha.tramo);
+    const texto = datos.pleno ? col.fichaPlenoTexto : ficha.tramo === 'medio' ? col.tramoMedioTexto : colorTramo(ficha.tramo);
+    ctx.save();
+    ctx.translate(f.primerCentroX + f.paso * k, cy);
+    ctx.rotate(f.giros[k] * RAD);
+    ctx.fillStyle = paleta.polaroid;
+    ctx.fillRect(-f.ancho / 2, -f.alto / 2, f.ancho, f.alto);
+    ctx.strokeStyle = banda;
+    ctx.lineWidth = f.borde;
+    ctx.strokeRect(-f.ancho / 2 + f.borde / 2, -f.alto / 2 + f.borde / 2, f.ancho - f.borde, f.alto - f.borde);
+    ctx.fillStyle = banda;
+    ctx.fillRect(-f.ancho / 2, -f.alto / 2, f.ancho, f.banda);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = fuenteDatos(f.numeroTam);
+    ctx.fillStyle = col.tema;
+    textoCentrado(ctx, ficha.numero, 0, -f.alto / 2 + f.numeroY);
+    let tam = f.puntosTam;
+    ctx.font = fuenteTitulos(tam);
+    while (tam > f.puntosTamMin && ancho(ctx, ficha.puntos) > f.anchoPuntos) {
+      tam -= 1;
+      ctx.font = fuenteTitulos(tam);
+    }
+    ctx.fillStyle = texto;
+    textoCentrado(ctx, ficha.puntos, 0, -f.alto / 2 + f.puntosY);
+    ctx.restore();
+  });
+}
+
+// Mensaje interceptado: sello, frase y fichas se centran juntos en vertical en el papel [18.9.2].
+function dibujarMensaje(ctx, datos, paleta) {
+  const c = DISENO.contenido;
+  const f = DISENO.fichas;
+  const alto = f.abajo - c.arriba;
+  const plan = planBloque(ctx, datos, alto - f.alto - f.margenBloque, { notaTamMin: f.notaTamMin, girado: true });
+  const yArriba = c.arriba + (alto - (plan.alto + f.margenBloque + f.alto)) / 2;
+  pintarBloque(ctx, datos, paleta, plan, yArriba);
+  dibujarFichas(ctx, datos, paleta, yArriba + plan.alto + f.margenBloque);
 }
 
 // Alto del registro: hasta 5 cápsulas por columna.
@@ -742,7 +888,9 @@ export function dibujarTarjeta(ctx, datos) {
   dibujarCinta(ctx, paleta.cinta);
   dibujarCabecera(ctx, datos);
   dibujarCarpeta(ctx, datos, paleta);
-  if (Array.isArray(datos.registro)) {
+  if (Array.isArray(datos.fichas)) {
+    dibujarMensaje(ctx, datos, paleta);
+  } else if (Array.isArray(datos.registro)) {
     // La caja: sello, frase y registro se centran juntos en vertical en el papel [15.8.2].
     dibujarCaja(ctx, datos, paleta);
   } else {

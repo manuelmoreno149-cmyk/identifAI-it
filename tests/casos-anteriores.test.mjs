@@ -267,7 +267,7 @@ test('364. con localStorage roto, el archivo va a sessionStorage', () => {
 // ---- 365. compartir ----
 test('365. urlDeCaso y plantillas de archivo', () => {
   assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'caja'), 'https://identifaiit.com/es/?reto=caja&caso=3');
-  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'mensaje'), 'https://identifaiit.com/es/');
+  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'mensaje'), 'https://identifaiit.com/es/?reto=mensaje&caso=3');
   assert.equal(urlDeCaso('https://identifaiit.com/es/', 3), 'https://identifaiit.com/es/');
   for (const n of [0, '1', null, 1.5, -2]) assert.equal(urlDeCaso('https://identifaiit.com/es/', n, 'imagenes'), 'https://identifaiit.com/es/');
 
