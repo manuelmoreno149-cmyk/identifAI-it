@@ -1290,3 +1290,100 @@ test('454 caja: el sitemap no enlaza días no terminados', async () => {
     assert.ok(r.errores.includes('sitemap.xml: enlaza el caso n.º 45, que no ha terminado según la hora de España.'), r.errores.join('\n'));
   }, CAJA_PUBLICADA);
 });
+
+// ---------- Mensaje interceptado: nada se publica sin fecha, URL, nombres neutros y marcas (540) ----------
+
+const URLS_MENSAJE = [
+  "export const URL_TATOEBA_FRASE = 'https://tatoeba.org/en/sentences/show/';",
+  "export const URL_CC_BY_2_FR = 'https://creativecommons.org/licenses/by/2.0/fr/';",
+  "export const URL_CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';"
+].join('\n');
+
+test('540 nada de Mensaje interceptado sin fecha: datos, fuentes, páginas y sitemap', async () => {
+  await proyecto(async (p) => {
+    const r = await p.ejecutar();
+    assert.deepEqual(r.errores, []);
+  });
+  for (const [rel, texto] of [['data/mensajes/1.json', '{}'], ['fonts/mensajes/abcdefghij.woff2', 'x'], ['fonts/OFL-noto.txt', 'OFL']]) {
+    await proyecto(async (p) => {
+      p.escribe(rel, texto);
+      const r = await p.ejecutar();
+      assert.ok(hay(r.errores, /^Mensaje interceptado no tiene fecha de lanzamiento: data\/mensajes\/ y fonts\/mensajes\/ no se publican todavía\.$/), `${rel}: ${r.errores.join(' | ')}`);
+    });
+  }
+  await proyecto(async (p) => {
+    cambiar(p, 'es/como-jugar/index.html', '<h1>', '<p>Tatoeba</p><h1>');
+    const r = await p.ejecutar();
+    assert.ok(hay(r.errores, /^es\/como-jugar\/index\.html: habla de Mensaje interceptado/), r.errores.join(' | '));
+  });
+  await proyecto(async (p) => {
+    cambiar(p, 'sitemap.xml', '</urlset>', '<url><loc>https://identifaiit.com/en/intercepted-message/</loc></url></urlset>');
+    const r = await p.ejecutar();
+    assert.ok(hay(r.errores, /^sitemap\.xml: tiene una dirección de Mensaje interceptado/), r.errores.join(' | '));
+  });
+});
+
+test('540 con fecha de lanzamiento: hace falta fonts/OFL-noto.txt y la sección de créditos', async () => {
+  await proyecto(async (p) => {
+    const r = await p.ejecutar({ lanzamientoMensaje: '2999-01-01' });
+    assert.ok(hay(r.errores, /^Falta fonts\/OFL-noto\.txt/), r.errores.join(' | '));
+    assert.ok(hay(r.errores, /^en\/credits\/index\.html: falta la sección de créditos de Mensaje interceptado/));
+    assert.ok(hay(r.errores, /^es\/creditos\/index\.html: falta la sección de créditos de Mensaje interceptado/));
+  });
+});
+
+test('540 URL externas en js/: solo las tres constantes de js/mensaje.js, comparadas literalmente', async () => {
+  await proyecto(async (p) => {
+    p.escribe('js/mensaje.js', `// prueba\n${URLS_MENSAJE}\n`);
+    const r = await p.ejecutar();
+    assert.ok(!hay(r.errores, /URL externa/), r.errores.join(' | '));
+  }, {});
+  await proyecto(async (p) => {
+    p.escribe('js/mensaje.js', `${URLS_MENSAJE}\nexport const OTRA = 'https://example.com/';\n`);
+    assert.ok(hay((await p.ejecutar()).errores, /^js\/mensaje\.js: contiene una URL externa/));
+  });
+  await proyecto(async (p) => {
+    p.escribe('js/mensaje.js', URLS_MENSAJE.replace('show/', 'show/x/') + '\n');
+    assert.ok(hay((await p.ejecutar()).errores, /^js\/mensaje\.js: contiene una URL externa/), 'una constante cambiada ya no vale');
+  });
+  await proyecto(async (p) => {
+    p.escribe('js/otro.js', `${URLS_MENSAJE}\n`);
+    assert.ok(hay((await p.ejecutar()).errores, /^js\/otro\.js: contiene una URL externa/), 'en otro archivo, ninguna');
+  });
+});
+
+test('540 nombres neutros: invent, falsific, forger, madeup y made-up en la plantilla y los CSS; data-verdad en la plantilla', async () => {
+  for (const [html, patron] of [
+    ['<div id="mensaje-inventado"></div>', /id="mensaje-inventado" contiene "invent"/],
+    ['<div class="sello-falsificacion"></div>', /class="sello-falsificacion" contiene "falsific"/],
+    ['<div data-forgery="x"></div>', /el atributo data-forgery contiene "forger"/],
+    ['<div data-modo="made-up"></div>', /data-modo="made-up" contiene "made-up"/],
+    ['<div data-verdad="1"></div>', /data-verdad no puede estar en la plantilla/]
+  ]) {
+    await proyecto(async (p) => {
+      cambiar(p, 'herramientas/plantillas/juego.html', '</body>', `${html}</body>`);
+      const r = await p.ejecutar();
+      assert.ok(hay(r.errores, new RegExp(`^herramientas/plantillas/juego\\.html: .*${patron.source}`)) || hay(r.errores, patron), `${html}: ${r.errores.join(' | ')}`);
+    });
+  }
+  await proyecto(async (p) => {
+    p.escribe('css/componentes.css', '/* .invent */\n.sello-madeup:hover, #x[data-forgery] { color: red; }\n@keyframes inventado { to { opacity: 0; } }\n.ok { color: red; }\n');
+    const r = await p.ejecutar();
+    assert.ok(hay(r.errores, /^css\/componentes\.css: el selector "\.sello-madeup" contiene "madeup"/), r.errores.join(' | '));
+    assert.ok(hay(r.errores, /^css\/componentes\.css: el selector "\[data-forgery\]" contiene "forger"/));
+    assert.equal(r.errores.filter((e) => /^css\/componentes\.css: el selector/.test(e)).length, 2, 'ni comentarios ni @keyframes ni .ok');
+  });
+});
+
+test('540 contenido condicionado: marcas solo-mensaje desemparejadas o anidadas, con archivo y línea', async () => {
+  await proyecto(async (p) => {
+    cambiar(p, 'herramientas/contenido/es/sobre.html', '<!-- /solo-mensaje -->', '');
+    const r = await p.ejecutar();
+    assert.ok(hay(r.errores, /^herramientas\/contenido\/es\/sobre\.html: línea \d+: apertura de solo-mensaje sin cierre/), r.errores.join(' | '));
+  });
+  await proyecto(async (p) => {
+    cambiar(p, 'herramientas/contenido/en/sobre.html', '<!-- solo-mensaje -->', '<!-- solo-mensaje -->\n<!-- solo-mensaje -->');
+    const r = await p.ejecutar();
+    assert.ok(hay(r.errores, /^herramientas\/contenido\/en\/sobre\.html: línea \d+: marca solo-mensaje anidada/), r.errores.join(' | '));
+  });
+});

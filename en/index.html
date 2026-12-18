@@ -150,7 +150,7 @@
       </div>
 
       <div class="reto-tarjeta" data-reto-tarjeta="mensaje">
-      <button type="button" class="reto" data-reto-boton="mensaje" aria-disabled="true" aria-labelledby="reto-mensaje-nombre" aria-describedby="reto-mensaje-desc reto-mensaje-estado">
+      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="mensaje" aria-disabled="true" data-proxima="si" aria-labelledby="reto-mensaje-nombre" aria-describedby="reto-mensaje-numero reto-mensaje-desc reto-mensaje-estado reto-mensaje-aviso">
         <span class="reto-ilustracion" aria-hidden="true">
           <svg class="ilustracion-mapa" viewBox="0 0 300 220" focusable="false">
             <ellipse cx="152" cy="204" rx="120" ry="8" fill="#000" opacity="0.35"/>
@@ -173,11 +173,15 @@
             <circle cx="173" cy="91" r="4" fill="#f0a39e"/>
           </svg>
         </span>
+        <span class="reto-numero" id="reto-mensaje-numero"></span>
         <span class="reto-nombre" id="reto-mensaje-nombre" data-texto="portada.reto_mensaje">Intercepted message</span>
         <span class="reto-desc" id="reto-mensaje-desc"><span class="largo" data-texto="portada.desc_reto_mensaje">Real or made-up language? Pinpoint where it comes from.</span><span class="corto" data-texto="portada.desc_corta_mensaje">Real or made-up?</span></span>
-        <span class="reto-estado" id="reto-mensaje-estado" data-texto="portada.proximamente">COMING SOON</span>
+        <span class="reto-estado" id="reto-mensaje-estado"></span>
+        <span class="solo-lectores" id="reto-mensaje-aviso"></span>
+        <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Open file</span><span class="corto" data-texto="portada.abrir_corto">Open</span><span class="icono-flecha"></span></span>
         <span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">COMING SOON</span>
       </button>
+      <button type="button" id="reto-mensaje-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="mensaje" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Past cases</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
       </div>
 
     </div>
@@ -215,6 +219,7 @@
         <span data-reto-nombre="imagenes" data-texto="instrucciones.pestana_imagenes">Images</span>
         <span data-reto-nombre="afirmaciones" data-texto="instrucciones.pestana_afirmaciones">Fact or Fake</span>
         <span data-reto-nombre="caja" data-texto="instrucciones.pestana_caja">The Safe</span>
+        <span data-reto-nombre="mensaje" data-texto="instrucciones.pestana_mensaje">Intercepted message</span>
       </p>
       <button type="button" id="instrucciones-casos-boton" class="boton-casos" data-accion="abrir-casos" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden>
         <span class="boton-texto" id="instrucciones-casos-texto"></span>
@@ -228,11 +233,13 @@
           <span data-reto-nombre="imagenes" data-texto="portada.reto_imagenes">Images</span>
           <span data-reto-nombre="afirmaciones" data-texto="portada.reto_afirmaciones">Fact or Fake</span>
           <span data-reto-nombre="caja" data-texto="portada.reto_caja">The Safe</span>
+          <span data-reto-nombre="mensaje" data-texto="portada.reto_mensaje">Intercepted message</span>
         </h2>
         <p id="instrucciones-frase">
           <span data-reto-nombre="imagenes" data-texto="instrucciones.frase_imagenes">Five photos. One call each: real or AI.</span>
           <span data-reto-nombre="afirmaciones" data-texto="instrucciones.frase_afirmaciones">A true fact or a clever lie?</span>
           <span data-reto-nombre="caja" data-texto="instrucciones.frase_caja">One code. Every attempt leaves a clue.</span>
+          <span data-reto-nombre="mensaje" data-texto="instrucciones.frase_mensaje">Where does each message come from?</span>
         </p>
         <ol id="instrucciones-pasos"></ol>
         <!-- Ejemplo de pistas de la caja (15.7.2): lo compone main.js con span.pista-icono[data-pista] y span.solo-lectores -->
@@ -286,6 +293,21 @@
             <span class="ejemplo-boton" data-texto="afirmaciones.boton_generada">FAKE</span>
           </div>
         </div>
+        <div id="instrucciones-reglas-mensaje" hidden>
+          <h3 data-texto="instrucciones.reglas">HOUSE RULES</h3>
+          <div class="instrucciones-aviso-mensaje">
+            <span class="aviso-icono" aria-hidden="true"></span>
+            <p class="aviso-titulo" data-texto="instrucciones.aviso_titulo">Stay on the case</p>
+            <p id="instrucciones-aviso-mensaje" data-texto="mensaje.aviso_oculta">Leaving the page for more than a few seconds scores 0 for that message.</p>
+          </div>
+          <p class="instrucciones-puntos-titulo" data-texto="instrucciones.puntos_mensaje_titulo">SCORING</p>
+          <ul id="instrucciones-puntos-mensaje"></ul>
+          <div id="instrucciones-ejemplo-mensaje" aria-hidden="true">
+            <span class="ejemplo-papel"></span>
+            <span class="ejemplo-chincheta"></span>
+            <span class="ejemplo-sello" data-texto="mensaje.sello_titulo">FORGERY</span>
+          </div>
+        </div>
         <button type="button" class="boton boton-primario" data-accion="empezar">
           <span class="boton-texto" data-texto="instrucciones.boton_empezar">Open the case</span>
         </button>
@@ -298,7 +320,7 @@
   <section class="pantalla" id="pantalla-cargando" hidden>
     <div class="centrado">
       <div class="lupa-giro" aria-hidden="true"></div>
-      <p role="status" tabindex="-1" data-foco data-texto="cargando.texto">Preparing the case evidence...</p>
+      <p role="status" tabindex="-1" data-foco><span data-reto-nombre="imagenes" data-texto="cargando.texto">Preparing the case evidence...</span><span data-reto-nombre="mensaje" data-texto="cargando.texto_mensaje">Unfolding the map...</span></p>
     </div>
   </section>
 
@@ -489,6 +511,69 @@
     </div>
   </section>
 
+  <!-- Mensaje interceptado (18.6.3, R24): la ficha de papel y el mapa; la revelacion va en la misma pantalla -->
+  <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" hidden>
+    <header class="mensaje-cabecera">
+      <button type="button" class="boton-volver" data-accion="volver-portada"><span class="boton-volver-flecha" aria-hidden="true">←</span><span class="boton-texto" data-texto="mensaje.volver">All case files</span></button>
+      <h2 id="mensaje-titulo"><span id="mensaje-titulo-reto" data-texto="portada.reto_mensaje">Intercepted message</span> · <span id="mensaje-titulo-caso"></span></h2>
+      <p id="mensaje-chip"></p>
+    </header>
+    <div id="mensaje-cuerpo">
+      <div id="mensaje-zona-ficha">
+        <p id="mensaje-etiqueta" class="solo-lectores" tabindex="-1" data-foco></p>
+        <p id="mensaje-aviso" data-texto="mensaje.aviso_oculta" hidden>Leaving the page for more than a few seconds scores 0 for that message.</p>
+        <article id="mensaje-ficha" aria-labelledby="mensaje-etiqueta">
+          <header class="mensaje-ficha-cabecera" aria-hidden="true">
+            <p id="mensaje-ficha-titulo"></p>
+            <p class="mensaje-ficha-secreto" data-texto="mensaje.alto_secreto">TOP SECRET</p>
+          </header>
+          <p id="mensaje-texto" dir="auto" translate="no" class="notranslate"></p>
+          <p id="mensaje-cargando" data-texto="mensaje.descifrando" hidden>Decoding the transmission...</p>
+          <p class="mensaje-ficha-sello" aria-hidden="true" data-texto="mensaje.sello_titulo">FORGERY</p>
+        </article>
+        <p id="mensaje-consigna" data-texto="mensaje.consigna">REAL LANGUAGE? POINT TO WHERE IT COMES FROM ON THE MAP. MADE UP? MARK THE STAMP.</p>
+        <div id="mensaje-revelacion" role="status" aria-live="polite" hidden>
+          <p id="mensaje-revelacion-banda"></p>
+          <p id="mensaje-revelacion-sello"></p>
+          <p id="mensaje-revelacion-titulo"></p>
+          <p id="mensaje-revelacion-zona"></p>
+          <p id="mensaje-revelacion-nota"></p>
+          <p id="mensaje-revelacion-puntos"><span id="mensaje-puntos"></span> <span id="mensaje-puntos-etiqueta" data-texto="mensaje.puntos_etiqueta">points</span></p>
+          <p id="mensaje-cuenta"></p>
+          <p id="mensaje-distancia"></p>
+          <p id="mensaje-credito"></p>
+        </div>
+      </div>
+      <div id="mensaje-zona-mapa">
+        <div id="mensaje-mapa" tabindex="0" role="application" data-texto-aria="mensaje.mapa_etiqueta" aria-label="World map. Arrows: move the pin; + and −: zoom; F: stamp; Enter: confirm." aria-describedby="mensaje-ayuda">
+          <canvas id="mensaje-lienzo" aria-hidden="true"></canvas>
+          <span id="mensaje-chincheta" aria-hidden="true" hidden></span>
+          <div id="mensaje-zoom" role="group" data-texto-aria="mensaje.zoom" aria-label="Zoom">
+            <button type="button" data-accion="mensaje-acercar" data-texto-aria="mensaje.acercar" aria-label="Zoom in" aria-keyshortcuts="+">+</button>
+            <button type="button" data-accion="mensaje-alejar" data-texto-aria="mensaje.alejar" aria-label="Zoom out" aria-keyshortcuts="-">−</button>
+          </div>
+        </div>
+        <p id="mensaje-ayuda"><span class="largo" data-texto="mensaje.ayuda">Tap the map to drop the pin. Pinch or use + / − to zoom. Move the pin before confirming.</span><span class="corto" data-texto="mensaje.ayuda_corta">Tap to drop the pin. Pinch to zoom.</span></p>
+        <ol id="mensaje-tira" data-texto-aria="mensaje.tira" aria-label="Points per message">
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">1</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">2</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">3</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">4</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">5</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+        </ol>
+      </div>
+      <div id="mensaje-acciones">
+        <button type="button" id="mensaje-sello" class="mensaje-sello" data-accion="mensaje-sello" aria-pressed="false" aria-keyshortcuts="F">
+          <span class="mensaje-sello-titulo" data-texto="mensaje.sello_titulo">FORGERY</span>
+          <span class="mensaje-sello-desc" data-texto="mensaje.sello_desc">made-up language</span>
+        </button>
+        <button type="button" class="boton boton-primario" data-accion="mensaje-confirmar" aria-keyshortcuts="Enter" disabled><span class="boton-texto" data-texto="mensaje.confirmar">Confirm origin</span></button>
+        <button type="button" class="boton boton-primario" data-accion="siguiente" aria-keyshortcuts="Enter" hidden><span class="boton-texto" id="mensaje-siguiente-texto"></span></button>
+      </div>
+    </div>
+    <p id="mensaje-anuncio" class="solo-lectores" aria-live="polite"></p>
+  </section>
+
   <!-- Resultado -->
   <section class="pantalla" id="pantalla-resultado" hidden>
     <div class="cinta-peligro" aria-hidden="true"></div>
@@ -512,6 +597,7 @@
         <span data-reto-nombre="imagenes" data-texto="resultado.nota_imagenes">Tap a photo to see its file</span>
         <span data-reto-nombre="afirmaciones" data-texto="resultado.nota_afirmaciones">Tap a claim to read the truth again</span>
         <span data-reto-nombre="caja" data-texto="resultado.nota_caja">Compare your attempts with the code</span>
+        <span data-reto-nombre="mensaje" data-texto="resultado.nota_mensaje">Tap a message to see it again</span>
       </p>
     </div>
     <!-- Pie: rachas y cuenta atras a la izquierda, botones a la derecha -->
@@ -592,6 +678,16 @@
     <div id="ficha-aclaracion" hidden>
       <p id="ficha-aclaracion-texto"></p>
       <ul id="ficha-detalles"></ul>
+    </div>
+    <div id="ficha-mensaje" hidden>
+      <p id="ficha-mensaje-texto" dir="auto" translate="no" class="notranslate"></p>
+      <p id="ficha-mensaje-sello"></p>
+      <p id="ficha-mensaje-titulo"></p>
+      <p id="ficha-mensaje-zona"></p>
+      <p id="ficha-mensaje-nota"></p>
+      <p id="ficha-mensaje-respuesta"></p>
+      <p id="ficha-mensaje-puntos"></p>
+      <p id="ficha-mensaje-credito"></p>
     </div>
     <button type="button" id="ficha-cerrar" class="boton" data-accion="cerrar-ficha">
       <span class="boton-texto" data-texto="ficha.cerrar">Close</span>

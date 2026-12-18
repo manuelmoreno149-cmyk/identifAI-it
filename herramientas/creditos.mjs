@@ -12,7 +12,7 @@ import {
   prefijo
 } from './paginas.mjs';
 import { TEXTOS } from '../js/textos.js';
-import { IDIOMAS } from '../js/diario.js';
+import { IDIOMAS, LANZAMIENTOS } from '../js/diario.js';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -21,12 +21,11 @@ export const TIPOGRAFIAS = [
   { familia: 'Special Elite', licencia: 'Apache License 2.0', archivo: 'fonts/LICENSE-special-elite.txt' }
 ];
 
-// Mensaje interceptado (spec 17.10): preparado y SIN publicar. La página de créditos no lo usa hasta la fase 2, cuando
-// existan sus textos (creditos.mensajes, creditos.mensajes_intro) y fonts/OFL-noto.txt [DP-167].
+// Mensaje interceptado (spec 17.10 y 18.10.2): solo se publica con lanzamiento (LANZAMIENTOS.mensaje); sin él, la página no cambia.
 export const TIPOGRAFIA_MENSAJES = Object.freeze({ familia: 'Noto', licencia: 'SIL Open Font License 1.1', archivo: 'fonts/OFL-noto.txt' });
 
 // Créditos de las frases que han salido publicadas: id, autor y licencia de cada una, sacados de las fichas (v2).
-// Preparado para la fase 2; la página no lo usa todavía.
+// Para el archivo de la fase 3 [DP-183]; la página de créditos no lista frases.
 export function frasesDeFichas(fichas) {
   const vistas = new Map();
   for (const f of fichas) {
@@ -103,11 +102,33 @@ export function parejasCreditos(banco) {
   );
 }
 
-export function generarCreditosHtml({ parejas, idioma = 'en', textos = TEXTOS[idioma], tipografias = TIPOGRAFIAS, plantillas = leerPlantillas(), editor = null, ajustes }) {
+// Sección de Mensaje interceptado [18.10.2]: solo con lanzamiento (LANZAMIENTOS.mensaje definido; los tests lo inyectan con `mensaje`).
+export const hayLanzamientoMensaje = (lanzamientos = LANZAMIENTOS) => lanzamientos?.mensaje !== undefined;
+
+export function seccionMensajes(c) {
+  const e = escaparHtml;
+  const fuentes = FUENTES_MENSAJES.map(
+    (f) =>
+      `      <li><a href="${e(f.url)}" rel="noopener">${e(f.nombre)}</a> · ${e(f.licencia)} · ${e(f.atribucion)}</li>`
+  ).join('\n');
+  return `
+  <section id="creditos-mensajes" aria-labelledby="creditos-mensajes-titulo">
+    <h2 id="creditos-mensajes-titulo">${e(c.mensajes)}</h2>
+    <p>${e(c.mensajes_intro)}</p>
+    <p>${e(c.mensajes_cambios)}</p>
+    <p>${e(c.mensajes_inventados)}</p>
+    <h3>${e(c.mensajes_fuentes)}</h3>
+    <ul>
+${fuentes}
+    </ul>
+  </section>`;
+}
+
+export function generarCreditosHtml({ parejas, idioma = 'en', textos = TEXTOS[idioma], tipografias = TIPOGRAFIAS, plantillas = leerPlantillas(), editor = null, ajustes, mensaje = hayLanzamientoMensaje() }) {
   if (!IDIOMAS.includes(idioma)) throw new TypeError(`Idioma no válido: ${String(idioma)}`);
   const c = textos.creditos;
   const e = escaparHtml;
-  const tipos = tipografias
+  const tipos = (mensaje ? [...tipografias, TIPOGRAFIA_MENSAJES] : tipografias)
     .map((t) => `      <li>${e(t.familia)} · ${e(t.licencia)} (<a href="${prefijo(2)}${e(t.archivo)}">${e(c.ver_licencia)}</a>)</li>`)
     .join('\n');
   const imagenes =
@@ -132,7 +153,7 @@ ${imagenes}
   <section id="creditos-afirmaciones">
     <h2>${e(c.afirmaciones)}</h2>
     <p>${e(c.afirmaciones_texto)}</p>
-  </section>`;
+  </section>${mensaje ? seccionMensajes(c) : ''}`;
   return generarPagina({
     idioma,
     clave: 'creditos',
@@ -146,8 +167,8 @@ ${imagenes}
 }
 
 // `ajustes` ({editor, anunciosActivos, publicable}, de ajustesDe) o, más simple, solo `editor`.
-export function creditosParaBanco(banco, idioma = 'en', plantillas = leerPlantillas(), ajustes = AJUSTES_NULOS) {
-  return generarCreditosHtml({ idioma, parejas: parejasCreditos(banco), plantillas, ajustes });
+export function creditosParaBanco(banco, idioma = 'en', plantillas = leerPlantillas(), ajustes = AJUSTES_NULOS, mensaje = hayLanzamientoMensaje()) {
+  return generarCreditosHtml({ idioma, parejas: parejasCreditos(banco), plantillas, ajustes, mensaje });
 }
 
 // Editor de AdSense, ANUNCIOS_ACTIVOS y aviso legal de la raíz (spec 13): la cabecera y el pie de los créditos dependen de ellos.
@@ -157,12 +178,12 @@ export function ajustesDeRaiz(raiz = RAIZ) {
 }
 
 // Escribe las dos páginas (creditos.html y creditos.es.html). `raiz` permite probarlo en una carpeta temporal.
-export function escribirCreditos({ banco, raiz = RAIZ, ajustes = ajustesDeRaiz(raiz) }) {
+export function escribirCreditos({ banco, raiz = RAIZ, ajustes = ajustesDeRaiz(raiz), mensaje = hayLanzamientoMensaje() }) {
   const plantillas = leerPlantillas();
   for (const idioma of IDIOMAS) {
     const destino = resolve(raiz, ...ARCHIVOS_CREDITOS[idioma].split('/'));
     mkdirSync(dirname(destino), { recursive: true });
-    writeFileSync(destino, creditosParaBanco(banco, idioma, plantillas, ajustes), { encoding: 'utf8' });
+    writeFileSync(destino, creditosParaBanco(banco, idioma, plantillas, ajustes, mensaje), { encoding: 'utf8' });
   }
 }
 

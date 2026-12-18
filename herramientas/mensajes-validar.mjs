@@ -14,6 +14,114 @@ import {
 import { LANZAMIENTOS, diasEntre, fechaDelDia } from '../js/diario.js';
 import { contieneSubcadenaProhibida } from './temas.mjs';
 import { VENTANA } from './mensajes-seleccion.mjs';
+import { resolverMarcasMensaje, comprobarPalabrasMensaje, palabraDeMensaje } from './paginas.mjs';
+import { ARCHIVOS_CREDITOS } from './creditos.mjs';
+
+// ---------- Reglas de la interfaz [18.11.4] ----------
+
+// Las únicas URL externas admitidas en js/ (18.10.1): tres constantes de js/mensaje.js, comparadas literalmente por línea.
+export const LINEAS_URL_PERMITIDAS = Object.freeze([
+  "export const URL_TATOEBA_FRASE = 'https://tatoeba.org/en/sentences/show/';",
+  "export const URL_CC_BY_2_FR = 'https://creativecommons.org/licenses/by/2.0/fr/';",
+  "export const URL_CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';"
+]);
+
+// Texto de un archivo de js/ sin esas tres líneas (solo en js/mensaje.js); lo demás con URL sigue siendo error.
+export function sinUrlsPermitidas(rutaRelativa, texto) {
+  if (rutaRelativa !== 'js/mensaje.js') return texto;
+  return texto
+    .split(/\r?\n/)
+    .filter((l) => !LINEAS_URL_PERMITIDAS.includes(l.trimEnd()))
+    .join('\n');
+}
+
+// Selectores de un CSS (sin comentarios ni reglas @): lo que va antes de cada "{".
+export function selectoresCss(css) {
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((x) => x && !x.startsWith('@'));
+}
+
+export function comprobarCssMensaje(ruta, css) {
+  const errores = [];
+  for (const sel of selectoresCss(css)) {
+    for (const m of sel.matchAll(/#[\w-]+|\.[\w-]+|\[[^\]]*\]/g)) {
+      const w = palabraDeMensaje(m[0]);
+      if (w) errores.push(`${ruta}: el selector "${m[0]}" contiene "${w}".`);
+    }
+  }
+  return errores;
+}
+
+// Marcas solo-mensaje de herramientas/contenido/: emparejadas y sin anidar, con archivo y línea.
+export function comprobarMarcasContenido(raiz) {
+  const errores = [];
+  for (const idioma of ['en', 'es']) {
+    const dir = join(raiz, 'herramientas', 'contenido', idioma);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.html')).sort()) {
+      try {
+        resolverMarcasMensaje(readFileSync(join(dir, f), 'utf8'), false);
+      } catch (e) {
+        errores.push(`herramientas/contenido/${idioma}/${f}: ${e.message}`);
+      }
+    }
+  }
+  return errores;
+}
+
+// Reglas 1 a 5 de 18.11.4 que no dependen de los datos del reto. `lanzado`: hay LANZAMIENTOS.mensaje.
+export function reglasInterfazMensaje({ raiz, lanzado }) {
+  const p = (...r) => join(raiz, ...r);
+  const errores = [];
+  const error = (m) => errores.push(m);
+  const listar = (dir) => (existsSync(p(dir)) ? readdirSync(p(dir)).filter((x) => !x.startsWith('.')) : []);
+  const recorrer = (dir) =>
+    existsSync(p(dir)) ? readdirSync(p(dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? recorrer(`${dir}/${e.name}`) : [`${dir}/${e.name}`])) : [];
+  const paginas = [...['index.html', '404.html', 'sitemap.xml'].filter((f) => existsSync(p(f))), ...recorrer('en'), ...recorrer('es')].filter((f) => /\.(html|xml)$/.test(f));
+
+  // 1. Nada sin fecha / con fecha.
+  if (!lanzado) {
+    const sobran = [...listar('data/mensajes').filter((f) => f.endsWith('.json')).map((f) => `data/mensajes/${f}`), ...listar('fonts/mensajes').filter((f) => f.endsWith('.woff2')).map((f) => `fonts/mensajes/${f}`), ...(existsSync(p('fonts', 'OFL-noto.txt')) ? ['fonts/OFL-noto.txt'] : [])];
+    if (sobran.length > 0) error('Mensaje interceptado no tiene fecha de lanzamiento: data/mensajes/ y fonts/mensajes/ no se publican todavía.');
+    for (const f of paginas) {
+      const t = readFileSync(p(f), 'utf8');
+      if (/Tatoeba|id="creditos-mensajes"|solo-mensaje/.test(t)) error(`${f}: habla de Mensaje interceptado (Tatoeba, creditos-mensajes o solo-mensaje) y no tiene fecha de lanzamiento.`);
+    }
+    if (existsSync(p('sitemap.xml')) && /<loc>[^<]*(?:mensaje|message|intercept)[^<]*<\/loc>/i.test(readFileSync(p('sitemap.xml'), 'utf8'))) {
+      error('sitemap.xml: tiene una dirección de Mensaje interceptado y no tiene fecha de lanzamiento.');
+    }
+  } else {
+    if (!existsSync(p('fonts', 'OFL-noto.txt'))) error('Falta fonts/OFL-noto.txt (Mensaje interceptado ya tiene fecha de lanzamiento).');
+    for (const idioma of ['en', 'es']) {
+      const nombre = ARCHIVOS_CREDITOS[idioma];
+      if (existsSync(p(nombre)) && !readFileSync(p(nombre), 'utf8').includes('id="creditos-mensajes"')) {
+        error(`${nombre}: falta la sección de créditos de Mensaje interceptado (ejecuta npm run creditos).`);
+      }
+    }
+  }
+
+  // 2. Prueba local.
+  if (existsSync(p('js', 'mensaje.js'))) {
+    const carpeta = /PRUEBA_MENSAJE\s*=\s*Object\.freeze\(\{[^}]*carpeta:\s*'([^']*)'/.exec(readFileSync(p('js', 'mensaje.js'), 'utf8'));
+    if (carpeta === null || !carpeta[1].startsWith('capturas/')) error('js/mensaje.js: PRUEBA_MENSAJE.carpeta debe empezar por capturas/.');
+  }
+  for (const f of recorrer('js').filter((x) => /\.m?js$/.test(x) && x !== 'js/mensaje.js')) {
+    if (/(['"`])probar\1/.test(readFileSync(p(f), 'utf8'))) error(`${f}: lee el parámetro "probar" por su cuenta; solo js/mensaje.js (pruebaMensaje) puede.`);
+  }
+  if (existsSync(p('js', 'main.js'))) {
+    const main = readFileSync(p('js', 'main.js'), 'utf8');
+    if (/from\s+['"]\.\/mensaje\.js['"]/.test(main) && !/\bpruebaMensaje\b/.test(main)) error('js/main.js usa js/mensaje.js pero no pruebaMensaje (la prueba local de 18.1.2).');
+  }
+
+  // 4. Nombres neutros.
+  for (const f of ['herramientas/plantillas/juego.html', 'en/index.html', 'es/index.html']) {
+    if (existsSync(p(f))) for (const e of comprobarPalabrasMensaje(f, readFileSync(p(f), 'utf8'), { sinVerdad: f.startsWith('herramientas/') })) error(e);
+  }
+  for (const f of recorrer('css').filter((x) => x.endsWith('.css'))) for (const e of comprobarCssMensaje(f, readFileSync(p(f), 'utf8'))) error(e);
+
+  // 5. Contenido condicionado.
+  for (const e of comprobarMarcasContenido(raiz)) error(e);
+  return errores;
+}
 
 const MAPA_AVISO_BYTES = 600 * 1024;
 const GRAFEMAS_BUSCADOS = 40;
@@ -45,6 +153,10 @@ export function validarMensajes({ raiz, estricto = false, git = true, lanzamient
       return null;
     }
   };
+
+  // ---------- Interfaz [18.11.4] ----------
+
+  for (const e of reglasInterfazMensaje({ raiz, lanzado: lanzamientoMensaje !== null })) error(e);
 
   // ---------- Archivos ----------
 

@@ -58,7 +58,8 @@ function raizCon(t, { dias = 2, cambiar = () => ({}), mapa = MAPA, banco = true 
   return { raiz, escribe };
 }
 
-const correr = (raiz, extra = {}) => validarMensajes({ raiz, git: false, ...extra });
+// Con datos publicados hace falta una fecha de lanzamiento (18.11.4, punto 1): las pruebas usan una lejana salvo que digan otra.
+const correr = (raiz, extra = {}) => validarMensajes({ raiz, git: false, lanzamientoMensaje: fs.existsSync(path.join(raiz, 'data', 'mensajes')) ? '2999-01-01' : null, ...extra });
 const unError = (r, patron) => assert.ok(r.errores.some((e) => patron.test(e)), `${patron}: ${r.errores.join(' | ') || 'sin errores'}`);
 const sinSecretos = (r) => assert.ok(![...r.errores, ...r.avisos].some((e) => /sintetico|Nota inventada|Invented note|Nombre|qa[a-z]/.test(e)), r.errores.join(' | '));
 
@@ -153,14 +154,15 @@ test('513 tras el lanzamiento, cada fecha de calendario o facts tiene su mensaje
   const { raiz } = raizCon(t);
   const dias = [1, 2, 3, 4, 5].map((n) => ({ n }));
   const base = { lanzamiento: '2030-01-01', dias: dias.slice(0, 4), diasFact: dias };
-  assert.deepEqual(correr(raiz, base).errores, [], 'sin lanzamiento de Mensaje no se exige nada');
+  assert.deepEqual(correr(raiz, { ...base, lanzamientoMensaje: null }).errores, ['Mensaje interceptado no tiene fecha de lanzamiento: data/mensajes/ y fonts/mensajes/ no se publican todavía.'], 'sin lanzamiento de Mensaje no se exige ningún día');
+  assert.deepEqual(correr(raiz, base).errores, [], 'con un lanzamiento lejano no se exige ningún día');
   const r = correr(raiz, { ...base, lanzamientoMensaje: '2030-01-02' });
   assert.deepEqual(r.errores, ['Mensaje n.º 3 sin datos: ejecuta npm run mensajes.', 'Mensaje n.º 4 sin datos: ejecuta npm run mensajes.']);
 });
 
 test('513 validar incluye las comprobaciones de Mensaje interceptado', async (t) => {
   const { raiz } = raizCon(t, { cambiar: (n, i) => ({ inventado: i < 3 }) });
-  const r = await validar({ raiz, git: false });
+  const r = await validar({ raiz, git: false, lanzamientoMensaje: '2999-01-01' });
   assert.ok(r.errores.some((e) => /n\.º 1: tiene 3 inventados/.test(e)));
   assert.ok(r.informe.includes('Días de Mensaje interceptado: 2.'));
 });

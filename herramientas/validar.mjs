@@ -27,7 +27,7 @@ import {
 import { TEXTOS } from '../js/textos.js';
 import { validarCaja, desofuscarCodigo } from '../js/caja.js';
 import { cajasConDia } from './caja.mjs';
-import { validarMensajes } from './mensajes-validar.mjs';
+import { validarMensajes, sinUrlsPermitidas } from './mensajes-validar.mjs';
 import {
   contienePalabraProhibida,
   contieneSubcadenaProhibida,
@@ -119,7 +119,8 @@ function listaDias(n) {
   return `los días ${rango}`;
 }
 
-export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fechaMadrid(new Date()), ahoraMs = Date.now(), git = true, comprobarLanzamientos = true, lanzamientoMensaje } = {}) {
+export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fechaMadrid(new Date()), ahoraMs = Date.now(), git = true, comprobarLanzamientos = true, lanzamientoMensaje: lanzamientoMensajeInyectado } = {}) {
+  const lanzamientoMensaje = lanzamientoMensajeInyectado === undefined ? (LANZAMIENTOS.mensaje ?? null) : lanzamientoMensajeInyectado;
   const p = (...r) => join(raiz, ...r);
   const errores = [];
   const avisos = [];
@@ -416,7 +417,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
   for (const f of [...recorrer('css'), ...recorrer('js')]) {
     if (!existsSync(p(f))) continue;
     const t = leer(f);
-    if (/https?:\/\//i.test(t)) error(`${f}: contiene una URL externa (http:// o https://).`);
+    if (/https?:\/\//i.test(sinUrlsPermitidas(f, t))) error(`${f}: contiene una URL externa (http:// o https://).`);
     if (/(?:href|src)\s*=\s*["']\/\//i.test(t) || /url\(\s*["']?\/\//i.test(t) || /@import/i.test(t)) {
       error(`${f}: referencia un recurso externo o importado.`);
     }
@@ -515,7 +516,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     const enDisco = ultimoArchivadoEnDisco(raiz);
     try {
       entradas = leerEntradas(raiz);
-      mapa = generarSitio({ entradas, ahoraMs, limiteN: enDisco });
+      mapa = generarSitio({ entradas, ahoraMs, limiteN: enDisco, lanzamientos: lanzamientoMensaje === null ? {} : { mensaje: lanzamientoMensaje } });
     } catch (e) {
       error('No se pueden regenerar las páginas: ' + e.message);
     }
@@ -782,7 +783,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
       for (const f of enCasos) if (!porId.has(f.replace(/\.webp$/, ''))) aviso(`casos/${f} no está en el banco.`);
       for (const idioma of IDIOMAS) {
         const nombre = ARCHIVOS_CREDITOS[idioma];
-        if (existsSync(p(nombre)) && leer(nombre) !== creditosParaBanco(banco, idioma, undefined, ajustesCreditos)) {
+        if (existsSync(p(nombre)) && leer(nombre) !== creditosParaBanco(banco, idioma, undefined, ajustesCreditos, lanzamientoMensaje !== null)) {
           error(`${nombre} no coincide con lo que generaría creditos.mjs con el banco actual (ejecuta npm run creditos).`);
         }
       }

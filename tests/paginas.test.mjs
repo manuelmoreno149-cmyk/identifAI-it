@@ -981,3 +981,48 @@ test('el juego generado y la plantilla no llevan datos de data/caja/, y data/caj
     }
   }
 });
+
+test('538 contenido condicionado de Mensaje interceptado: sin lanzamiento no sale nada; con él, sin marcas y con descripcion_mensaje', () => {
+  const ahoraMs = ms('2026-12-02T12:15:00Z');
+  const sin = generarSitio({ entradas: ENTRADAS_REPO, ahoraMs, lanzamientos: { imagenes: '2026-11-01' } });
+  const con = generarSitio({ entradas: ENTRADAS_REPO, ahoraMs, lanzamientos: { imagenes: '2026-11-01', mensaje: '2027-01-10' } });
+  for (const [r, texto] of sin) {
+    assert.ok(!/Tatoeba|solo-mensaje|identifaiit\.mensaje|identifaiit\.prueba\.mensaje/.test(texto), `sin lanzamiento: ${r}`);
+  }
+  assert.deepEqual([...sin.keys()], [...con.keys()]);
+  assert.equal(html(sin, 'sitemap.xml'), html(con, 'sitemap.xml'), 'el sitemap no cambia');
+  for (const idioma of ['en', 'es']) {
+    for (const clave of ['como_jugar', 'preguntas', 'privacidad', 'cookies', 'sobre']) {
+      const r = `${ruta(idioma, clave)}index.html`;
+      assert.ok(sin.has(r), r);
+      assert.ok(!/solo-mensaje/.test(html(con, r)), `marcas fuera: ${r}`);
+      assert.ok(html(con, r).length > html(sin, r).length, `con lanzamiento lleva más contenido: ${r}`);
+    }
+    const r = `${ruta(idioma, 'como_jugar')}index.html`;
+    const desc = (m) => /<meta name="description" content="([^"]*)">/.exec(html(m, r))[1];
+    assert.notEqual(desc(sin), desc(con));
+    assert.match(desc(con), /ensaje|essage/);
+    assert.ok(!/ensaje interceptado|ntercepted message/i.test(desc(sin)));
+  }
+  paginasPrueba();
+});
+
+function paginasPrueba() {
+  const cabecera = '<!--\ntitulo: Titulo\ndescripcion: Una descripcion normal que tiene un largo suficiente para pasar el control de setenta caracteres.\nh1: Uno\ntipo: pagina\n-->\n';
+  for (const malo of ['<p>a</p>\n<!-- solo-mensaje -->\n<p>b</p>', '<p>a</p>\n<!-- /solo-mensaje -->', '<!-- solo-mensaje -->\n<!-- solo-mensaje -->\n<!-- /solo-mensaje -->\n<!-- /solo-mensaje -->']) {
+    for (const lanzado of [false, true]) {
+      const r = analizarContenido(cabecera + malo, 'x.html', lanzado);
+      assert.equal(r.errores.length, 1, malo);
+      assert.match(r.errores[0], /solo-mensaje/);
+    }
+  }
+  const ok = cabecera + '<p>a</p>\n<!-- solo-mensaje -->\n<p>b</p>\n<!-- /solo-mensaje -->\n<p>c</p>';
+  assert.deepEqual(analizarContenido(ok, 'x.html', false).errores, []);
+  assert.ok(!analizarContenido(ok, 'x.html', false).cuerpo.includes('<p>b</p>'));
+  assert.ok(analizarContenido(ok, 'x.html', true).cuerpo.includes('<p>b</p>'));
+  const conDesc = ok.replace('h1:', 'descripcion_mensaje: Otra descripcion distinta que tambien tiene el largo suficiente para el control de caracteres.\nh1:');
+  assert.match(analizarContenido(conDesc, 'x.html', false).meta.descripcion, /^Una descripcion normal/);
+  assert.match(analizarContenido(conDesc, 'x.html', true).meta.descripcion, /^Otra descripcion distinta/);
+  assert.equal(analizarContenido(conDesc, 'x.html', true).meta.descripcion_mensaje, undefined);
+  assert.equal(analizarContenido(conDesc.replace(/descripcion_mensaje: .*/, 'descripcion_mensaje: corta'), 'x.html', false).errores.length, 1);
+}

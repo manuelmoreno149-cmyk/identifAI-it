@@ -16,7 +16,8 @@ import {
   desofuscarFicha,
   desofuscarAfirmacion,
   desofuscarAclaracion,
-  fechaDeReto
+  fechaDeReto,
+  LANZAMIENTOS
 } from '../js/diario.js';
 import { desofuscarCodigo } from '../js/caja.js';
 
@@ -362,12 +363,49 @@ const CAMPOS_ARTICULO = ['publicado', 'modificado'];
 const RE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const largo = (s) => [...s].length;
 
-export function analizarContenido(texto, rutaArchivo = 'contenido') {
+const MARCA_ABRE = '<!-- solo-mensaje -->';
+const MARCA_CIERRA = '<!-- /solo-mensaje -->';
+
+/**
+ * Contenido condicionado de Mensaje interceptado [18.11.2]: sin lanzamiento quita lo que hay entre las marcas
+ * (marcas incluidas); con lanzamiento, solo las marcas. Lanza un Error con la línea si no están emparejadas o se anidan.
+ * Devuelve las líneas de las marcas con `lineas` si se pide (lo usa validar).
+ */
+export function resolverMarcasMensaje(texto, lanzado) {
+  const salida = [];
+  let abierta = null;
+  const lineas = lf(texto).split('\n');
+  lineas.forEach((linea, k) => {
+    const t = linea.trim();
+    const marca = t === MARCA_ABRE ? 'abre' : t === MARCA_CIERRA ? 'cierra' : null;
+    if (marca === null) {
+      if (/solo-mensaje/.test(linea)) throw new Error(`línea ${k + 1}: marca solo-mensaje mal escrita (debe ir sola en su línea).`);
+      if (abierta === null || lanzado) salida.push(linea);
+      return;
+    }
+    if (marca === 'abre') {
+      if (abierta !== null) throw new Error(`línea ${k + 1}: marca solo-mensaje anidada (la anterior abre en la línea ${abierta}).`);
+      abierta = k + 1;
+    } else {
+      if (abierta === null) throw new Error(`línea ${k + 1}: cierre de solo-mensaje sin apertura.`);
+      abierta = null;
+    }
+  });
+  if (abierta !== null) throw new Error(`línea ${abierta}: apertura de solo-mensaje sin cierre.`);
+  return salida.join('\n');
+}
+
+export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LANZAMIENTOS.mensaje !== undefined) {
   const errores = [];
   const err = (m) => errores.push(`${rutaArchivo}: ${m}`);
   try {
     if (typeof texto !== 'string') return { meta: {}, cuerpo: '', errores: [`${rutaArchivo}: el contenido no es un texto.`] };
-    const t = lf(texto).replace(/^\uFEFF/, '');
+    let t = lf(texto).replace(/^\uFEFF/, '');
+    try {
+      t = resolverMarcasMensaje(t, lanzado);
+    } catch (e) {
+      return { meta: {}, cuerpo: '', errores: [`${rutaArchivo}: ${e.message}`] };
+    }
     const m = /^<!--\n([\s\S]*?)\n-->\n?([\s\S]*)$/.exec(t);
     if (!m) return { meta: {}, cuerpo: '', errores: [`${rutaArchivo}: falta la cabecera de metadatos entre <!-- y -->.`] };
     const meta = {};
@@ -379,6 +417,13 @@ export function analizarContenido(texto, rutaArchivo = 'contenido') {
       }
       if (Object.hasOwn(meta, campo[1])) err(`campo repetido: ${campo[1]}.`);
       meta[campo[1]] = campo[2].trim();
+    }
+    // descripcion_mensaje [18.8.2]: opcional; con lanzamiento sustituye a descripcion, sin él se ignora.
+    const descMensaje = meta.descripcion_mensaje;
+    delete meta.descripcion_mensaje;
+    if (descMensaje !== undefined) {
+      if (descMensaje === '' || largo(descMensaje) < 70 || largo(descMensaje) > 155) err(`descripcion_mensaje mide ${largo(descMensaje)} caracteres (debe medir entre 70 y 155).`);
+      else if (lanzado) meta.descripcion = descMensaje;
     }
     const cuerpo = m[2].trim();
     const base = path.basename(String(rutaArchivo)).replace(/\.html$/, '');
@@ -609,15 +654,15 @@ function cuerpoDeContenido(cuerpo, { idioma, carpeta, ejemplos }) {
     .replace(/\{\{ejemplos\}\}\n?/g, () => (ejemplos ? `${ejemplos}\n` : ''));
 }
 
-function analizarOFalla(texto, rutaArchivo) {
-  const a = analizarContenido(texto, rutaArchivo);
+function analizarOFalla(texto, rutaArchivo, ajustes = AJUSTES_NULOS) {
+  const a = analizarContenido(texto, rutaArchivo, ajustes.mensaje === true);
   if (a.errores.length > 0) throw new Error(a.errores.join('\n'));
   return a;
 }
 
 // Página de contenido (claves de CLAVES_CONTENIDO salvo el índice del archivo).
 export function generarPaginaContenido({ idioma, clave, texto, plantillas, ejemplos = '', ajustes = AJUSTES_NULOS }) {
-  const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/${clave}.html`);
+  const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/${clave}.html`, ajustes);
   const carpeta = ruta(idioma, clave);
   const articulo = a.meta.tipo === 'articulo';
   const cuerpo = `<h1>${escaparHtml(a.meta.h1)}</h1>\n${cuerpoDeContenido(a.cuerpo, { idioma, carpeta, ejemplos })}`;
@@ -939,7 +984,7 @@ export function generarArchivoDia({ idioma, datos, anterior = null, siguiente = 
 export function generarIndiceArchivo({ idioma, dias, texto, plantillas, ajustes = AJUSTES_NULOS }) {
   const T = TEXTOS[idioma];
   const e = escaparHtml;
-  const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/archivo.html`);
+  const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/archivo.html`, ajustes);
   const carpeta = ruta(idioma, 'archivo');
   let lista;
   if (dias.length === 0) {
@@ -1013,12 +1058,12 @@ export function generarEjemplos({ idioma, ejemplos, carpeta }) {
  * entradas: {plantillas, contenido: {en: {clave: texto}, es: {...}}, calendario, meses}.
  * limiteN: solo se archivan días con n <= limiteN (lo usa validar para no fallar por un día que la Action aún no ha añadido).
  */
-export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscadores = DESOFUSCADORES }) {
+export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscadores = DESOFUSCADORES, lanzamientos = LANZAMIENTOS }) {
   if (!Number.isFinite(ahoraMs)) throw new TypeError('generarSitio necesita ahoraMs.');
   const { plantillas, contenido, calendario, meses } = entradas;
   const cajas = entradas.cajas ?? [];
   const filasCaja = cajasTerminadas({ cajas, ahoraMs, desofuscadores });
-  const ajustes = ajustesDe(entradas);
+  const ajustes = { ...ajustesDe(entradas), mensaje: lanzamientos?.mensaje !== undefined };
   const { editor } = ajustes;
   const archivados = diasArchivables({ calendario, meses, ahoraMs }).filter((d) => d.n <= limiteN);
   const cache = new Map();
@@ -1046,7 +1091,7 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
     mapa.set(`${ruta(idioma, 'juego')}index.html`, generarJuego({ idioma, plantillas, ajustes }));
     // Preparado: el aviso legal se analiza (sus errores son errores) pero no se genera [13.7.3].
     if (!ajustes.publicable && typeof contenido[idioma]?.aviso_legal === 'string') {
-      analizarOFalla(contenido[idioma].aviso_legal, `herramientas/contenido/${idioma}/aviso_legal.html`);
+      analizarOFalla(contenido[idioma].aviso_legal, `herramientas/contenido/${idioma}/aviso_legal.html`, ajustes);
     }
     for (const clave of [...CLAVES_CONTENIDO, ...(ajustes.publicable ? ['aviso_legal'] : [])]) {
       const texto = contenido[idioma]?.[clave];
@@ -1126,6 +1171,27 @@ export function comprobarAtributos(rutaPagina, html, { juego = false } = {}) {
           err(`class="${valor}" contiene una clase que empieza por dato.`);
         }
       }
+    }
+  }
+  return errores;
+}
+
+// Nombres neutros de Mensaje interceptado [18.11.4, punto 4]: ningún id, clase ni data-* (nombre o valor) las dice.
+export const PALABRAS_MENSAJE = Object.freeze(['invent', 'falsific', 'forger', 'madeup', 'made-up']);
+export const palabraDeMensaje = (texto) => PALABRAS_MENSAJE.find((w) => String(texto).toLowerCase().includes(w)) ?? null;
+
+/** Errores de nombres no neutros (PALABRAS_MENSAJE) en id, class y data-* de un HTML, y data-verdad si `sinVerdad`. */
+export function comprobarPalabrasMensaje(rutaPagina, html, { sinVerdad = false } = {}) {
+  const errores = [];
+  const err = (m) => errores.push(`${rutaPagina}: ${m}`);
+  for (const t of etiquetasDe(html)) {
+    for (const [nombre, valor] of t.attrs) {
+      if (nombre === 'data-verdad' && sinVerdad) err('data-verdad no puede estar en la plantilla (solo lo pone main.js).');
+      if (nombre !== 'id' && nombre !== 'class' && !nombre.startsWith('data-')) continue;
+      const pn = nombre.startsWith('data-') ? palabraDeMensaje(nombre) : null;
+      if (pn) err(`el atributo ${nombre} contiene "${pn}".`);
+      const pv = palabraDeMensaje(desescaparHtml(valor));
+      if (pv) err(`${nombre}="${valor}" contiene "${pv}".`);
     }
   }
   return errores;

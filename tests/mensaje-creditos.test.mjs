@@ -33,3 +33,32 @@ test('514 la página de créditos generada no cambia en la fase 1', () => {
     assert.ok(!/Noto|OHCHR|Glottolog|Natural Earth/.test(publicada), idioma);
   }
 });
+
+test('539 créditos: sin lanzamiento la página no cambia; con él, sección de Mensaje interceptado y Noto', () => {
+  const banco = { version: 3, imagenes: [{ fuente: 'Fuente A', licencia: 'CC0' }] };
+  for (const idioma of ['en', 'es']) {
+    const sin = creditosParaBanco(banco, idioma, undefined, undefined, false);
+    const porDefecto = creditosParaBanco(banco, idioma);
+    assert.equal(sin, porDefecto, 'el repositorio no tiene lanzamiento de mensaje');
+    assert.ok(!/creditos-mensajes|Tatoeba|Noto|OHCHR/.test(sin));
+
+    const con = creditosParaBanco(banco, idioma, undefined, undefined, true);
+    assert.equal(con.match(/id="creditos-mensajes"/g).length, 1);
+    assert.match(con, /<section id="creditos-mensajes" aria-labelledby="creditos-mensajes-titulo">/);
+    assert.ok(con.includes('id="creditos-mensajes-titulo"'));
+    const seccion = /<section id="creditos-mensajes"[\s\S]*?<\/section>/.exec(con)[0];
+    const items = seccion.match(/<li>[\s\S]*?<\/li>/g);
+    assert.equal(items.length, 5);
+    for (const f of FUENTES_MENSAJES) {
+      const item = items.find((i) => i.includes(`>${f.nombre}</a>`));
+      assert.ok(item, f.nombre);
+      assert.ok(item.includes(`href="${f.url}"`) && item.includes('rel="noopener"') && item.includes(f.licencia), f.nombre);
+      assert.ok(item.includes(f.atribucion.replaceAll('&', '&amp;')) || item.includes(f.atribucion), `atribución de ${f.nombre}`);
+    }
+    assert.ok(!/target=/.test(seccion), 'sin target');
+    assert.match(con, /Noto · SIL Open Font License 1\.1 \(<a href="[./]*fonts\/OFL-noto\.txt">/);
+    // Quitar la sección y Noto devuelve la página de antes, byte a byte.
+    const sinSeccion = con.replace(seccion, '').replace(/\n\s*<li>Noto[^\n]*<\/li>/, '');
+    assert.equal(sinSeccion.replace(/\s+/g, ' '), sin.replace(/\s+/g, ' '));
+  }
+});
