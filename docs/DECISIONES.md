@@ -900,3 +900,7 @@ Para cambiar una decisión:
 - DP-187 · La tecla F alterna el sello (lo marca y lo quita).
 - DP-188 · Las casillas del resultado abren una ficha del mensaje sin mapa.
 - DP-189 · Zoom máximo ×24 y paso de las flechas de 4° / zoom (mínimo 0,05°).
+
+### Ajustes menores de la fase 2 (agente-de-campo, 2026-12-18, sin subir versión)
+
+- Errata en 18.5.1: los vectores de la proyección dan `proyectar(0, 180).x` = 0,8707·π = **2,7353847** (la spec decía 2,7353937) y `Y_MAX` = **1,4223905** (decía 1,4223883). Las fórmulas son las de `d3-geo` y están bien; los números de la spec eran erratas de transcripción. El test 526 usa los valores calculados. `bordeX` en los polos (1,50555) coincide.
