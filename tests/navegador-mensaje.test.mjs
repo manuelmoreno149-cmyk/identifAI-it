@@ -12,7 +12,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { desofuscarFichaMensaje, desofuscarTextoMensaje } from '../js/mensaje.js';
+import { desofuscarFichaMensaje, desofuscarTextoMensaje, ofuscarTextoMensaje, textoMensajeValido } from '../js/mensaje.js';
 import { proyectar, vistaInicial, aPantalla } from '../js/mapa.js';
 import { TEXTOS } from '../js/textos.js';
 
@@ -280,6 +280,22 @@ async function medidas(page) {
       return { a, arriba: r.top, abajo: r.bottom, izq: r.left, der: r.right };
     })
   }));
+}
+
+// La chincheta (si se ve) no cae bajo los botones de zoom ni se sale del mapa [encuadre de la revelación].
+async function chinchetaLibreDeZoom(page, contexto) {
+  const r = await page.evaluate(() => {
+    const c = document.getElementById('mensaje-chincheta');
+    const z = document.getElementById('mensaje-zoom').getBoundingClientRect();
+    const m = document.getElementById('mensaje-mapa').getBoundingClientRect();
+    if (!c || c.hidden || c.getClientRects().length === 0) return null;
+    const p = c.getBoundingClientRect();
+    return { px: p.x + p.width / 2, py: p.y + p.height / 2, z: { x0: z.left, y0: z.top, x1: z.right, y1: z.bottom }, m: { x0: m.left, y0: m.top, x1: m.right, y1: m.bottom } };
+  });
+  if (r === null) return;
+  const bajoZoom = r.px >= r.z.x0 - 4 && r.px <= r.z.x1 + 4 && r.py >= r.z.y0 - 4 && r.py <= r.z.y1 + 4;
+  assert.equal(bajoZoom, false, `${contexto}: la chincheta queda bajo los botones de zoom (${JSON.stringify(r)})`);
+  assert.ok(r.px >= r.m.x0 && r.px <= r.m.x1 && r.py >= r.m.y0 && r.py <= r.m.y1, `${contexto}: la chincheta se sale del mapa`);
 }
 
 function sinDesbordes(m, contexto) {
@@ -730,6 +746,7 @@ async function jugarConCapturas(page, motor, ancho, alto, idioma) {
 
   const medir = async (nombre) => {
     sinDesbordes(await medidas(page), `${etiqueta} ${nombre}`);
+    if (nombre.startsWith('revelacion')) await chinchetaLibreDeZoom(page, `${etiqueta} ${nombre}`);
     await foto(page, nombre, ctx);
   };
   // 1: inventado
@@ -940,4 +957,76 @@ test('el reto no escribe en los almacenes de los demás retos ni en la clave rea
   assert.deepEqual(partida.respuestas[0], { tipo: 'sello' });
   assert.equal(partida.puntos[0], 1000);
   await page.ctx.close();
+});
+
+// Textos de 250 grafemas en varias escrituras, y «inventado con chincheta» (se fabrica el día con page.route).
+function textoDe(base, n = 250) {
+  const seg = [...new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(base.repeat(Math.ceil(n / 2) + 10))].map((x) => x.segment);
+  let t = seg.slice(0, n).join('').normalize('NFC');
+  while (!textoMensajeValido(t) && t.length > 100) t = t.slice(0, -1);
+  return t;
+}
+const TEXTOS_EXTREMOS = () => [
+  ['latino', textoDe('Wolkenkratzerstrassenbahnhaltestelle und die grosse Brücke über den Fluss ')],
+  ['cjk', textoDe('漢字測試文本、日本語のテキストと한국어 문장 ')],
+  ['arabe', textoDe('مرحبا بالعالم، هذه رسالة معترضة طويلة جدا ')],
+  ['devanagari', textoDe('नमस्ते दुनिया, यह एक लंबा संदेश है। ')],
+  ['latino-2', textoDe('Aliquam erat volutpat, sed do eiusmod tempor. ')]
+];
+
+test('textos de 250 grafemas (latino, CJK, árabe, devanagari) a 360x640 y 640x360, e inventado con chincheta', { skip: saltar, timeout: 400000 }, async () => {
+  const extremos = TEXTOS_EXTREMOS();
+  for (const [, tx] of extremos) assert.ok(textoMensajeValido(tx), 'texto de prueba válido');
+  for (const [motor, nav] of MOTORES()) {
+    for (const [ancho, alto] of [[360, 640], [640, 360]]) {
+      for (const idioma of IDIOMAS) {
+        const etiqueta = `${motor} ${ancho}x${alto} ${idioma}`;
+        const ctx = await nav.newContext({ viewport: { width: ancho, height: alto }, locale: idioma === 'es' ? 'es-ES' : 'en-US' });
+        try {
+          await ctx.route(/\/capturas\/mensajes\/ejemplo\/data\/mensajes\/1\.json$/, async (route) => {
+            const dia = JSON.parse(fs.readFileSync(DIA1, 'utf8'));
+            extremos.forEach(([, tx], i) => {
+              dia.textos[i] = ofuscarTextoMensaje({ fuente: textos[i].fuente, texto: tx }, dia.clave, 1, i);
+            });
+            await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dia) });
+          });
+          const page = await pagina(nav, { ancho, alto, idioma, contexto: ctx });
+          await abrirPartida(page);
+          for (let i = 0; i < 5; i++) {
+            const [nombre, tx] = extremos[i];
+            await listo(page);
+            const m = await page.evaluate(() => {
+              const e = document.getElementById('mensaje-texto');
+              return { txt: e.textContent, sh: e.scrollHeight, ch: e.clientHeight, sw: e.scrollWidth, cw: e.clientWidth };
+            });
+            assert.equal(m.txt, tx, `${etiqueta} ${nombre}: se pinta el texto entero`);
+            const reservaCjk = nombre === 'cjk' && ancho === 640; // reserva R13: puede deslizar por dentro de la ficha
+            if (!reservaCjk) assert.ok(m.sh <= m.ch + 1 && m.sw <= m.cw + 1, `${etiqueta} ${nombre}: el texto desborda su caja (${JSON.stringify(m)})`);
+            sinDesbordes(await medidas(page), `${etiqueta} ${nombre}`);
+            await foto(page, `texto-${nombre}`, { motor, ancho, alto, idioma });
+            if (i === 0) {
+              // Inventado con la chincheta clavada (no el sello): 0 puntos y se ve la revelación.
+              await clavar(page, 15, 30);
+              await confirmar(page);
+              await page.waitForTimeout(900);
+              const r = await revelacion(page);
+              assert.equal(r.puntos.replace(/\D/g, ''), '0', `${etiqueta}: inventado con chincheta puntúa 0`);
+              assert.ok(r.sello.length > 0 || r.titulo.length > 0);
+              sinDesbordes(await medidas(page), `${etiqueta} revelación inventado con chincheta`);
+              await chinchetaLibreDeZoom(page, `${etiqueta} inventado con chincheta`);
+              await foto(page, 'revelacion-inventado-chincheta', { motor, ancho, alto, idioma });
+            } else {
+              await page.click('#mensaje-sello');
+              await confirmar(page);
+            }
+            await siguiente(page);
+          }
+          await page.waitForSelector('#pantalla-resultado:not([hidden])');
+          assert.deepEqual(page.errores, [], `${etiqueta}: errores de página`);
+        } finally {
+          await ctx.close().catch(() => {});
+        }
+      }
+    }
+  }
 });
