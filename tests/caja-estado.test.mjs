@@ -74,9 +74,10 @@ function sinOfuscado(e) {
 }
 
 test('441. retoValido, teclas y mensajes con la caja', () => {
-  assert.deepEqual([...RETOS], ['imagenes', 'afirmaciones', 'caja']);
+  assert.deepEqual([...RETOS], ['imagenes', 'afirmaciones', 'caja', 'mensaje']);
   assert.equal(retoValido('caja'), true);
-  assert.equal(retoValido('mensaje'), false);
+  assert.equal(retoValido('mensaje'), true);
+  assert.equal(retoValido('otro'), false);
   assert.equal(votoDeTecla('caja', '1'), null);
   assert.equal(votoDeTecla('caja', 'r', 'es'), null);
   assert.equal(teclaDeVoto('caja', 'autentica'), null);

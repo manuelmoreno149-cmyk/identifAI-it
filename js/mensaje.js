@@ -1,7 +1,7 @@
 // Mensaje interceptado (spec 17.4): funciones puras de geodesia, puntuación, ofuscación y validación.
 // Sin DOM ni red. Las usan el juego (fase 2) y las herramientas.
 
-import { ofuscarBloque, desofuscarBloque, HOSTS_LOCALES, fechaPrevisualizada } from './diario.js';
+import { ofuscarBloque, desofuscarBloque, desdeRaiz, HOSTS_LOCALES, fechaPrevisualizada } from './diario.js';
 
 export const RADIO_TIERRA_KM = 6371.0088;
 export const DISTANCIA_CERO_KM = 4000;
@@ -572,4 +572,146 @@ export function partidaMensajeNueva() {
     cercano: null,
     motivo: null
   };
+}
+
+// ---------- Partida: validación, reanudar y transiciones [18.3.2, 18.3.3, 18.7.1] ----------
+
+// Igual que OCULTA_MAX_MS de js/juego.js (que no se importa aquí para evitar ciclos; un test lo comprueba).
+export const OCULTA_MENSAJE_MAX_MS = 3000;
+
+const RE_DOS_DECIMALES = (x) => Number.isFinite(x) && Math.abs(x * 100 - Math.round(x * 100)) < 1e-6;
+
+// Una respuesta guardada con su puntuación: forma exacta de 18.7.1.
+function respuestaGuardadaValida(r, puntos) {
+  if (!esObjeto(r) || !Number.isInteger(puntos) || puntos < 0 || puntos > PUNTOS_MAX) return false;
+  if (r.tipo === 'ausente') return clavesExactas(r, ['tipo']) && puntos === 0;
+  if (r.tipo === 'sello') return clavesExactas(r, ['tipo']) && (puntos === 0 || puntos === PUNTOS_MAX);
+  if (r.tipo !== 'punto' || !clavesExactas(r, ['tipo', 'lat', 'lon'])) return false;
+  return RE_DOS_DECIMALES(r.lat) && RE_DOS_DECIMALES(r.lon) && Math.abs(r.lat) <= 90 && r.lon >= -180 && r.lon < 180;
+}
+
+// {respuestas, puntos} de una partida sin terminar (0 a 4 respondidos, en prefijo) -> copia, o null si no es válida.
+export function enCursoMensajeValido(x) {
+  if (!esObjeto(x) || !Array.isArray(x.respuestas) || !Array.isArray(x.puntos) || x.respuestas.length !== 5 || x.puntos.length !== 5) return null;
+  let k = 0;
+  while (k < 5 && x.respuestas[k] !== null && x.respuestas[k] !== undefined) k++;
+  if (k === 5) return null;
+  for (let i = 0; i < 5; i++) {
+    const respondido = i < k;
+    if (respondido ? !respuestaGuardadaValida(x.respuestas[i], x.puntos[i]) : (x.respuestas[i] ?? null) !== null || (x.puntos[i] ?? null) !== null) return null;
+  }
+  return {
+    respuestas: x.respuestas.map((r) => (r ? { ...r } : null)),
+    puntos: x.puntos.map((p) => p ?? null)
+  };
+}
+
+// Mensajes respondidos (prefijo no nulo de respuestas).
+export function respondidosMensaje(respuestas) {
+  let k = 0;
+  while (k < respuestas.length && respuestas[k] !== null && respuestas[k] !== undefined) k++;
+  return k;
+}
+
+// Partida que se reanuda; con `revelar` = k - 1 de una respuesta ausente, vuelve a su revelación. texto y ficha los pone la transición.
+export function reanudarMensaje(enCurso, { revelar = null } = {}) {
+  const valido = enCursoMensajeValido(enCurso);
+  if (valido === null) return null;
+  const k = respondidosMensaje(valido.respuestas);
+  const base = { ...partidaMensajeNueva(), respuestas: valido.respuestas, puntos: valido.puntos };
+  if (revelar !== null && revelar === k - 1 && valido.respuestas[revelar]?.tipo === 'ausente') {
+    return { ...base, indice: revelar, fase: 'revelacion', motivo: 'oculta' };
+  }
+  return { ...base, indice: k };
+}
+
+const conRespuesta = (lista, i, valor) => lista.map((x, k) => (k === i ? valor : x));
+
+const mismoPunto = (a, b) => a !== null && a.tipo === 'punto' && b.tipo === 'punto' && a.lat === b.lat && a.lon === b.lon;
+
+// Eventos MENSAJE_*, VOLVIO y SIGUIENTE (indice < 4) sobre el subobjeto `mensaje`.
+// null = error de datos (texto o ficha que no se descifran, o puntuarMensaje que lanza). Nunca lanza.
+export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas } = {}) {
+  const m = mensaje;
+  if (!m || !evento) return m;
+  const i = m.indice;
+  const responder = m.fase === 'responder' && m.activo;
+  const resolver = (respuesta, puntos, cercano, motivo) => {
+    const ficha = desofuscarFichaMensaje(fichas?.[i], clave, n, i);
+    if (ficha === null) return null;
+    return {
+      ...m,
+      respuestas: conRespuesta(m.respuestas, i, respuesta),
+      puntos: conRespuesta(m.puntos, i, puntos(ficha)),
+      fase: 'revelacion',
+      activo: false,
+      seleccion: null,
+      ficha,
+      cercano: cercano(ficha),
+      motivo
+    };
+  };
+  try {
+    switch (evento.tipo) {
+      case 'MENSAJE_PINTADO':
+        return m.fase === 'responder' && !m.activo && evento.indice === i ? { ...m, activo: true } : m;
+      case 'MENSAJE_PUNTO': {
+        if (!responder || !Number.isFinite(evento.lat) || !Number.isFinite(evento.lon)) return m;
+        const seleccion = { tipo: 'punto', ...redondearPunto({ lat: evento.lat, lon: evento.lon }) };
+        return mismoPunto(m.seleccion, seleccion) ? m : { ...m, seleccion };
+      }
+      case 'MENSAJE_SELLO':
+        if (!responder) return m;
+        return { ...m, seleccion: m.seleccion?.tipo === 'sello' ? null : { tipo: 'sello' } };
+      case 'MENSAJE_CONFIRMAR': {
+        const paises = evento.paises;
+        if (!responder || m.seleccion === null || !(paises instanceof Map)) return m;
+        const seleccion = m.seleccion;
+        return resolver(
+          seleccion,
+          (ficha) => puntuarMensaje({ ficha, respuesta: seleccion, paises }),
+          (ficha) => (ficha.t === 0 && seleccion.tipo === 'punto' ? puntoMasCercanoZonas(seleccion, ficha, paises) : null),
+          null
+        );
+      }
+      case 'VOLVIO':
+        if (!responder || evento.indice !== i || !(typeof evento.ocultoMs === 'number' && evento.ocultoMs > OCULTA_MENSAJE_MAX_MS)) return m;
+        return resolver({ tipo: 'ausente' }, () => 0, () => null, 'oculta');
+      case 'SIGUIENTE': {
+        if (m.fase !== 'revelacion' || i >= 4) return m;
+        const texto = desofuscarTextoMensaje(textos?.[i + 1], clave, n, i + 1);
+        if (texto === null) return null;
+        return { ...m, indice: i + 1, fase: 'responder', activo: false, seleccion: null, texto, ficha: null, cercano: null, motivo: null };
+      }
+      default:
+        return m;
+    }
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Cargadores (los únicos con efectos) [18.4.1] ----------
+
+const RUTA_MAPA = 'data/mapa.json';
+
+// Datos del día n. 404 -> null; otro error HTTP, de red o de estructura -> lanza.
+export async function cargarDiaMensajes(n, { pedir = fetch, raiz = null, carpeta = '' } = {}) {
+  const ruta = rutaMensajes(n);
+  if (ruta === null) throw new Error('Mensajes: número no válido');
+  const respuesta = await pedir(desdeRaiz(carpeta + ruta, raiz), { cache: 'no-cache' });
+  if (respuesta.status === 404) return null;
+  if (!respuesta.ok) throw new Error(`Mensajes: respuesta ${respuesta.status}`);
+  const obj = await respuesta.json();
+  if (!validarDiaMensajes(obj, n)) throw new Error('Mensajes: estructura no válida');
+  return obj;
+}
+
+// Mapa decodificado (Map código -> polígonos). Cualquier fallo lanza.
+export async function cargarMapa({ pedir = fetch, raiz = null } = {}) {
+  const respuesta = await pedir(desdeRaiz(RUTA_MAPA, raiz));
+  if (!respuesta.ok) throw new Error(`Mapa: respuesta ${respuesta.status}`);
+  const obj = await respuesta.json();
+  if (!validarMapa(obj)) throw new Error('Mapa: estructura no válida');
+  return decodificarMapa(obj);
 }

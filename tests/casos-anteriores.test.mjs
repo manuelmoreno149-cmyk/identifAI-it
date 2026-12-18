@@ -123,7 +123,7 @@ test('361. archivo y ELEGIR_CASO', () => {
     assert.equal(transicion(e, { tipo: 'ELEGIR_CASO', reto: 'caja', n: 2 }), e, pantalla);
   }
   const inst = { ...conArchivo, pantalla: 'instrucciones' };
-  assert.equal(transicion(inst, { tipo: 'ELEGIR_CASO', reto: 'mensaje', n: 2 }), inst);
+  assert.equal(transicion(inst, { tipo: 'ELEGIR_CASO', reto: 'otro', n: 2 }), inst);
   const idioma = transicion(conArchivo, { tipo: 'CAMBIAR_IDIOMA', idioma: 'en' });
   assert.equal(idioma.archivo, true);
   assert.equal(idioma.n, 3);

@@ -16,6 +16,16 @@ import {
   reanudarCaja,
   transicionCaja
 } from './caja.js';
+import {
+  desofuscarFichaMensaje,
+  desofuscarTextoMensaje,
+  enCursoMensajeValido,
+  partidaMensajeNueva,
+  reanudarMensaje,
+  respondidosMensaje,
+  totalMensaje,
+  transicionMensaje
+} from './mensaje.js';
 
 // Milisegundos de observación por prueba; null = sin límite [D-81].
 export const MODOS = Object.freeze({ investigador: null, normal: 3000, perro: 1000 });
@@ -23,7 +33,7 @@ export const MODO_POR_DEFECTO = 'normal';
 export const VOTOS = { autentica: 0, generada: 1 };
 
 // Retos [D-98].
-export const RETOS = Object.freeze(['imagenes', 'afirmaciones', 'caja']);
+export const RETOS = Object.freeze(['imagenes', 'afirmaciones', 'caja', 'mensaje']);
 export const RETO_POR_DEFECTO = 'imagenes';
 
 // Teclas de voto por idioma y reto [D-122, D-156]. Congelada en profundidad.
@@ -70,7 +80,7 @@ export function teclaDeVoto(reto, voto, idioma = IDIOMA_POR_DEFECTO) {
 
 // Conjunto de mensajes finales del reto [D-134].
 export function mensajesDelReto(reto, final) {
-  if (!retoValido(reto) || reto === 'caja' || final === null || typeof final !== 'object' || Array.isArray(final)) return null;
+  if (!retoValido(reto) || reto === 'caja' || reto === 'mensaje' || final === null || typeof final !== 'object' || Array.isArray(final)) return null;
   return reto === 'afirmaciones' ? final.mensajes_afirmaciones : final.mensajes;
 }
 
@@ -154,7 +164,8 @@ export function estadoInicial({ modo, modoCaja, reto, idioma } = {}) {
     retos: {
       imagenes: { caso: null, jugado: false },
       afirmaciones: { caso: null, jugado: false },
-      caja: { caso: null, jugado: false, enCurso: null }
+      caja: { caso: null, jugado: false, enCurso: null },
+      mensaje: { caso: null, jugado: false, enCurso: null }
     },
     archivo: false,
     fecha: null,
@@ -166,6 +177,7 @@ export function estadoInicial({ modo, modoCaja, reto, idioma } = {}) {
     fichas: null,
     bloque: null, // solo el bloque ofuscado del modo de la partida de la caja (bloqueDeModo) [D-294]
     caja: null, // partida de la caja (pantallas caja, resultado y ya-jugado de la caja) [15.4.2]
+    mensaje: null, // partida de Mensaje interceptado (pantallas mensaje, resultado y ya-jugado del reto) [18.3.2]
     indice: 0,
     resultados: '-----',
     activo: false,
@@ -187,6 +199,10 @@ function copiarCaso(retos, reto) {
   }
   if (reto === 'caja') {
     return { n: caso.n, tema: caso.tema ?? null, pruebas: null, textos: null, clave: caso.clave, fichas: null, bloque: null };
+  }
+  if (reto === 'mensaje') {
+    // Los bloques ofuscados se quedan en retos.mensaje.caso: solo los lee transicionMensaje [18.3.2].
+    return { n: caso.n, tema: null, pruebas: null, textos: null, clave: caso.clave, fichas: null, bloque: null };
   }
   return {
     n: caso.n,
@@ -210,7 +226,9 @@ function normalizarRetos(retos) {
   const uno = (r) => ({ caso: r?.caso ?? null, jugado: r?.jugado === true });
   const caja = uno(retos?.caja);
   caja.enCurso = caja.jugado ? null : enCursoValido(retos?.caja?.enCurso);
-  return { imagenes: uno(retos?.imagenes), afirmaciones: uno(retos?.afirmaciones), caja };
+  const mensaje = uno(retos?.mensaje);
+  mensaje.enCurso = mensaje.jugado ? null : enCursoMensajeValido(retos?.mensaje?.enCurso);
+  return { imagenes: uno(retos?.imagenes), afirmaciones: uno(retos?.afirmaciones), caja, mensaje };
 }
 
 // Lo que se guarda de una partida de la caja sin terminar (para reanudarla).
@@ -222,7 +240,33 @@ function conRetoCaja(estado, cambios) {
   return { ...estado.retos, caja: { ...estado.retos.caja, ...cambios } };
 }
 
-const LIMPIO = { fase: null, activo: false, tapada: false, texto: null, revelada: null, ficha: null, motivo: null };
+const LIMPIO = { fase: null, activo: false, tapada: false, texto: null, revelada: null, ficha: null, motivo: null, mensaje: null };
+
+function conRetoMensaje(estado, cambios) {
+  return { ...estado.retos, mensaje: { ...estado.retos.mensaje, ...cambios } };
+}
+
+// Datos que transicionMensaje necesita del caso (bloques ofuscados, solo ahí) [18.3.2].
+function datosMensaje(estado) {
+  const caso = estado.retos.mensaje.caso;
+  return { clave: caso.clave, n: caso.n, textos: caso.textos, fichas: caso.fichas };
+}
+
+const aErrorCalendario = (estado) => ({ ...estado, ...LIMPIO, pantalla: 'error', error: 'calendario' });
+
+// Otra pestaña tomó la partida de mensajes (enCurso) o la terminó (enCurso: null). Como la caja [18.3.3, D-283].
+function otraPestanaMensaje(estado, evento) {
+  const enCurso = enCursoMensajeValido(evento.enCurso ?? null);
+  const cambios = enCurso ? { jugado: false, enCurso } : { jugado: true, enCurso: null };
+  const retos = conRetoMensaje(estado, cambios);
+  const { pantalla } = estado;
+  if (estado.reto === 'mensaje' && (pantalla === 'mensaje' || (pantalla === 'instrucciones' && !enCurso))) {
+    return { ...estado, ...LIMPIO, retos, pantalla: 'ya-jugado' };
+  }
+  const antes = estado.retos.mensaje;
+  if (!enCurso && antes.jugado && antes.enCurso === null) return estado;
+  return { ...estado, retos };
+}
 
 function ponerCodigo(resultados, indice, codigo) {
   return resultados.slice(0, indice) + codigo + resultados.slice(indice + 1);
@@ -294,6 +338,10 @@ export function transicion(estado, evento) {
       if (pantalla !== 'portada' || !retoValido(evento.reto) || !estado.retos[evento.reto].caso) return estado;
       const base = { ...estado, ...LIMPIO, ...copiarCaso(estado.retos, evento.reto), reto: evento.reto, fecha: null, caja: null };
       if (estado.retos[evento.reto].jugado) return { ...base, pantalla: 'ya-jugado' };
+      if (evento.reto === 'mensaje' && estado.retos.mensaje.enCurso) {
+        // Reanudación: el intento ya está gastado; main.js resuelve la ausencia y carga el mapa [18.3.3].
+        return { ...base, pantalla: 'cargando' };
+      }
       if (evento.reto === 'caja' && estado.retos.caja.enCurso) {
         // Partida en curso: se reanuda sin pasar por las instrucciones [15.4.3, DP-132].
         const caja = reanudarCaja(estado.retos.caja.enCurso);
@@ -319,7 +367,7 @@ export function transicion(estado, evento) {
       const { caso, jugado } = estado.retos[estado.reto];
       if (!caso) return estado;
       if (jugado) return { ...estado, ...LIMPIO, pantalla: 'ya-jugado' };
-      if (estado.reto === 'imagenes') return { ...estado, pantalla: 'cargando' };
+      if (estado.reto === 'imagenes' || estado.reto === 'mensaje') return { ...estado, pantalla: 'cargando' };
       if (estado.reto === 'caja') {
         // Gasta el intento: main.js guarda la partida en_curso antes de pintar. Si otra pestaña
         // la empezó mientras se leían las instrucciones, se reanuda esa [D-283].
@@ -341,11 +389,40 @@ export function transicion(estado, evento) {
       };
     }
     case 'PRECARGA_OK':
-      return pantalla === 'cargando' ? { ...estado, pantalla: 'cuenta-atras' } : estado;
+      return pantalla === 'cargando' && estado.reto === 'imagenes' ? { ...estado, pantalla: 'cuenta-atras' } : estado;
     case 'PRECARGA_ERROR':
-      return pantalla === 'cargando' ? { ...estado, pantalla: 'error', error: 'imagenes' } : estado;
+      return pantalla === 'cargando' && estado.reto === 'imagenes' ? { ...estado, pantalla: 'error', error: 'imagenes' } : estado;
+    case 'MAPA_LISTO': {
+      if (pantalla !== 'cargando' || estado.reto !== 'mensaje' || !estado.retos.mensaje.caso) return estado;
+      if (estado.retos.mensaje.jugado) return { ...estado, ...LIMPIO, pantalla: 'ya-jugado' };
+      // Con partida guardada (la del evento si es válida; si no, la del estado) se reanuda; sin ella se gasta el intento.
+      const enCurso = enCursoMensajeValido(evento.enCurso ?? null) ?? estado.retos.mensaje.enCurso;
+      const mensaje = enCurso ? reanudarMensaje(enCurso, { revelar: evento.revelar ?? null }) : partidaMensajeNueva();
+      if (mensaje === null) return aErrorCalendario(estado);
+      const datos = datosMensaje(estado);
+      if (mensaje.fase === 'responder') {
+        mensaje.texto = desofuscarTextoMensaje(datos.textos?.[mensaje.indice], datos.clave, datos.n, mensaje.indice);
+        if (mensaje.texto === null) return aErrorCalendario(estado);
+      } else {
+        mensaje.ficha = desofuscarFichaMensaje(datos.fichas?.[mensaje.indice], datos.clave, datos.n, mensaje.indice);
+        if (mensaje.ficha === null) return aErrorCalendario(estado);
+      }
+      return { ...estado, ...LIMPIO, pantalla: 'mensaje', mensaje, fecha: evento.fecha ?? null, error: null };
+    }
+    case 'MAPA_ERROR':
+      return pantalla === 'cargando' && estado.reto === 'mensaje' ? { ...estado, pantalla: 'error', error: 'mapa' } : estado;
+    case 'MENSAJE_PINTADO':
+    case 'MENSAJE_PUNTO':
+    case 'MENSAJE_SELLO':
+    case 'MENSAJE_CONFIRMAR': {
+      if (pantalla !== 'mensaje' || estado.reto !== 'mensaje' || !estado.mensaje || !estado.retos.mensaje.caso) return estado;
+      const mensaje = transicionMensaje(estado.mensaje, evento, datosMensaje(estado));
+      if (mensaje === null) return aErrorCalendario(estado);
+      return mensaje === estado.mensaje ? estado : { ...estado, mensaje };
+    }
     case 'REINTENTAR':
       if (pantalla !== 'error') return estado;
+      if (estado.error === 'mapa') return { ...estado, pantalla: 'cargando', error: null };
       if (estado.error === 'imagenes') return { ...estado, pantalla: 'cargando', error: null };
       if (estado.error === 'calendario') return { ...estado, pantalla: 'iniciando', error: null };
       return estado;
@@ -375,11 +452,18 @@ export function transicion(estado, evento) {
       if (pantalla !== 'caso' || fase !== 'pregunta' || !estado.activo || estado.tapada) return estado;
       if (MODOS[estado.modo] === null) return estado;
       return { ...estado, tapada: true };
-    case 'VOLVIO':
-      // Solo Fact or Fake: una ausencia de más de OCULTA_MAX_MS es fallo [D-101, D-115].
+    case 'VOLVIO': {
+      if (estado.reto === 'mensaje') {
+        if (pantalla !== 'mensaje' || !estado.mensaje || !estado.retos.mensaje.caso) return estado;
+        const mensaje = transicionMensaje(estado.mensaje, evento, datosMensaje(estado));
+        if (mensaje === null) return aErrorCalendario(estado);
+        return mensaje === estado.mensaje ? estado : { ...estado, mensaje };
+      }
+      // Fact or Fake: una ausencia de más de OCULTA_MAX_MS es fallo [D-101, D-115].
       if (estado.reto !== 'afirmaciones' || pantalla !== 'caso' || fase !== 'pregunta' || !estado.activo) return estado;
       if (evento.indice !== estado.indice || !ocultacionEsFallo(evento.ocultoMs)) return estado;
       return resolverPrueba(estado, 'F', 'oculta');
+    }
     case 'CAJA_CIFRA':
     case 'CAJA_BORRAR':
     case 'CAJA_NOTAS':
@@ -391,6 +475,17 @@ export function transicion(estado, evento) {
       return caja === estado.caja ? estado : { ...estado, caja };
     }
     case 'SIGUIENTE':
+      if (pantalla === 'mensaje') {
+        const m = estado.mensaje;
+        if (estado.reto !== 'mensaje' || !m || m.fase !== 'revelacion' || !estado.retos.mensaje.caso) return estado;
+        if (m.indice === 4) {
+          // La partida ya está terminada en el almacén desde la 5.ª respuesta; quedan respuestas y puntos.
+          const final = { ...m, texto: null, ficha: null, cercano: null, seleccion: null, activo: false, motivo: null };
+          return { ...estado, ...LIMPIO, mensaje: final, pantalla: 'resultado', retos: conRetoMensaje(estado, { jugado: true, enCurso: null }) };
+        }
+        const mensaje = transicionMensaje(m, evento, datosMensaje(estado));
+        return mensaje === null ? aErrorCalendario(estado) : mensaje === m ? estado : { ...estado, mensaje };
+      }
       if (pantalla === 'caja') {
         const caja = estado.caja;
         if (estado.reto !== 'caja' || !caja || caja.final === null || caja.animacion !== null) return estado;
@@ -426,6 +521,14 @@ export function transicion(estado, evento) {
           estado.caja.final === null
             ? conRetoCaja(estado, { enCurso: resumenCaja(estado.caja) })
             : conRetoCaja(estado, { jugado: true, enCurso: null });
+      } else if (pantalla === 'mensaje') {
+        const m = estado.mensaje;
+        if (estado.reto !== 'mensaje' || !m) return estado;
+        // Con menos de 5 respuestas la partida sigue en curso; con las 5 (revelación del 5.º) cuenta como jugada [18.3.3].
+        retos =
+          respondidosMensaje(m.respuestas) < 5
+            ? conRetoMensaje(estado, { enCurso: { respuestas: [...m.respuestas], puntos: [...m.puntos] } })
+            : conRetoMensaje(estado, { jugado: true, enCurso: null });
       } else if (pantalla !== 'instrucciones' && pantalla !== 'resultado' && pantalla !== 'ya-jugado') {
         return estado;
       }
@@ -448,6 +551,7 @@ export function transicion(estado, evento) {
     case 'OTRA_PESTANA': {
       if (['iniciando', 'error', 'sin-casos'].includes(pantalla) || !retoValido(evento.reto)) return estado;
       if (evento.reto === 'caja') return otraPestanaCaja(estado, evento);
+      if (evento.reto === 'mensaje') return otraPestanaMensaje(estado, evento);
       const retos = estado.retos[evento.reto].jugado
         ? estado.retos
         : { ...estado.retos, [evento.reto]: { ...estado.retos[evento.reto], jugado: true } };
@@ -497,6 +601,18 @@ export function estadoEnListaCaja(partidaDia, partidaArchivo) {
     if (!valida(p)) continue;
     if (p.estado === 'terminada') return jugado(p);
     if (p.estado === 'en_curso') return { situacion: 'curso' };
+  }
+  return { situacion: 'pendiente' };
+}
+
+// Situación de Mensaje interceptado en la lista de casos [18.3.3]: misma prioridad que estadoEnLista
+// (primero la partida del día, después la del archivo). Nunca toca la ficha.
+export function estadoEnListaMensaje(partidaDia, partidaArchivo) {
+  const valida = (p) => p !== null && typeof p === 'object' && Array.isArray(p.respuestas) && Array.isArray(p.puntos);
+  for (const p of [partidaDia, partidaArchivo]) {
+    if (!valida(p)) continue;
+    if (p.estado === 'terminada') return { situacion: 'jugado', total: totalMensaje(p.puntos) };
+    if (p.estado === 'en_curso') return { situacion: 'curso', k: respondidosMensaje(p.respuestas) };
   }
   return { situacion: 'pendiente' };
 }
