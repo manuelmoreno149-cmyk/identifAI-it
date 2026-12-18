@@ -461,3 +461,15 @@ test('cargadores: cargarDiaMensajes y cargarMapa', async () => {
   await assert.rejects(cargarMapa({ pedir: pedir(null, 404) }));
   await assert.rejects(cargarMapa({ pedir: pedir({ ...mapa, version: 2 }) }));
 });
+
+test('5.ª respuesta ausente al reanudar: reanudarMensaje la devuelve en su revelación con 0 puntos', () => {
+  const respuestas = [{ tipo: 'sello' }, { tipo: 'sello' }, { tipo: 'sello' }, { tipo: 'sello' }, { tipo: 'ausente' }];
+  const puntos = [0, 0, 0, 0, 0];
+  const m = reanudarMensaje({ respuestas, puntos }, { revelar: 4 });
+  assert.equal(m.indice, 4);
+  assert.equal(m.fase, 'revelacion');
+  assert.equal(m.motivo, 'oculta');
+  assert.equal(m.puntos[4], 0);
+  assert.equal(reanudarMensaje({ respuestas: respuestas.map((r, i) => (i === 4 ? { tipo: 'sello' } : r)), puntos }, { revelar: 4 }), null);
+  assert.equal(reanudarMensaje({ respuestas, puntos }), null);
+});

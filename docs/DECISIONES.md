@@ -910,3 +910,13 @@ Para cambiar una decisión:
 - `DISENO.fichas` gana `anchoPuntos` (112), `notaTamMin` (110) y `margenBloque` (32); `DISENO.sello` gana `subnotaTam` (56) y `subnotaSeparacion` (16). El borde de 3 px de cada ficha es del color de su banda.
 - Las constantes `URL_TATOEBA_FRASE`, `URL_CC_BY_2_FR` y `URL_CC0` de 18.10.1 se añaden a `js/mensaje.js` en la tarea 226 (main.js), cuando `validar` (archivero, 18.11.4) admita esas tres líneas.
 - Test 519 (propiedad con el mapa real): 150 puntos por 5 fichas en lugar de 500, por tiempo de ejecución (el mapa real tarda ~0,1 s por punto y ficha).
+
+### Ajustes menores de la interfaz de Mensaje interceptado (agente-de-campo, tareas 226 y 229, sin subir versión)
+
+- Las tres constantes `URL_*` de 18.10.1 ya están en `js/mensaje.js`, con las líneas exactas que admite `validar` (18.11.4).
+- Reanudar con la 5.ª respuesta ausente (2.4): la partida ya está `terminada` en el almacén (racha incluida) y el juego muestra su revelación con 0 puntos y "Ver resultado". `reanudarMensaje(enCurso, {revelar: 4})` acepta entonces las cinco respuestas (la 5.ª `ausente`); `MAPA_LISTO` las pasa tal cual. Sin `revelar`, cinco respuestas siguen siendo `null` (no hay partida que reanudar).
+- Con una partida presentada y sin `salida` apuntada (p. ej. otra pestaña que la juega), reanudarla en una segunda pestaña la deja a 0 por la regla de 18.2.4 (`salida === null`): la segunda pestaña ve la revelación y la primera pasa a ya jugado.
+- `js/mapa.js`: nuevo `asegurarVisible(punto)` (centra la vista en la chincheta si las flechas la sacan de ella, 18.2.3) y el dibujo de la revelación rellena los países (par-impar) y los círculos (unión) por separado, sin volver a rellenar el solape: con una sola ruta par-impar, el solape de un país y su círculo salía sin color.
+- main.js llama a `mapa.redimensionar()` antes de encuadrar la revelación y al presentar el mensaje siguiente: la revelación cambia el reparto de la pantalla y el encuadre se calcula con el tamaño ya nuevo.
+- `ABRIR_RETO` de mensajes no escribe `ajustes.reto` en `identifaiit.v3` (como la caja; 18.7.2 dice que "puede valer", no que deba).
+- Pruebas de navegador: `tests/navegador-mensaje.test.mjs` (se salta sin Playwright o sin el lote `--ejemplo`): `npx --yes -p playwright node --test tests/navegador-mensaje.test.mjs` (`SOLO=chromium` o `SOLO=webkit` para un motor; `CAPTURAS=0` para no guardar imágenes). Sirve el repositorio con un servidor estático propio en 127.0.0.1 (no `npx serve`: da lo mismo y no depende de la red). Si la versión de Playwright pide un navegador que no está instalado, busca el que haya en `ms-playwright` (Chromium headless shell y WebKit).

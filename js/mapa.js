@@ -232,7 +232,7 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
   let vista = vistaInicial(300, 200);
   let chincheta = null; // {lat, lon} | null; la posición en pantalla sale de la vista
   let arrastrada = null; // {lat, lon} mientras se arrastra la chincheta
-  let revelacion = null; // {zonas: Path2D, linea: [{lat, lon}], punto, etiqueta, km}
+  let revelacion = null; // {paises: Path2D, circulos: Path2D, fueraDePaises: Path2D, linea: [{lat, lon}], punto, etiqueta, km}
   let bloqueado = true;
   let gesto = false;
   let pendiente = false;
@@ -286,11 +286,17 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     if (revelacion) {
       ctx.globalAlpha = 0.9;
       ctx.fillStyle = COLORES.zona;
-      ctx.fill(revelacion.zonas, 'evenodd');
+      // Países (con sus huecos, par-impar) y círculos (unión): el solape no se vuelve a rellenar ni se queda vacío.
+      ctx.fill(revelacion.paises, 'evenodd');
+      ctx.save();
+      ctx.clip(revelacion.fueraDePaises, 'evenodd');
+      ctx.fill(revelacion.circulos, 'nonzero');
+      ctx.restore();
       ctx.globalAlpha = 1;
       ctx.strokeStyle = COLORES.frontera;
       ctx.lineWidth = 1 / s;
-      ctx.stroke(revelacion.zonas);
+      ctx.stroke(revelacion.paises);
+      ctx.stroke(revelacion.circulos);
       // Línea, punto y etiqueta en píxeles de pantalla, recortados al contorno.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       dibujarLinea();
@@ -626,6 +632,14 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
       posicionarMarca();
       pedir();
     },
+    // Con la chincheta fuera de la vista (flechas), centra la vista en ella [18.2.3].
+    asegurarVisible(punto) {
+      if (!punto || !Number.isFinite(punto.lat) || !Number.isFinite(punto.lon)) return;
+      const p = proyectar(punto.lat, punto.lon);
+      const { px, py } = aPantalla(vista, p);
+      if (px >= 0 && px <= vista.ancho && py >= 0 && py <= vista.alto) return;
+      animarA({ ...vista, cx: p.x, cy: p.y }, DURACION_ENCUADRE_MS);
+    },
     centroVista() {
       return desproyectar(vista.cx, vista.cy);
     },
@@ -640,13 +654,18 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     redimensionar,
     // Única entrada de datos de la ficha: main.js solo la llama en la revelación [18.5.4].
     mostrarRevelacion({ zonas, chincheta: pin, cercano, km, etiqueta } = {}) {
-      const trazo = new Path2D();
-      for (const codigo of zonas.p) for (const poligono of paises.get(codigo) ?? []) for (const anillo of poligono) anadirAnillo(trazo, anillo);
-      for (const c of zonas.c) for (const d of COPIAS) anadirAnillo(trazo, circuloGeodesico(c), d);
+      const trazoPaises = new Path2D();
+      const trazoCirculos = new Path2D();
+      for (const codigo of zonas.p) for (const poligono of paises.get(codigo) ?? []) for (const anillo of poligono) anadirAnillo(trazoPaises, anillo);
+      for (const c of zonas.c) for (const d of COPIAS) anadirAnillo(trazoCirculos, circuloGeodesico(c), d);
+      // Todo el plano menos los países: donde rellenar los círculos sin repetir lo ya rellenado.
+      const fuera = new Path2D();
+      fuera.rect(-10, -10, 20, 20);
+      fuera.addPath(trazoPaises);
       const conLinea = Boolean(pin && cercano && !cercano.dentro);
       const arco = conLinea ? arcoGeodesico(pin, cercano.punto, 64) : null;
       const texto = typeof etiqueta === 'string' ? etiqueta : Number.isFinite(km) ? `${Math.max(1, Math.round(km))} km` : null;
-      revelacion = { zonas: trazo, linea: arco, punto: conLinea ? cercano.punto : null, etiqueta: conLinea ? texto : null };
+      revelacion = { paises: trazoPaises, circulos: trazoCirculos, fueraDePaises: fuera, linea: arco, punto: conLinea ? cercano.punto : null, etiqueta: conLinea ? texto : null };
       pedir();
       const destino = destinoDeEncuadre({ zonas, chincheta: pin, cercano, arco });
       if (destino) animarA(destino, DURACION_ENCUADRE_MS);

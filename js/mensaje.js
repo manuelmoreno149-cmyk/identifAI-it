@@ -316,6 +316,11 @@ export function desofuscarFichaMensaje(cadena, clave, n, i) {
 
 // ---------- Interfaz (spec 18.4.1): funciones puras de la fase 2 ----------
 
+// Únicos destinos externos de js/ [18.10.1]: los enlaces del crédito, creados tras responder.
+export const URL_TATOEBA_FRASE = 'https://tatoeba.org/en/sentences/show/';
+export const URL_CC_BY_2_FR = 'https://creativecommons.org/licenses/by/2.0/fr/';
+export const URL_CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
+
 export const PRUEBA_MENSAJE = Object.freeze({ lanzamiento: '2026-12-21', dias: 7, carpeta: 'capturas/mensajes/ejemplo/' });
 
 // Prueba local [18.1.2]: solo en un host local, con ?probar=mensaje y sin lanzamiento. Si no, null.
@@ -615,6 +620,13 @@ export function respondidosMensaje(respuestas) {
 
 // Partida que se reanuda; con `revelar` = k - 1 de una respuesta ausente, vuelve a su revelación. texto y ficha los pone la transición.
 export function reanudarMensaje(enCurso, { revelar = null } = {}) {
+  // La 5.ª respuesta quedó ausente al reanudar: la partida ya está terminada, pero se ve su revelación con 0 puntos.
+  if (revelar === 4 && esObjeto(enCurso) && Array.isArray(enCurso.respuestas) && enCurso.respuestas.length === 5 && enCurso.puntos?.length === 5) {
+    const completa = enCurso.respuestas.every((r, i) => respuestaMensajeValida(r, enCurso.puntos[i]));
+    if (completa && enCurso.respuestas[4].tipo === 'ausente') {
+      return { ...partidaMensajeNueva(), respuestas: enCurso.respuestas.map((r) => ({ ...r })), puntos: [...enCurso.puntos], indice: 4, fase: 'revelacion', motivo: 'oculta' };
+    }
+  }
   const valido = enCursoMensajeValido(enCurso);
   if (valido === null) return null;
   const k = respondidosMensaje(valido.respuestas);

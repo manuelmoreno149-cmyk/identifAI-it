@@ -396,7 +396,8 @@ export function transicion(estado, evento) {
       if (pantalla !== 'cargando' || estado.reto !== 'mensaje' || !estado.retos.mensaje.caso) return estado;
       if (estado.retos.mensaje.jugado) return { ...estado, ...LIMPIO, pantalla: 'ya-jugado' };
       // Con partida guardada (la del evento si es válida; si no, la del estado) se reanuda; sin ella se gasta el intento.
-      const enCurso = enCursoMensajeValido(evento.enCurso ?? null) ?? estado.retos.mensaje.enCurso;
+      // Con revelar === 4 (5.ª ausente al reanudar) el evento trae las cinco respuestas: reanudarMensaje las valida.
+      const enCurso = evento.revelar === 4 ? (evento.enCurso ?? null) : (enCursoMensajeValido(evento.enCurso ?? null) ?? estado.retos.mensaje.enCurso);
       const mensaje = enCurso ? reanudarMensaje(enCurso, { revelar: evento.revelar ?? null }) : partidaMensajeNueva();
       if (mensaje === null) return aErrorCalendario(estado);
       const datos = datosMensaje(estado);
