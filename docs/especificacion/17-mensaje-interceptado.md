@@ -8,6 +8,8 @@ Parte de la especificación **3.6** (índice en `docs/ESPECIFICACION.md`) [D-319
 - **Fase 1 (esta, se implementa ya)**: solo datos y herramientas, sin interfaz. Banco privado, `data/mapa.json`, formato de `data/mensajes/`, funciones puras de `js/mensaje.js` (geodesia, puntuación, ofuscación, validación), `npm run mensajes`, página de revisión, `validar`, créditos preparados y una **revisión de PRUEBA de 7 días** que no publica nada. La tarjeta de la portada sigue «Próximamente».
 - **Fase 2 (interfaz)** y **fase 3 (archivo y compartir)**: aquí solo lo que condiciona los datos (17.11). Tendrán su propia sección.
 
+**Segundos ajustes del usuario (2026-12-18, sin subir versión, D-341)**: ventana de 45 números (no 60); las grandes lenguas internacionales usan solo una lista manual de países; las variantes con país claro tienen su país; se descartan los textos que nombran el idioma o un país donde se habla (en cualquier lengua de CLDR); entre varios textos válidos se prefieren los originales de autor nativo. Detalle en 17.3, 17.5.3 y 17.6.5.
+
 **Ajustes del usuario (2026-12-14, sin subir versión)**: los textos salen de **Tatoeba** y no de la UDHR (desactivada, código conservado, hasta tener permiso escrito de la ONU); las zonas cuentan solo los países donde el idioma es la lengua oficial principal o la lengua materna de al menos el 20 %; los nombres de idioma salen de CLDR.
 
 **Manda sobre** los demás archivos donde difieran **solo en lo que toca a Mensaje interceptado**. Images, Fact or Fake y La caja fuerte no cambian.
@@ -130,10 +132,12 @@ Inventado:
 ## 17.3 Zonas válidas [D-323]
 
 Zona de un idioma real = **unión** de:
-- **(a) Países** donde el idioma es la **lengua oficial principal** o la **lengua materna de al menos el 20 %** de la población. No cuentan las segundas lenguas (`herramientas/mensajes-zonas.mjs`).
-  - *Oficial principal* (CLDR): entre las lenguas con `officialStatus` `official` o `de_facto_official` del territorio, la de mayor `populationPercent`. `official_regional` no cuenta.
-  - *Materna*: **CLDR no distingue lengua materna de segunda lengua** (`populationPercent` incluye a quien la usa). Para las lenguas francas y multinacionales (`en`, `fr`, `es`, `ar`, `pt`, `ru`, `de`, `sw`, `ms`, `hi`, `fa`, `it`, `id`) manda la **tabla manual** `NATIVOS`, estimada y pendiente de revisión por el usuario; para las demás, `populationPercent ≥ 20` de CLDR. `ajustes.json` puede fijar la lista de un idioma (`paises`).
-  - El ISO 639-3 se pasa a código CLDR con `languageAlias` (`lit` → `lt`, `arb` → `ar`). Si el código individual no tiene datos, se toman los hablantes de su macrolengua (para la dificultad) y la revisión lo marca; salvo que sea el miembro principal, esa variedad **no recibe países**, solo el círculo. Territorios sin geometría propia en el mapa se descartan con aviso [DP-165].
+- **(a) Países**, por este orden de reglas (`herramientas/mensajes-zonas.mjs`) [D-341]:
+  1. **Variantes con país claro** (tabla manual `VARIANTES`, por ISO 639-3: `arz` Egipto, `ary` Marruecos, `arq` Argelia, `aeb` Túnez, `ayl` Libia, `apd` Sudán, `acm` Irak, `gsw` Suiza y Liechtenstein, `bar` Austria, `yue` Hong Kong y Macao…): reciben **solo** esos países, además del círculo.
+  2. **Grandes lenguas internacionales** (tabla manual `GRANDES`, por código CLDR: `en`, `fr`, `es`, `pt`, `ar`, `ru`, `de`, `zh`, `it`, `nl`, `hi`, `ur`, `bn`, `fa`, `tr`, `ms`, `id`, `sw`, `ro`, `el`, `sr`, `hr`, `bs`): **solo** la lista hecha a mano de países donde es lengua materna de una parte importante de la población. No se aplica la regla de "lengua oficial principal" (el inglés no es de Nigeria ni de la India) ni el 20 % de CLDR; una lista vacía (`ur`, `id`, `sw`) deja solo el círculo. La tabla es una estimación pendiente de revisión por el usuario.
+  3. **El resto**: **lengua oficial principal** (CLDR: entre las lenguas con `officialStatus` `official` o `de_facto_official`, la de mayor `populationPercent`; `official_regional` no cuenta) o **lengua materna de al menos el 20 %**. CLDR no distingue lengua materna de segunda lengua (`populationPercent` incluye a quien la usa), así que aquí se usa `populationPercent ≥ 20`.
+  - `ajustes.json` puede fijar la lista de un idioma (`paises`) y manda sobre todo lo anterior.
+  - El ISO 639-3 se pasa a código CLDR con `languageAlias` (`lit` → `lt`, `arb` → `ar`). Si el código individual no tiene datos, se toman los hablantes de su macrolengua (para la dificultad) y la revisión lo marca; salvo que sea el miembro principal o esté en `VARIANTES`, esa variedad **no recibe países**, solo el círculo. Territorios sin geometría propia en el mapa se descartan con aviso [DP-165].
 - **(b) Círculo**: centro en las coordenadas Glottolog (CC BY 4.0) del languoid con ese ISO 639-3 (en una macrolengua sin punto propio, las de su miembro principal); radio `radio_km` (por defecto **250**). Hasta 2 círculos más a mano (`circulos_extra`).
 - Un idioma sin países ni coordenadas **no es elegible**.
 
@@ -201,7 +205,7 @@ Carpeta **`privado/mensajes/`**, en `.gitignore` (nunca se sube; el usuario hace
 | Fuente | Qué se usa | Licencia |
 |---|---|---|
 | **Tatoeba** (`downloads.tatoeba.org/exports`): por idioma, `sentences_detailed`, `sentences_base`, `sentences_CC0`, `tags` y `user_languages`; global, `users_sentences.csv` (revisiones) | frases, autor, si son originales, etiquetas y revisiones de duda, nivel del autor, licencia | CC BY 2.0 FR; parte, CC0 1.0 (17.10) |
-| Unicode CLDR 49.0.0 (`territoryInfo.json`, `aliases.json`, `cldr-localenames-full` `es` y `en` `languages.json`) | población, lenguas y estatus oficial de cada territorio, alias, nombres de idioma | Unicode License v3 |
+| Unicode CLDR 49.0.0 (`territoryInfo.json`, `aliases.json`, `availableLocales.json` y, de `cldr-localenames-full`, `languages.json` y `territories.json` de cada idioma de CLDR, sin variantes por región) | población, lenguas y estatus oficial de cada territorio, alias, nombres de idioma y de país en todas las lenguas | Unicode License v3 |
 | Glottolog (`glottolog-cldf`, `cldf/languages.csv`, v5.4) | ISO 639-3 → Glottocode, latitud, longitud, familia | CC BY 4.0 |
 | Natural Earth (v5.1.2, `ne_10m_admin_0_countries.geojson`) | geometrías de países | dominio público |
 | Noto (`notofonts` y `noto-cjk`) | fuentes de origen (17.6.3) | SIL OFL 1.1 |
@@ -236,7 +240,7 @@ Los exports semanales de Tatoeba no están fijados a una versión: `--descargar`
 }
 ```
 
-El ejemplo anterior es el de la fuente UDHR. Con Tatoeba, el banco lleva `fuente_textos: "tatoeba"`, y cada idioma `frases` (número de frases utilizables), `sin_es`, `origen_paises` (`principal`, `materna`, `tabla`: `manual` o `cldr`), `fragmentos` `{id: "123+456", u: "tatoeba", art: nivel, frases: [{id, autor, cc0}], texto, grafemas, alfabeto}` y `corpus` (muestra de frases para los inventados).
+El ejemplo anterior es el de la fuente UDHR. Con Tatoeba, el banco lleva `fuente_textos: "tatoeba"`, y cada idioma `frases` (número de frases utilizables), `sin_es`, `origen_paises` (`principal`, `materna`, `tabla`: `variante`, `manual`, `cldr` o `ninguno`), `fragmentos` `{id: "123+456", u: "tatoeba", art: nivel, frases: [{id, autor, cc0}], texto, grafemas, alfabeto}` `corpus` (muestra de frases para los inventados) y `delata` (nombres en minúsculas que no pueden aparecer en un texto del idioma, 17.5.3; vacío si no es elegible).
 
 - **Idioma** = ISO 639-3 (los de Tatoeba). **Grupo** (para no repetir) = su macrolengua ISO 639-3 si tiene, si no él mismo [DP-161].
 - **Frase utilizable** [D-335]: aprobada y con licencia (export oficial), con autor, sin revisiones de usuarios negativas o dudosas (`users_sentences` −1 o 0) ni etiquetas de duda (`@change`, `@check`, `@needs native check`, `@delete`…); NFC; termina en signo de fin de frase (salvo en tailandés, lao, jemer, birmano y tibetano); no empieza en minúscula, número o signo; sin llaves, corchetes ni caracteres de control; sin rayas de separación, listas numeradas, paréntesis mal cerrados ni mayoría de mayúsculas (glosas); ≤ 250 grafemas; al menos el 80 % de sus letras en una escritura; cubierta por la fuente Noto; sin URL, correo, «Tatoeba», el nombre del idioma (inglés, español, autónimo y Glottolog) ni el de sus países (los de la zona y los de Glottolog; en inglés, español, el propio idioma y las lenguas oficiales de esos países; admitiendo desinencias); sin texto repetido.
@@ -251,6 +255,23 @@ El ejemplo anterior es el de la fuente UDHR. Con Tatoeba, el banco lleva `fuente
   - A (alfabeto): `Latn`, `Cyrl`, `Grek`, `Arab`, `Hebr`, `Hans`, `Hant`, `Jpan`, `Kore` → 0; `Deva`, `Beng`, `Thai`, `Geor`, `Armn`, `Ethi` → 1; los demás → 2.
   - fácil ≤ 1; media 2–3; difícil ≥ 4.
 - `--banco` reescribe todo menos `usos` (copia de seguridad previa en `banco.anterior.json`) y reescribe `privado/mensajes/corpus/{alfabeto}.txt`, **todas** las frases leídas de cada escritura, normalizadas, para comprobar los inventados.
+
+---
+
+### 17.5.3 Filtro de nombres [D-341]
+
+Se descarta todo texto (real o inventado) que contenga:
+- el **nombre del idioma** en cualquier lengua de CLDR (`languages.json` de cada idioma de `cldr-localenames-full`, con sus variantes `-alt-`, y los de su macrolengua), su autónimo (Intl y CLDR) y el nombre de Glottolog;
+- el **nombre de un país donde se habla** en cualquier lengua de CLDR (`territories.json`): los de su zona antes de filtrar por el mapa (variantes y grandes lenguas: solo los de su lista; el resto, además los de Glottolog);
+- una URL, un correo o "tatoeba".
+
+Comparación (minúsculas, NFC), en `delatores` de `mensajes-tatoeba.mjs`:
+- **Alfabetos con espacios**: el nombre cuenta al principio de palabra y admite desinencias: a un nombre de 6 o más letras se le quitan 1 o 2 (Україна/України); uno de 4 o 5 admite hasta 2 letras más (Ghana/Ghanas, pero no "malicious" por "Mali"); uno de 3 solo cuenta como palabra entera (Ewe). **Los de 1 o 2 letras se ignoran** (darían falsos positivos absurdos, p. ej. el idioma Ga); es una pérdida de cobertura aceptada y documentada.
+- **Latino, cirílico y griego**: se comparan sin diacríticos y con las letras repetidas fundidas en una ("Drèents" = "Drents"); las grafías cambian de una variedad a otra y el nombre sin diacríticos delata igual. Las demás escrituras no se tocan (en las índicas las vocales son marcas).
+- **Chino, japonés, coreano, tailandés, lao, jemer, birmano y tibetano**: el nombre cuenta en cualquier sitio del texto si tiene 2 o más caracteres (no hay palabras separadas o hay partículas pegadas); los de 1 carácter se ignoran.
+- **Árabe y hebreo**: los de 4 o más letras cuentan en cualquier sitio (prefijos pegados: بالفرنسية); los más cortos, como los alfabetos con espacios.
+- El filtro se aplica **antes** de contar frases y fragmentos de cada idioma, así que cambia qué idiomas son elegibles. Los inventados lo pasan con los nombres de todos los idiomas de su mezcla (`delata` del banco).
+- Descarga: `cldr/locales.json` y, por cada idioma de CLDR con o sin escritura (sin variantes por región: `ar-EG`, `en-AU`), `cldr/nombres/{locale}_languages.json` y `_territories.json`, en `privado/mensajes/descargas/`.
 
 ---
 
@@ -299,7 +320,7 @@ El archivero completa la tabla (`FUENTES_NOTO` en `mensajes-banco.mjs`) con las 
 1. **Propuesta** (`npm run mensajes`): elige (17.6.5), genera inventados (17.7), crea fuentes con ids nuevos en `propuesta/`, escribe `propuesta.json` = `{version: 1, semilla, creada, desde, hasta, dias: [{n, mensajes: [5 × {t, idioma, grupo, dificultad, hueco, fragmento | mezcla+semilla, texto, ficha (en claro), fuente: {id, familia, bytes, sha256}}]}], huella}`. `huella` = SHA-256 del JSON canónico (claves ordenadas) de todo salvo `huella`. Ningún dato se publica.
 2. **Página** `capturas/mensajes/revision.html` (17.8), con la huella (12 primeros hex) arriba.
 3. **El usuario revisa** y certifica la lista `LISTA_REVISION_MENSAJES` (17.8).
-4. **`--revisado`**: recalcula la huella de `propuesta.json` y el SHA-256 de cada fuente; si algo difiere: "La propuesta ha cambiado desde la página de revisión: vuelve a generarla." Comprueba de nuevo que `desde` = último publicado + 1, la ventana de 60 y que ningún `data/mensajes/{n}.json` ni `fonts/mensajes/{id}.woff2` existe. Entonces escribe los días (clave nueva y relleno con `crypto`), copia las fuentes (y `fonts/OFL-noto.txt` si falta), añade los `usos` al banco y borra la propuesta. Imprime la lista de revisión certificada y "Mensajes: publicados N días (n.º a–b). Ejecuta npm run validar." **No regenera nada**: lo publicado es lo revisado.
+4. **`--revisado`**: recalcula la huella de `propuesta.json` y el SHA-256 de cada fuente; si algo difiere: "La propuesta ha cambiado desde la página de revisión: vuelve a generarla." Comprueba de nuevo que `desde` = último publicado + 1, la ventana de 45 y que ningún `data/mensajes/{n}.json` ni `fonts/mensajes/{id}.woff2` existe. Entonces escribe los días (clave nueva y relleno con `crypto`), copia las fuentes (y `fonts/OFL-noto.txt` si falta), añade los `usos` al banco y borra la propuesta. Imprime la lista de revisión certificada y "Mensajes: publicados N días (n.º a–b). Ejecuta npm run validar." **No regenera nada**: lo publicado es lo revisado.
 
 ### 17.6.5 Selección de cada día (determinista) [D-328]
 
@@ -307,13 +328,13 @@ Azar: `mulberry32` sembrado con `` `${semilla}|${n}|${paso}` `` (semilla de la p
 
 1. **Inventados**: `k ∈ {0, 1, 2}` con pesos 25 / 50 / 25 % [DP-160]. Reales `r = 5 − k`.
 2. **Huecos**: `{F: 1, M: r − 2, D: 1}` (r = 3: F M D; 4: F M M D; 5: F M M M D).
-3. **Cupos** (para que la regla de 60 días sea posible): `W = VENTANA = 60`. Para F y D, con `P` = grupos elegibles de esa dificultad, `q = min(1, P / W)`; el día `n` tiene su hueco F (o D) solo si `floor(n·q) > floor((n − 1)·q)` (reparto uniforme y estable por `n`); si no, el hueco pasa a M [DP-163].
-4. **Candidatos** de un hueco: idiomas elegibles de esa dificultad cuyo **grupo** no se ha usado en los números `n − 59 … n − 1` (publicados y días anteriores de la misma propuesta) ni en el mismo día, ni vetados. Se elige el grupo **menos recientemente usado** (nunca usado = el más antiguo); empates por el azar. Dentro del grupo, el idioma y la traducción por azar; el fragmento: artículo al azar entre los que tienen fragmentos menos usados, y fragmento al azar dentro de él.
-5. **Relajación** (nunca de la ventana de 60): hueco F o D sin candidato → M; M sin candidato → D, luego F. Si ninguna dificultad tiene candidato: si `k < 2`, el hueco pasa a inventado; si no, **error** "Sin idiomas para el Mensaje n.º N: amplía el banco o revisa ajustes.json" y la propuesta se detiene ahí (los días anteriores se conservan si el usuario quiere con `--dias`).
+3. **Cupos** (para que la regla de 45 días sea posible): `W = VENTANA = 45` [D-341]. Para F y D, con `P` = grupos elegibles de esa dificultad, `q = min(1, P / W)`; el día `n` tiene su hueco F (o D) solo si `floor(n·q) > floor((n − 1)·q)` (reparto uniforme y estable por `n`); si no, el hueco pasa a M [DP-163].
+4. **Candidatos** de un hueco: idiomas elegibles de esa dificultad cuyo **grupo** no se ha usado en los números `n − 44 … n − 1` (publicados y días anteriores de la misma propuesta) ni en el mismo día, ni vetados. Se elige el grupo **menos recientemente usado** (nunca usado = el más antiguo); empates por el azar. Dentro del grupo, el idioma y la traducción por azar; el fragmento: artículo al azar entre los que tienen fragmentos menos usados, y fragmento al azar dentro de él.
+5. **Relajación** (nunca de la ventana de 45): hueco F o D sin candidato → M; M sin candidato → D, luego F. Si ninguna dificultad tiene candidato: si `k < 2`, el hueco pasa a inventado; si no, **error** "Sin idiomas para el Mensaje n.º N: amplía el banco o revisa ajustes.json" y la propuesta se detiene ahí (los días anteriores se conservan si el usuario quiere con `--dias`).
 6. **Inventados** (17.7): alfabeto al azar entre los que tienen ≥ 1 grupo elegible (salvo CJK); sus idiomas de mezcla nunca son reales de ese mismo día.
 7. **Orden**: las 5 posiciones se barajan con el azar.
 
-Viabilidad (la imprime `--banco`): reales por ventana ≤ 300; con `P_F` fáciles, la fracción de días con fácil es `min(1, P_F / 60)`. Si los elegibles totales son < 240 grupos (unos 4 reales × 60), `--banco` avisa de que habrá días con más inventados o con error.
+Viabilidad (la imprime `--banco`): reales por ventana ≤ 300; con `P_F` fáciles, la fracción de días con fácil es `min(1, P_F / 45)`. Si los elegibles totales son < 180 grupos (unos 4 reales × 45; en el peor caso, 5 × 45 = 225), `--banco` avisa de que habrá días con más inventados o con error.
 
 ---
 
@@ -357,10 +378,10 @@ Errores (con y sin `--estricto`):
 3. Cada texto y cada ficha se descifran (`desofuscar*` ≠ `null`); los códigos de `p` existen en el mapa; por día, 0–2 inventados.
 4. Cada id de fuente tiene su `fonts/mensajes/{id}.woff2`; ningún id se repite entre mensajes; los nombres de `fonts/mensajes/` cumplen `ID_FUENTE` y no contienen palabras prohibidas por subcadena; existe `fonts/OFL-noto.txt` si hay fuentes.
 5. **No fugas**: `git ls-files privado capturas` vacío; ningún archivo publicado (HTML, XML, JS, JSON fuera de `data/mensajes/`) contiene en claro los primeros 40 grafemas de ningún texto descifrado ni ninguna nota (salvo, en la fase 3, las páginas del archivo de días terminados).
-6. Ningún ISO 639-3 (de grupo) se repite en 60 números consecutivos (con `i` de las fichas).
+6. Ningún ISO 639-3 (de grupo) se repite en 45 números consecutivos (con `i` de las fichas).
 7. Tras el lanzamiento (`LANZAMIENTOS.mensaje` definido): cada fecha de calendario ∪ facts ≥ lanzamiento tiene su `data/mensajes/{n}.json` ("Mensaje n.º N sin datos: ejecuta npm run mensajes").
 
-Solo con `--estricto` (errores): si hay días publicados, `privado/mensajes/banco.json` existe y sus `usos` coinciden con las fichas (ISO, tipo y fuente por `n` e `i`); la ventana de 60 se comprueba por **grupo** del banco; ninguna fuente huérfana en `fonts/mensajes/`.
+Solo con `--estricto` (errores): si hay días publicados, `privado/mensajes/banco.json` existe y sus `usos` coinciden con las fichas (ISO, tipo y fuente por `n` e `i`); la ventana de 45 se comprueba por **grupo** del banco; ninguna fuente huérfana en `fonts/mensajes/`.
 
 Avisos: días sin fácil o sin difícil; mapa de más de 600 KB.
 
@@ -407,16 +428,17 @@ Avisos: días sin fácil o sin difícil; mapa de más de 600 KB.
 506. Fragmentos: todos 100–250 grafemas, frases completas, NFC, ≤ 1524 bytes y de los artículos 1–30; un idioma con < 3 → no elegible.
 507. Dificultad: tabla de 17.5.2 con casos frontera (20 M exactos → H = 1; 2 M → H = 2; `Geor` con 3,7 M → media); `ajustes.json` manda.
 508. Inventados: misma mezcla y semilla → mismo texto; 100–250 grafemas; todo grafema aparece en algún corpus mezclado; ninguna ventana de 20 grafemas coincide con un texto del banco del mismo alfabeto (prueba con un corpus diseñado para provocar coincidencias: se rechaza y reintenta); la nota nombra exactamente `m` en los dos idiomas; un alfabeto con un solo grupo genera inventados de ese idioma, con la nota de uno solo.
-509. Selección: con un banco de prueba de 400 grupos durante 200 días, ningún grupo se repite en 60 números; 0–2 inventados al día; huecos y cupos según 17.6.5 (con `P_F = 30`, exactamente 1 de cada 2 días tiene fácil); con un banco de 150 grupos aparece el error de "Sin idiomas" en el día que toca y no antes; misma semilla → misma propuesta.
+509. Selección: con un banco de prueba de 400 grupos durante 200 días, ningún grupo se repite en 45 números; 0–2 inventados al día; huecos y cupos según 17.6.5 (con `P_F = 30`, 2 de cada 3 días tienen fácil); con un banco de 150 grupos aparece el error de "Sin idiomas" en el día que toca y no antes; misma semilla → misma propuesta.
 510. Flujo: `--revisado` publica exactamente la propuesta (los textos y fichas descifrados de `data/mensajes/` son idénticos a los de `propuesta.json`); cambiar un carácter de `propuesta.json` o de una fuente de `propuesta/` → error de huella y nada escrito; `--descartar=2.3` solo cambia esa posición y respeta tipo y hueco; con propuesta pendiente, `npm run mensajes` sin `--nueva` → error; nunca reescribe un día publicado.
 511. `--ejemplo`: genera 7 días y la página; tras ejecutarlo, `data/`, `fonts/`, `privado/mensajes/banco.json` (incluidos `usos`) y `propuesta.json` quedan idénticos byte a byte.
 512. **No fugas**: en `data/mensajes/*.json` generados no aparece en claro ningún texto, nombre de idioma, ISO, código de país ni nota (búsqueda de todas las cadenas descifradas en el JSON crudo); los ids de fuente son aleatorios (dos propuestas iguales con semillas distintas dan ids distintos) y no contienen palabras prohibidas; la salida de consola de todas las órdenes no contiene textos, nombres de idioma, ISO ni notas.
-513. `validar` (raíz temporal): sin `data/mensajes/` → sin errores; detecta cada error de 17.9 (hueco de `n`, bloque roto, país inexistente, 3 inventados, fuente que falta, id con palabra prohibida, idioma repetido a 59 números, texto en claro en una página, archivo de `privado/` en git); con `--estricto`, `usos` que no coinciden → error.
+513. `validar` (raíz temporal): sin `data/mensajes/` → sin errores; detecta cada error de 17.9 (hueco de `n`, bloque roto, país inexistente, 3 inventados, fuente que falta, id con palabra prohibida, idioma repetido a 44 números, texto en claro en una página, archivo de `privado/` en git); con `--estricto`, `usos` que no coinciden → error.
 514. Créditos: `FUENTES_MENSAJES` tiene las 5 fuentes con licencia y URL; la página de créditos generada **no** cambia en la fase 1.
 
 ### Entrega
 515. Con las descargas reales: `--banco` termina; informe con idiomas elegibles (total, por dificultad y por alfabeto), alfabetos con inventados, tamaño de `data/mapa.json` (crudo y gzip), tamaño medio de `data/mensajes/{n}.json` y de las fuentes por día (de la prueba) y cualquier problema de licencias.
 516. `npm run mensajes -- --ejemplo` produce `capturas/mensajes/ejemplo/revision.html` con 7 días, legible sin conexión; `npm test` y `npm run validar -- --estricto` sin errores; commit en la rama, sin merge a `main`.
+517. Filtro de nombres (17.5.3): `leerLocales` sin variantes por región ni `und`; URL y rutas de descarga permitidas; índices con todos los locales, variantes `-alt-` y minúsculas; `delatores` con Ghana/Ghanas (sí) y Ghanaian (no), Mali/malicious (no), nombres de 1–2 letras ignorados, nombres de 3 letras solo como palabra entera, sin diacríticos ni letras repetidas (Drèents = Drents), subcadena en CJK, coreano, árabe y hebreo; zonas: variantes con país (arz → EG), grandes lenguas solo con su lista (el inglés no es de Nigeria); inventados con el filtro de los idiomas de su mezcla.
 
 ---
 

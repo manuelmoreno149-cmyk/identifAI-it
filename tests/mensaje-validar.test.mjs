@@ -104,8 +104,8 @@ test('513 nombres, huecos de n, bloques rotos, mapa, países, inventados y fuent
   unError(correr(otra.raiz), /Falta data\/mapa\.json/);
 });
 
-test('513 idioma repetido a 59 números es error y a 60 no', (t) => {
-  for (const [salto, falla] of [[59, true], [60, false]]) {
+test('513 idioma repetido a 44 números es error y a 45 no', (t) => {
+  for (const [salto, falla] of [[44, true], [45, false]]) {
     const { raiz } = raizCon(t, { dias: salto + 1, cambiar: (n, i) => (n === salto + 1 && i === 0 ? { k: 0 } : {}) });
     const r = correr(raiz, { estricto: true });
     assert.equal(r.errores.some((e) => /repite un idioma del n\.º 1/.test(e)), falla, `salto ${salto}: ${r.errores.join(' | ')}`);

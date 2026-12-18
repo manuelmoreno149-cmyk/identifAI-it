@@ -58,8 +58,22 @@ export function escrituraDeFrase(texto, iso, escrituras) {
 }
 
 // ---------- Lo que delata ----------
-
-const SIN_ESPACIOS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]/u;
+// Criterio [D-341]: se descarta todo texto que contenga el nombre del idioma (en cualquier lengua de CLDR, con su
+// autónimo y sus variantes) o el de un país donde se habla (en cualquier lengua de CLDR). Una frase con una URL, un
+// correo o "tatoeba" también.
+// Cómo se compara (minúsculas, NFC):
+// - Alfabetos con espacios: el nombre cuenta al principio de una palabra y admite desinencias detrás. A un nombre de 6 o
+//   más letras se le quitan una o dos, o todas las que pasen de 8 (Україна/України, dolnoserbšćina/dolnoserbski); uno de 4 o 5 admite hasta 2 letras más (Ghana/Ghanas, pero no
+//   "malicious" por "Mali"); uno de 3 solo cuenta como palabra entera. Los de 1 o 2 letras se ignoran: darían falsos
+//   positivos absurdos (Ga, Ewe sí, pero "Ga", "Fa", "Ho" no).
+// - Latino, cirílico y griego se comparan sin diacríticos y con las letras repetidas fundidas en una ("Drèents" = "Drents", "Ellada" = "Elada"): las grafías cambian de una variedad a otra y el nombre sin diacríticos delata igual.
+// - Chino, japonés, coreano, tailandés, lao, jemer, birmano y tibetano: el nombre cuenta en cualquier sitio del texto
+//   (no hay palabras separadas o la lengua es aglutinante) si tiene 2 o más caracteres; los de 1 se ignoran.
+// - Árabe y hebreo: los de 4 o más letras cuentan en cualquier sitio (llevan prefijos pegados: بالفرنسية); los más cortos,
+//   como en los alfabetos con espacios.
+const SIN_ESPACIOS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]/u;
+const PREFIJADA = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+const HAY_SUBCADENA = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Arabic}\p{Script=Hebrew}]/u;
 const WEB = /https?:|www\.|\S@\S|\.(?:com|org|net|info|edu|gov)(?![\p{L}\p{N}])|tatoeba/iu;
 const INICIO_DE_PALABRA = /(?<![\p{L}\p{M}])\p{L}/gu;
 const LETRA_EN = /[\p{L}\p{M}]/uy;
@@ -67,37 +81,65 @@ const sigueLetra = (t, k) => {
   LETRA_EN.lastIndex = k;
   return LETRA_EN.test(t);
 };
+// Letras seguidas desde k, hasta `tope` + 1.
+const letrasDesde = (t, k, tope) => {
+  let n = 0;
+  while (n <= tope && sigueLetra(t, k + n)) n++;
+  return n;
+};
 
-// Las lenguas con casos cambian la terminación (Україна, України): a un nombre largo se le quitan una o dos letras.
-const raiz = (n) => (n.length >= 7 ? n.slice(0, -2) : n.length === 6 ? n.slice(0, -1) : n);
+// Latino, cirílico y griego: sin diacríticos y con las letras repetidas fundidas en una. Las demás escrituras no se tocan
+// (en las índicas, las vocales son marcas).
+const DIACRITICO = /(?<=[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}])\p{M}+/gu;
+const REPETIDA = /([\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}])\1+/gu;
+const plegar = (s) => s.normalize('NFD').replace(DIACRITICO, '').normalize('NFC').replace(REPETIDA, '$1');
 
-// Función que dice si un texto delata: URL, correo o alguno de los nombres. Un nombre cuenta al principio de palabra
-// (admite desinencias detrás y cambios en las últimas letras) y, si tiene menos de 4 letras, solo como palabra entera; en las escrituras sin espacios,
-// en cualquier sitio. Se buscan por la primera letra: con cientos de nombres, una sola expresión sería muy lenta.
+// Las lenguas con casos cambian la terminación: a un nombre largo se le quitan una o dos letras.
+const raiz = (n) => (n.length >= 9 ? n.slice(0, 8) : n.length >= 7 ? n.slice(0, -2) : n.length === 6 ? n.slice(0, -1) : n);
+
+// Función que dice si un texto delata (criterio de arriba). Con miles de nombres, se buscan por sus 3 primeros caracteres
+// (alfabetos con espacios) o por el primero (subcadenas).
 export function delatores(nombres) {
-  const sueltos = new Set();
-  const porLetra = new Map();
+  const subcadenas = new Map(); // primer carácter -> nombres
+  const porPrefijo = new Map(); // 3 primeros caracteres de la raíz -> [{r, extra}]
   for (const nombre of new Set(nombres)) {
-    const n = String(nombre ?? '').replace(/\s*\(.*?\)\s*/g, ' ').trim().toLocaleLowerCase('und');
-    if (n.length < 2) continue;
-    if (SIN_ESPACIOS.test(n)) sueltos.add(n);
-    else {
-      const letra = n[0];
-      if (!porLetra.has(letra)) porLetra.set(letra, new Set());
-      porLetra.get(letra).add(raiz(n));
+    const n = plegar(String(nombre ?? '').normalize('NFC').replace(/\s*\(.*?\)\s*/g, ' ').trim().toLocaleLowerCase('und'));
+    const largo = [...n].length;
+    if (SIN_ESPACIOS.test(n) || (PREFIJADA.test(n) && largo >= 4)) {
+      if (largo < 2) continue;
+      const c = String.fromCodePoint(n.codePointAt(0));
+      if (!subcadenas.has(c)) subcadenas.set(c, new Set());
+      subcadenas.get(c).add(n);
+      continue;
     }
+    if (n.length < 3) continue;
+    const r = raiz(n);
+    const extra = n.length === 3 ? 0 : n.length <= 5 ? 2 : Infinity;
+    const clave = r.slice(0, 3);
+    if (!porPrefijo.has(clave)) porPrefijo.set(clave, new Map());
+    const previo = porPrefijo.get(clave).get(r);
+    porPrefijo.get(clave).set(r, previo === undefined ? extra : Math.max(previo, extra));
   }
-  const enCualquierSitio = [...sueltos];
   return (texto) => {
     if (WEB.test(texto)) return true;
-    const t = texto.toLocaleLowerCase('und');
-    if (enCualquierSitio.some((n) => t.includes(n))) return true;
-    if (porLetra.size === 0) return false;
+    const t = plegar(texto.normalize('NFC').toLocaleLowerCase('und'));
+    if (subcadenas.size > 0 && HAY_SUBCADENA.test(t)) {
+      for (let k = 0; k < t.length; ) {
+        const c = String.fromCodePoint(t.codePointAt(k));
+        const candidatos = subcadenas.get(c);
+        if (candidatos) for (const n of candidatos) if (t.startsWith(n, k)) return true;
+        k += c.length;
+      }
+    }
+    if (porPrefijo.size === 0) return false;
     INICIO_DE_PALABRA.lastIndex = 0;
     for (let m = INICIO_DE_PALABRA.exec(t); m !== null; m = INICIO_DE_PALABRA.exec(t)) {
-      const candidatos = porLetra.get(t[m.index]);
+      const candidatos = porPrefijo.get(t.slice(m.index, m.index + 3));
       if (!candidatos) continue;
-      for (const n of candidatos) if (t.startsWith(n, m.index) && (n.length >= 4 || !sigueLetra(t, m.index + n.length))) return true;
+      for (const [r, extra] of candidatos) {
+        if (!t.startsWith(r, m.index)) continue;
+        if (extra === Infinity || letrasDesde(t, m.index + r.length, extra) <= extra) return true;
+      }
     }
     return false;
   };

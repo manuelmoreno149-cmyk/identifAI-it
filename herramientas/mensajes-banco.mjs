@@ -5,10 +5,14 @@ import { contarGrafemas, textoMensajeValido } from '../js/mensaje.js';
 import { extraerArticulos, UMBRAL_STAGE, limpiarTexto } from './mensajes-fuentes.mjs';
 import { FUENTES_NOTO } from './mensajes-fuentes-noto.mjs';
 import { paisesDe, porcentaje } from './mensajes-zonas.mjs';
+import { nombresQueDelatan } from './mensajes-nombres.mjs';
 import { delatores, frasesUtiles, fragmentosDeFrases, corpusDeFrases, MIN_FRASES } from './mensajes-tatoeba.mjs';
 import { ESCRITURAS, FIN_COMPLETO, FIN_CORTADO, INICIO_MALO, minusculaInicial } from './mensajes-texto.mjs';
 
 export { FIN_COMPLETO, FIN_CORTADO };
+
+// Números que han de pasar entre dos mensajes del mismo grupo de idiomas [D-341].
+export const VENTANA = 45;
 
 // Fuente de los textos. La UDHR queda desactivada hasta tener permiso escrito de la ONU: el código se conserva y solo se
 // usa con FUENTE_UDHR = true. Con false, los textos (y los inventados) salen de Tatoeba.
@@ -103,7 +107,7 @@ export function datosCldr(iso, { territorios, alias }) {
   }
   let hablantes = 0;
   for (const t of territorios.values()) hablantes += (t.poblacion * (porcentaje(t.lenguas, codigo) ?? 0)) / 100;
-  const { principal, materna, origen } = paisesDe(codigo, territorios, { prestado });
+  const { principal, materna, origen } = paisesDe(codigo, territorios, { prestado, iso });
   const paises = [...new Set([...principal, ...materna])].sort();
   return { codigo, paises, hablantes: Math.round(hablantes), macrolengua, origen: { principal, materna, tabla: origen } };
 }
@@ -415,9 +419,10 @@ function nombresDeRegiones(idiomas, paises) {
 // Nombres que el propio idioma se da y que Intl no conoce o escribe de otra forma.
 const AUTONIMOS = Object.freeze({ zh: ['中文', '汉语', '漢語', '普通话', '中国', '中國'], yue: ['廣東話', '粵語', '广东话', '粤语'], ja: ['日本語', '日本'], ko: ['한국', '우리말'] });
 
-// Los nombres de los países donde se habla (zona y Glottolog) se buscan en inglés, en español, en el propio idioma y en
-// las lenguas oficiales de esos países.
-function nombresPropios(base, territorios) {
+// Nombres que delatan [D-341]: el idioma en todas las lenguas de CLDR (el suyo y el de su macrolengua), su autónimo, el de
+// Glottolog y los países donde se habla (zona del banco antes de filtrar por el mapa) en todas las lenguas de CLDR. Una
+// variedad con país claro o una gran lengua solo nombra los países de su lista; el resto, también los de Glottolog.
+function nombresPropios(iso, base, territorios, indices, alias) {
   const codigo = base.cldr.codigo;
   let autonimo = null;
   try {
@@ -425,14 +430,20 @@ function nombresPropios(base, territorios) {
   } catch {
     autonimo = null;
   }
-  const paises = [...new Set([...base.origen.principal, ...base.origen.materna, ...(base.g?.paises ?? [])])];
+  const zona = base.ajuste.paises ?? [...base.origen.principal, ...base.origen.materna];
+  const estricta = ['manual', 'variante'].includes(base.origen.tabla) || base.ajuste.paises !== undefined;
+  const paises = [...new Set([...zona, ...(estricta ? [] : (base.g?.paises ?? []))])];
+  const macro = MACRO_DE.get(iso);
+  const codigos = [iso, codigo, codigoNombre(iso, alias), ...(macro ? [macro, codigoCldr(macro, alias)] : [])];
+  const propios = [base.nombre.en, base.nombre.es, autonimo, base.g?.nombre, ...(AUTONIMOS[codigo] ?? [])];
+  if (indices) return nombresQueDelatan({ indices, codigos, paises, extra: propios });
   const oficiales = paises.flatMap((c) => [...(territorios.get(c)?.oficiales ?? [])].map((o) => o.split('_')[0]));
-  return [base.nombre.en, base.nombre.es, autonimo, base.g?.nombre, ...(AUTONIMOS[codigo] ?? []), ...nombresDeRegiones(new Set(['en', 'es', codigo, ...oficiales]), paises)];
+  return [...propios, ...nombresDeRegiones(new Set(['en', 'es', codigo, ...oficiales]), paises)];
 }
 
 // `codigos` = códigos ISO 639-3 de Tatoeba; `leerFrases(iso, contar)` = frases (leerFrases de mensajes-tatoeba), o null
 // si el idioma no tiene exports. `todas(alfabeto, texto)` recibe cada frase, para la comprobación de coincidencias.
-export function construirBancoTatoeba({ codigos, leerFrases, territorios, alias, glottolog, paisesMapa, nombres, ajustes = {}, fuentes, anterior = null, fecha, manifiesto = '', todas = null }) {
+export function construirBancoTatoeba({ codigos, leerFrases, territorios, alias, glottolog, paisesMapa, nombres, nombresCldr = null, ajustes = {}, fuentes, anterior = null, fecha, manifiesto = '', todas = null }) {
   comprobarAjustes(ajustes);
   const idiomas = {};
   const descartes = {};
@@ -440,13 +451,14 @@ export function construirBancoTatoeba({ codigos, leerFrases, territorios, alias,
   for (const iso of [...codigos].sort()) {
     if (!/^[a-z]{3}$/.test(iso) || NO_SON_LENGUAS.has(iso)) continue;
     const base = fichaDeIdioma(iso, { territorios, alias, glottolog, paisesMapa, ajustes, nombres });
+    const nombresDelatores = nombresPropios(iso, base, territorios, nombresCldr, alias);
     const leidas = leerFrases(iso, contar);
     const utiles = leidas
       ? frasesUtiles(leidas, {
           iso,
           contar,
           todas,
-          delata: delatores(nombresPropios(base, territorios)),
+          delata: delatores(nombresDelatores),
           cubre: (alfabeto, texto) => Boolean(FUENTES_NOTO[alfabeto]) && fuentes.cubre(alfabeto, texto)
         })
       : [];
@@ -455,7 +467,7 @@ export function construirBancoTatoeba({ codigos, leerFrases, territorios, alias,
     const motivos = [];
     if (utiles.length < MIN_FRASES) motivos.push(MOTIVOS.frases);
     else if (fragmentos.length < MIN_FRAGMENTOS) motivos.push(MOTIVOS.fragmentos);
-    idiomas[iso] = entrada(iso, base, { alfabeto, motivos, extra: { frases: utiles.length, fragmentos, corpus: motivos.length ? [] : corpusDeFrases(utiles) } });
+    idiomas[iso] = entrada(iso, base, { alfabeto, motivos, extra: { frases: utiles.length, fragmentos, corpus: motivos.length ? [] : corpusDeFrases(utiles), delata: motivos.length ? [] : nombresDelatores } });
   }
   return { version: 1, creado: fecha, manifiesto, fuente_textos: 'tatoeba', descartes, idiomas, usos: anterior?.usos ?? [] };
 }
@@ -478,7 +490,7 @@ export function resumenBanco(banco) {
   const grupos = new Set(si.map((i) => i.grupo));
   const porDif = gruposPorDificultad(banco);
   const P = (d) => porDif[d].size;
-  const fraccion = (d) => `${(Math.min(1, P(d) / 60) * 100).toFixed(0)} %`;
+  const fraccion = (d) => `${(Math.min(1, P(d) / VENTANA) * 100).toFixed(0)} %`;
   const salida = [
     `Idiomas leídos: ${todos.length}; elegibles: ${si.length} (${grupos.size} grupos).`,
     ...(banco.fuente_textos === 'tatoeba'
@@ -492,9 +504,9 @@ export function resumenBanco(banco) {
     `Elegibles por alfabeto: ${enLinea(contar(si.map((i) => i.alfabeto)))}.`,
     `Excluidos: ${todos.length - si.length}.`,
     ...[...contar(todos.flatMap((i) => i.motivos.map((m) => m.split(':')[0])))].sort((a, b) => b[1] - a[1]).map(([m, n]) => `  ${m}: ${n}`),
-    `Cupos (regla de 60 números): días con un fácil ${fraccion('facil')}, con un difícil ${fraccion('dificil')}.`
+    `Cupos (regla de ${VENTANA} números): días con un fácil ${fraccion('facil')}, con un difícil ${fraccion('dificil')}.`
   ];
-  // Unos 4 reales al día durante 60 días: con menos grupos la regla de no repetir no se sostiene.
-  if (grupos.size < 240) salida.push(`AVISO: ${grupos.size} grupos elegibles (menos de 240): habrá días con más inventados o sin idiomas.`);
+  // Unos 4 reales al día durante VENTANA días: con menos grupos la regla de no repetir no se sostiene.
+  if (grupos.size < VENTANA * 4) salida.push(`AVISO: ${grupos.size} grupos elegibles (menos de ${VENTANA * 4}): habrá días con más inventados o sin idiomas.`);
   return salida;
 }

@@ -1,10 +1,10 @@
 // Mensaje interceptado: selección determinista de cada día (spec 17.6.5) [D-328]. Puro: sin disco ni red.
 import { fichaMensajeValida, textoMensajeValido } from '../js/mensaje.js';
-import { elegibles, gruposPorDificultad } from './mensajes-banco.mjs';
+import { elegibles, gruposPorDificultad, VENTANA } from './mensajes-banco.mjs';
 import { notaInventado } from './mensajes-inventar.mjs';
 import { azarDe, barajar, elegir } from './mensajes-azar.mjs';
 
-export const VENTANA = 60;
+export { VENTANA };
 export const HUECOS = Object.freeze({ F: 'facil', M: 'media', D: 'dificil' });
 export const LETRA_DE = Object.freeze({ facil: 'F', media: 'M', dificil: 'D' });
 

@@ -57,14 +57,15 @@ test('huecos y cupos', () => {
   assert.deepEqual(huecosDe(1, 3, todos), ['F', 'D', 'M']);
   assert.deepEqual(huecosDe(7, 5, todos), ['F', 'D', 'M', 'M', 'M']);
   const conF = (n, p) => huecosDe(n, 4, { facil: p, dificil: 0 })[0] === 'F';
-  for (const p of [1, 30, 37, 59]) {
-    const dias = Array.from({ length: 600 }, (_, k) => conF(k + 1, p)).filter(Boolean).length;
+  for (const p of [1, 30, 37, 44]) {
+    const dias = Array.from({ length: 450 }, (_, k) => conF(k + 1, p)).filter(Boolean).length;
     assert.equal(dias, p * 10);
   }
-  assert.ok(Array.from({ length: 60 }, (_, k) => conF(k + 1, 30) !== conF(k + 2, 30)).every(Boolean), 'con 30, exactamente 1 de cada 2 días');
+  assert.ok(Array.from({ length: 45 }, (_, k) => conF(k + 1, 45)).every(Boolean), 'con 45 (la ventana), todos los días');
+  assert.ok(Array.from({ length: 45 }, (_, k) => conF(k + 1, 0)).every((x) => !x), 'con 0, ninguno');
 });
 
-test('509: 400 grupos durante 200 días, sin repetir en 60 números; 0 a 2 inventados; cupos', () => {
+test('509: 400 grupos durante 200 días, sin repetir en 45 números; 0 a 2 inventados; cupos', () => {
   const b = banco({ facil: 30, media: 220, dificil: 150 });
   const { dias, error } = elegirDias(b, 200);
   assert.equal(error, null);
@@ -80,8 +81,8 @@ test('509: 400 grupos durante 200 días, sin repetir en 60 números; 0 a 2 inven
     assert.equal(new Set(reales.map((m) => m.grupo)).size, reales.length);
     for (const m of reales) assert.equal(m.relajado, false);
     huecos.push(reales.map((m) => m.hueco).sort().join(''));
-    // Con 30 fáciles, exactamente 1 de cada 2 días tiene fácil; con 150 difíciles, todos tienen difícil.
-    assert.equal(reales.filter((m) => m.dificultad === 'facil').length, n % 2 === 0 ? 1 : 0, `día ${n}`);
+    // Con 30 fáciles y ventana de 45, 2 de cada 3 días tienen fácil; con 150 difíciles, todos tienen difícil.
+    assert.equal(reales.filter((m) => m.dificultad === 'facil').length, Math.floor((n * 30) / VENTANA) > Math.floor(((n - 1) * 30) / VENTANA) ? 1 : 0, `día ${n}`);
     assert.equal(reales.filter((m) => m.dificultad === 'dificil').length, 1);
   }
   assert.ok(new Set(huecos).size > 2);
@@ -108,7 +109,7 @@ test('509: con 150 grupos, el error "Sin idiomas" sale exactamente el día que t
     if (libres < 3) esperado = n;
     else gastados.push(Math.min(5 - cuantosInventados(azarDe(`s|${n}|inventados`)), libres));
   }
-  assert.ok(esperado > 30 && esperado < 60, `día ${esperado}`);
+  assert.ok(esperado > 25 && esperado < 45, `día ${esperado}`);
   const { dias, error } = elegirDias(b, 100);
   assert.ok(error instanceof SinIdiomas);
   assert.equal(error.n, esperado);

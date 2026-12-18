@@ -38,6 +38,7 @@ export const ARCHIVOS_FIJOS = Object.freeze({
   'udhr/index.xml': `${BASES.udhr}/index.xml`,
   'cldr/territoryInfo.json': `${BASES.cldr}/cldr-json/cldr-core/supplemental/territoryInfo.json`,
   'cldr/aliases.json': `${BASES.cldr}/cldr-json/cldr-core/supplemental/aliases.json`,
+  'cldr/locales.json': `${BASES.cldr}/cldr-json/cldr-core/availableLocales.json`,
   'cldr/LICENSE': `${BASES.cldr}/LICENSE`,
   'cldr/languages_es.json': `${BASES.cldr}/cldr-json/cldr-localenames-full/main/es/languages.json`,
   'cldr/languages_en.json': `${BASES.cldr}/cldr-json/cldr-localenames-full/main/en/languages.json`,

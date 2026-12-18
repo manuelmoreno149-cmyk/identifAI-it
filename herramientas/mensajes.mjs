@@ -17,6 +17,7 @@ import {
   leerNombresCldr,
   leerJson
 } from './mensajes-fuentes.mjs';
+import { leerLocales, archivosNombres, indicesNombres, LOCALES_CLDR } from './mensajes-nombres.mjs';
 import { descargarTatoeba, listadosDe, listaArchivos, rutaTatoeba, REVISIONES, SUFIJOS } from './mensajes-tatoeba-descargas.mjs';
 import { leerFrases, leerRevisiones } from './mensajes-tatoeba.mjs';
 import { escritorCorpus, estaEnArchivo, rutaCorpus } from './mensajes-corpus.mjs';
@@ -63,6 +64,11 @@ export async function ordenDescargar({ raiz = RAIZ, pedir, pausaMs, extra = list
   const opciones = { pedir, pausaMs };
   const sinUdhr = Object.entries(ARCHIVOS_FIJOS).filter(([r]) => FUENTE_UDHR || !r.startsWith('udhr/'));
   const fijos = await descargar(descargas, { ...Object.fromEntries(sinUdhr), ...extra }, opciones);
+  // Nombres de idiomas y países en todas las lenguas de CLDR (17.5.3).
+  const locales = leerLocales(leerDescarga(descargas, LOCALES_CLDR).toString('utf8'));
+  const nombres = await descargar(descargas, archivosNombres(locales), opciones);
+  fijos.nuevos += nombres.nuevos;
+  fijos.repetidos += nombres.repetidos;
   let textos;
   if (FUENTE_UDHR) {
     const indice = leerIndiceUdhr(leerDescarga(descargas, 'udhr/index.xml').toString('utf8'));
@@ -152,6 +158,7 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
     alias: leerAlias(leer('cldr/aliases.json')),
     glottolog: leerGlottolog(leer('glottolog/languages.csv')),
     nombres: { en: leerNombresCldr(leer('cldr/languages_en.json'), 'en'), es: leerNombresCldr(leer('cldr/languages_es.json'), 'es') },
+    nombresCldr: FUENTE_UDHR ? null : indicesNombres(leer, leerLocales(leer(LOCALES_CLDR))),
     paisesMapa: new Set(Object.keys(mapa.paises)),
     ajustes,
     fuentes: cobertura,

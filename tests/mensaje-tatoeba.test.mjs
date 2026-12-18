@@ -19,7 +19,7 @@ import {
 } from '../herramientas/mensajes-tatoeba.mjs';
 import { leerIndiceTatoeba, leerListado, listaArchivos } from '../herramientas/mensajes-tatoeba-descargas.mjs';
 import { escritorCorpus, estaEnArchivo, rutaCorpus } from '../herramientas/mensajes-corpus.mjs';
-import { paisesDe, oficialPrincipal, NATIVOS } from '../herramientas/mensajes-zonas.mjs';
+import { paisesDe, oficialPrincipal, GRANDES, VARIANTES } from '../herramientas/mensajes-zonas.mjs';
 import { construirBancoTatoeba, nombreDe, MOTIVOS, FUENTE_UDHR } from '../herramientas/mensajes-banco.mjs';
 import { ESCRITURAS } from '../herramientas/mensajes-texto.mjs';
 import { leerNombresCldr, leerTerritorios, comprobarUrl } from '../herramientas/mensajes-fuentes.mjs';
@@ -125,8 +125,15 @@ test('filtros: forma, escritura, delatores, repetidas y fuente', () => {
   for (const t of ['Bueno... (quizá) el 1. de mayo.', 'La ONU y la UNESCO lo dicen.', 'ქართული ენა.']) assert.ok(!noEsProsa(t), t);
   assert.ok(delatores(['Україна'])('Слава України!') && delatores(['France'])('Vive la Francia.'));
   const d = delatores(['Ga', 'English', '中文']);
-  assert.ok(d('I speak englishman.') && d('Ga is here.') && d('我说中文。'));
-  assert.ok(!d('Gasolina sube.') && !d('Nothing here.'));
+  // Los nombres de 1 o 2 letras se ignoran ("Ga"): darían falsos positivos absurdos.
+  assert.ok(d('I speak englishman.') && d('我说中文。'));
+  assert.ok(!d('Gasolina sube.') && !d('Ga is here.') && !d('Nothing here.'));
+  const corto = delatores(['Mali', 'Ewe', 'Ghana', 'العربية', '한국']);
+  assert.ok(!corto('A malicious plan.') && corto('Mali is hot.') && corto('Ghanas rise.') && !corto('Ghanaian food.') && corto('An Ewe is a sheep.') && !corto('Eweryone.'));
+  const pliegue = delatores(['Drents', 'Ελλάδα', 'Україна']);
+  assert.ok(delatores(['dolnoserbšćina'])('Dolnoserbski alfabet wobstoj z pismikow.'));
+  assert.ok(pliegue("'t Drèents is een taal.") && pliegue('Ελλαδα es bonita.') && pliegue('Слава Україні!') && !pliegue('Dentro de poco.'));
+  assert.ok(corto('تكلم بالعربية') && corto('저는 한국에서 왔어요.'));
   assert.equal(escrituraDeFrase('我们说话。', 'cmn', ESCRITURAS), 'Hans');
   assert.equal(escrituraDeFrase('我們說話。', 'cmn', ESCRITURAS), 'Hant');
   assert.equal(escrituraDeFrase('これは本です。', 'jpn', ESCRITURAS), 'Jpan');
@@ -170,13 +177,20 @@ const TERRITORIOS = new Map([
 test('zonas: oficial principal o materna; las segundas lenguas no cuentan', () => {
   assert.equal(oficialPrincipal(TERRITORIOS.get('KE')), 'sw');
   const en = paisesDe('en', TERRITORIOS);
-  assert.deepEqual(en.principal, ['NG', 'US']);
+  assert.deepEqual(en.principal, []);
   assert.equal(en.origen, 'manual');
+  assert.ok(!en.materna.includes('NG') && en.materna.includes('US') && en.materna.includes('JM'));
   assert.ok(!en.materna.includes('NL') && !en.materna.includes('LT') && !en.materna.includes('KE') && en.materna.includes('GB'));
   assert.deepEqual(paisesDe('lt', TERRITORIOS), { principal: ['LT'], materna: ['LT'], origen: 'cldr' });
   assert.deepEqual(paisesDe('ha', TERRITORIOS).materna, ['NG']);
   assert.deepEqual(paisesDe('en', TERRITORIOS, { prestado: true }), { principal: [], materna: [], origen: 'ninguno' });
-  for (const [codigo, lista] of Object.entries(NATIVOS)) {
+  assert.deepEqual(paisesDe('arz', TERRITORIOS, { prestado: true, iso: 'arz' }), { principal: [], materna: ['EG'], origen: 'variante' });
+  assert.deepEqual(paisesDe('ar', TERRITORIOS, { prestado: true, iso: 'acm' }).materna, ['IQ']);
+  for (const [iso, lista] of Object.entries(VARIANTES)) {
+    assert.match(iso, /^[a-z]{3}$/);
+    assert.ok(lista.length > 0 && lista.every((c) => /^[A-Z]{2}$/.test(c)), iso);
+  }
+  for (const [codigo, lista] of Object.entries(GRANDES)) {
     assert.ok(lista.every((c) => /^[A-Z]{2}$/.test(c)), codigo);
     assert.equal(new Set(lista).size, lista.length, codigo);
   }

@@ -1,13 +1,14 @@
-// Mensaje interceptado: países de cada idioma (spec 17.3) [D-323]. Cuenta un país si el idioma es allí la lengua
-// oficial principal o la lengua materna de al menos el 20 % de la población. No cuentan las segundas lenguas.
-//
-// Qué sale de CLDR (territoryInfo) y qué es manual:
-// - "Oficial principal": CLDR. De las lenguas con officialStatus official o de_facto_official del territorio, la de
-//   mayor populationPercent. (official_regional no cuenta.)
-// - "Materna >= 20 %": CLDR NO distingue lengua materna de segunda lengua (populationPercent incluye a quien la usa).
-//   Para las lenguas francas y multinacionales manda la tabla manual NATIVOS; para el resto, populationPercent >= 20.
-// La tabla es una estimación hecha a mano (censos y referencias generales), pendiente de revisión por el usuario, y se
-// corrige por idioma en ajustes.json ({"iso": {"paises": ["XX", ...]}}).
+// Mensaje interceptado: países de cada idioma (spec 17.3) [D-323, D-341]. Tres reglas, por este orden:
+// 1. Variantes con país claro (VARIANTES, por código ISO 639-3): el árabe egipcio es Egipto, el marroquí Marruecos...
+//    Lo que dice la tabla es lo único que cuenta de CLDR; el círculo de Glottolog se añade igual.
+// 2. Grandes lenguas internacionales (GRANDES, por código CLDR): SOLO la lista hecha a mano de países donde es lengua
+//    materna de una parte importante de la población. No se aplica la regla de "lengua oficial principal" (el inglés no
+//    es de Nigeria ni de la India) ni el 20 % de CLDR.
+// 3. El resto: lengua oficial principal del país (CLDR: de las lenguas official o de_facto_official, la de mayor
+//    populationPercent) o lengua materna de al menos el 20 % (CLDR no distingue materna de segunda lengua: aquí se usa
+//    populationPercent >= 20), más el círculo de Glottolog.
+// Las tablas son estimaciones hechas a mano (censos y referencias generales), pendientes de revisión por el usuario, y
+// se corrigen por idioma en ajustes.json ({"iso": {"paises": ["XX", ...]}}), que manda sobre todo lo anterior.
 
 export const UMBRAL_PAIS = 20;
 const OFICIAL = new Set(['official', 'de_facto_official']);
@@ -15,21 +16,87 @@ export const esOficial = (estado) => OFICIAL.has(estado);
 
 const lista = (s) => (s === '' ? [] : s.split(' '));
 
-// Código CLDR -> países donde al menos el 20 % la tiene como lengua materna.
-export const NATIVOS = Object.freeze({
-  en: lista('AG AI AU BB BM BS BZ CA DM FK GB GD GG GI GU GY IE IM IO JE JM KN KY LC MS NF NZ SG SH TC TT US VC VG VI'),
-  fr: lista('BE BL CA CH FR GF GP MC MF MQ PM RE'),
-  es: lista('AD AR BO BZ CL CO CR CU DO EC ES GI GT HN MX NI PA PE PR PY SV UY VE'),
+// Código CLDR -> países donde es lengua materna de una parte importante de la población.
+export const GRANDES = Object.freeze({
+  en: lista('AG AI AU BB BM BS BZ CA DM FK GB GD GG GI GU GY IE IM JE JM KN KY LC MS NF NZ PN SG SH TC TT US VC VG VI'),
+  fr: lista('BE BL CA CH FR GF GP MC MF MQ NC PF PM RE'),
+  es: lista('AD AR BO BZ CL CO CR CU DO EC ES GQ GT HN MX NI PA PE PR PY SV UY VE'),
+  pt: lista('AO BR PT ST'),
   ar: lista('AE BH DZ EG EH IL IQ JO KW LB LY MA MR OM PS QA SA SD SY TN YE'),
-  pt: lista('AO BR PT ST TL'),
   ru: lista('BY EE KZ LV RU UA'),
   de: lista('AT CH DE LI'),
-  sw: lista(''),
-  ms: lista('BN MY'),
+  zh: lista('CN SG TW'),
+  it: lista('IT SM VA'),
+  nl: lista('BE NL SR'),
   hi: lista('IN'),
+  ur: lista(''),
+  bn: lista('BD'),
   fa: lista('AF IR'),
-  it: lista('IT SM'),
-  id: lista('')
+  tr: lista('TR'),
+  ms: lista('BN MY'),
+  id: lista(''),
+  sw: lista(''),
+  ro: lista('MD RO'),
+  el: lista('CY GR'),
+  sr: lista('BA ME RS'),
+  hr: lista('BA HR'),
+  bs: lista('BA')
+});
+
+// Código ISO 639-3 -> países de una variedad con país claro (se suman al círculo de Glottolog).
+export const VARIANTES = Object.freeze({
+  // Árabe: variedades con un país claro (el árabe estándar es "ar" en GRANDES).
+  acm: lista('IQ'),
+  acq: lista('YE'),
+  acw: lista('SA'),
+  acx: lista('OM'),
+  adf: lista('OM'),
+  aeb: lista('TN'),
+  afb: lista('AE BH KW QA'),
+  ajp: lista('JO PS'),
+  apc: lista('LB SY'),
+  apd: lista('SD'),
+  arq: lista('DZ'),
+  ars: lista('SA'),
+  ary: lista('MA'),
+  arz: lista('EG'),
+  ayh: lista('YE'),
+  ayl: lista('LY'),
+  ayn: lista('YE'),
+  ayp: lista('IQ'),
+  mey: lista('EH MR'),
+  shu: lista('TD'),
+  // Alemán y variedades germánicas con país claro.
+  bar: lista('AT'),
+  gsw: lista('CH LI'),
+  nds: lista('DE'),
+  swg: lista('DE'),
+  pfl: lista('DE'),
+  frr: lista('DE'),
+  stq: lista('DE'),
+  // Chino: variedades no mandarín.
+  yue: lista('HK MO'),
+  nan: lista('TW'),
+  // Italia y vecinos.
+  fur: lista('IT'),
+  lij: lista('IT'),
+  lmo: lista('IT'),
+  nap: lista('IT'),
+  pms: lista('IT'),
+  scn: lista('IT'),
+  vec: lista('IT'),
+  roh: lista('CH'),
+  ltz: lista('LU'),
+  // Países Bajos.
+  fry: lista('NL'),
+  gos: lista('NL'),
+  lim: lista('NL'),
+  zea: lista('NL'),
+  // Criollos y otras con un país claro.
+  crs: lista('SC'),
+  mfe: lista('MU'),
+  hrx: lista('BR'),
+  pdc: lista('US')
 });
 
 const base = (codigo) => codigo.split(/[-_]/)[0];
@@ -55,16 +122,15 @@ export function oficialPrincipal(t) {
   return mejor === null ? null : base(mejor);
 }
 
-// Países de `codigo` -> {principal: [...], materna: [...], origen: 'manual' | 'cldr' | 'ninguno'}. Una variedad que solo
-// toma prestados los datos de su macrolengua (árabe del Golfo, quechua de Ayacucho) no recibe países: ni es la oficial
-// ni se sabe dónde es materna; le queda el círculo.
-export function paisesDe(codigo, territorios, { prestado = false } = {}) {
+// Países de `codigo` (código CLDR) -> {principal, materna, origen: 'variante' | 'manual' | 'cldr' | 'ninguno'}. Una
+// variedad con país claro (`iso` en VARIANTES) recibe solo esos países. Una variedad que solo toma prestados los datos
+// de su macrolengua (árabe del Golfo, quechua de Ayacucho) y no está en VARIANTES no recibe países: le queda el círculo.
+export function paisesDe(codigo, territorios, { prestado = false, iso = null } = {}) {
+  if (iso !== null && Object.hasOwn(VARIANTES, iso)) return { principal: [], materna: [...VARIANTES[iso]].sort(), origen: 'variante' };
   if (prestado) return { principal: [], materna: [], origen: 'ninguno' };
+  if (Object.hasOwn(GRANDES, codigo)) return { principal: [], materna: [...GRANDES[codigo]].sort(), origen: 'manual' };
   const principal = [];
   for (const [territorio, t] of territorios) if (oficialPrincipal(t) === codigo) principal.push(territorio);
-  const manual = Object.hasOwn(NATIVOS, codigo);
-  const materna = manual
-    ? [...NATIVOS[codigo]]
-    : [...territorios].filter(([, t]) => (porcentaje(t.lenguas, codigo) ?? 0) >= UMBRAL_PAIS).map(([c]) => c);
-  return { principal: principal.sort(), materna: materna.sort(), origen: manual ? 'manual' : 'cldr' };
+  const materna = [...territorios].filter(([, t]) => (porcentaje(t.lenguas, codigo) ?? 0) >= UMBRAL_PAIS).map(([c]) => c);
+  return { principal: principal.sort(), materna: materna.sort(), origen: 'cldr' };
 }

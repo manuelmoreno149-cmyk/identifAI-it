@@ -4,6 +4,7 @@
 import { contarGrafemas, textoMensajeValido } from '../js/mensaje.js';
 import { frases, sinSignos, CJK, elegibles, FIN_COMPLETO, FIN_CORTADO } from './mensajes-banco.mjs';
 import { parentesisEnOrden } from './mensajes-texto.mjs';
+import { delatores } from './mensajes-tatoeba.mjs';
 import { azarDe, elegir, semillaDe } from './mensajes-azar.mjs';
 
 export const VENTANA_COINCIDENCIA = 20;
@@ -193,6 +194,13 @@ export function crearGenerador(banco, fuentes = { cubre: () => true }) {
   };
   const longitudes = (alfabeto) => porAlfabeto.get(alfabeto).flatMap(([, i]) => i.fragmentos.filter((f) => f.alfabeto === alfabeto).map((f) => f.grafemas));
   const cacheLongitudes = new Map();
+  // Los inventados tampoco nombran el idioma ni los países de ninguno de los idiomas de su mezcla [D-341].
+  const cacheDelata = new Map();
+  const delataDe = (mezcla) => {
+    const clave = mezcla.join('+');
+    if (!cacheDelata.has(clave)) cacheDelata.set(clave, delatores(mezcla.flatMap((iso) => banco.idiomas[iso].delata ?? [])));
+    return cacheDelata.get(clave);
+  };
 
   // Mismo alfabeto, mezcla y semilla -> mismo texto (o null tras INTENTOS intentos).
   function generarTexto({ mezcla, alfabeto, semilla }) {
@@ -204,6 +212,7 @@ export function crearGenerador(banco, fuentes = { cubre: () => true }) {
       const texto = intento(modelo, elegir(cacheLongitudes.get(alfabeto), azar), azar);
       if (texto === null || !textoMensajeValido(texto) || !bienFormado(texto) || !finalCreible(texto, modelo.porEspacios) || !fuentes.cubre(alfabeto, texto)) continue;
       // Primero la muestra del banco (rápida) y después todas las frases del alfabeto, si se han dado.
+      if (delataDe(mezcla)(texto)) continue;
       if (indiceDe(alfabeto).coincide(texto) || fuentes.existe?.(alfabeto, [...ventanas(texto)])) continue;
       return texto;
     }

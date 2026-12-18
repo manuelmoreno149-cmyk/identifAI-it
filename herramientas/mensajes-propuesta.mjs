@@ -208,7 +208,7 @@ export function publicar({ raiz, propuesta, dir, banco, licencia }) {
   }
   if (!fs.existsSync(path.join(raiz, 'data', 'mapa.json'))) throw new Error('Falta data/mapa.json: ejecuta npm run mensajes -- --banco.');
   const nuevos = propuesta.dias.flatMap((d) => d.mensajes.map((m, i) => ({ ...usoDe(d.n, m), i, fuente: m.fuente.id })));
-  if (ventanaRota([...historial(banco, publicados), ...nuevos])) throw new Error('La propuesta repite un idioma en menos de 60 números: usa --nueva.');
+  if (ventanaRota([...historial(banco, publicados), ...nuevos])) throw new Error(`La propuesta repite un idioma en menos de ${VENTANA} números: usa --nueva.`);
   const ids = nuevos.map((u) => u.fuente);
   const usados = new Set((banco.usos ?? []).map((u) => u.fuente));
   if (new Set(ids).size !== ids.length || ids.some((id) => usados.has(id) || fs.existsSync(path.join(raiz, rutaFuenteMensaje(id))))) {

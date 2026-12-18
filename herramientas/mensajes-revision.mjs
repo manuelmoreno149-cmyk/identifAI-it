@@ -194,7 +194,7 @@ ${defs}
 <ol>
 ${LISTA_REVISION_MENSAJES.map((x) => `<li>${escapar(x)}</li>`).join('\n')}
 </ol>
-<p>Países en rojo: el idioma es la lengua oficial principal (CLDR) o la lengua materna de al menos el 20 % (tabla manual en las lenguas francas; CLDR en las demás). Círculo azul: alrededor de las coordenadas de Glottolog.</p>
+<p>Países en rojo: variante con país claro (tabla manual), gran lengua internacional (solo su lista manual de países de lengua materna) o, en las demás, lengua oficial principal o materna de al menos el 20 % (CLDR). Círculo azul: alrededor de las coordenadas de Glottolog.</p>
 ${avisoSinEs(propuesta, banco)}
 ${ejemplo ? '' : '<p>Si todo se cumple: <code>npm run mensajes -- --revisado</code>. Para cambiar un mensaje: <code>npm run mensajes -- --descartar=N.P</code>.</p>'}
 ${dias}
