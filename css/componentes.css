@@ -7069,6 +7069,128 @@
   }
 }
 
+/* ---------- Correcciones tras las capturas ---------- */
+
+/* Texto con un minimo de tres lineas (la ficha nunca se queda en la cabecera) */
+#mensaje-texto {
+  min-height: 3em;
+}
+
+/* Botones de zoom: en el movil van en fila (94 x 44 px) para dejar libre el borde derecho del mapa.
+   Zona reservada para mapa.js (la chincheta y su encuadre deben evitarla), en px desde el borde sup. dcho.:
+   movil: 8..102 de ancho x 8..52 de alto; ordenador y apaisado bajo: 8..52 de ancho x 8..102 de alto */
+#mensaje-zoom {
+  flex-direction: row;
+}
+
+@media (min-width: 900px) and (min-height: 560px), (max-height: 559px) and (orientation: landscape) {
+  #mensaje-zoom {
+    flex-direction: column;
+  }
+}
+
+/* Ordenador: la ficha crece y todo el bloque de la izquierda se centra, sin hueco muerto */
+@media (min-width: 900px) and (min-height: 560px) {
+  #mensaje-zona-ficha {
+    justify-content: center;
+  }
+
+  #mensaje-ficha {
+    flex: 1 1 auto;
+    max-height: 34rem;
+  }
+
+  #mensaje-texto {
+    flex: 0 1 auto;
+    margin-block: auto;
+  }
+}
+
+/* Apaisado bajo: el titulo se lee entero (volver solo con la flecha y chip mas pequeno) */
+@media (max-height: 559px) and (orientation: landscape) {
+  .mensaje-cabecera .boton-volver {
+    padding: 0 var(--espacio-2);
+  }
+
+  .mensaje-cabecera .boton-volver .boton-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #mensaje-titulo {
+    font-size: 0.9375rem;
+  }
+
+  #mensaje-chip {
+    padding: 0 0.5em;
+    font-size: 0.6875rem;
+  }
+}
+
+/* Resultado y ya jugado: "2.622 / 5.000" en una linea y la frase siempre visible */
+#app[data-reto="mensaje"] #resultado-aciertos,
+#app[data-reto="mensaje"] #ya-jugado-aciertos {
+  white-space: nowrap;
+}
+
+#app[data-reto="mensaje"] #resultado-aciertos {
+  font-size: clamp(2rem, 7dvh, 3.5rem);
+}
+
+#app[data-reto="mensaje"] #ya-jugado-aciertos {
+  font-size: clamp(2rem, 6dvh, 2.75rem);
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  #app[data-reto="mensaje"] #resultado-franja {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  #app[data-reto="mensaje"] #resultado-aciertos {
+    font-size: 2.5rem;
+  }
+
+  #app[data-reto="mensaje"] #resultado-mensaje {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+/* Instrucciones en movil bajo (360 x 640): se quita lo accesorio para que la lista de puntuacion se vea entera */
+@media (max-height: 759px) and (max-width: 699px) and (orientation: portrait) {
+  #app[data-reto="mensaje"] #instrucciones-titulo {
+    font-size: 1.75rem;
+  }
+
+  #app[data-reto="mensaje"] #instrucciones-firma,
+  #app[data-reto="mensaje"] #instrucciones-reglas-mensaje h3,
+  #app[data-reto="mensaje"] #instrucciones-reglas-mensaje .aviso-titulo,
+  #app[data-reto="mensaje"] .instrucciones-puntos-titulo {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #instrucciones-pasos {
+    gap: 2px;
+    padding-top: 3px;
+  }
+
+  #app[data-reto="mensaje"] #instrucciones-puntos-mensaje {
+    gap: 1px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  #app[data-reto="mensaje"] #instrucciones-aviso-mensaje {
+    font-size: 0.6875rem;
+  }
+}
+
 /* ---------- Resultado y ya jugado (18.6.4): casillas por tramo ---------- */
 .mini-puntos {
   font-family: var(--fuente-titulos);
