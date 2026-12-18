@@ -1,6 +1,7 @@
 // Almacenamiento local con clave versionada. Ninguna función lanza.
 import { sumarDias, idiomaValido, LANZAMIENTOS } from './diario.js';
 import { CAJA_MODOS, MODO_CAJA_POR_DEFECTO, cifrasDistintas, modoCajaValido } from './caja.js';
+import { respuestaMensajeValida, respondidosMensaje } from './mensaje.js';
 
 export const CLAVE = 'identifaiit.v3';
 export const VERSION = 3;
@@ -646,4 +647,202 @@ export function partidaCajaDeCaso(datosDia, datosArchivo, fecha) {
   const delArchivo = partidaCaja(datosArchivo, fecha);
   if (delArchivo) return { partida: delArchivo, origen: 'archivo' };
   return null;
+}
+
+// ---- Mensaje interceptado [18.7, D-356] ----
+// Almacenes propios: identifaiit.mensaje.v1 (el día, con racha) e identifaiit.mensaje.archivo.v1 (casos anteriores,
+// sin racha). En la prueba local se usan claves aparte. Nada de la ficha: solo respuestas, puntos y la vista.
+export const CLAVE_MENSAJE = 'identifaiit.mensaje.v1';
+export const CLAVE_MENSAJE_ARCHIVO = 'identifaiit.mensaje.archivo.v1';
+export const CLAVES_PRUEBA_MENSAJE = Object.freeze({ dia: 'identifaiit.prueba.mensaje.v1', archivo: 'identifaiit.prueba.mensaje.archivo.v1' });
+export const VERSION_MENSAJE = 1;
+
+export function mensajeInicial() {
+  return { version: VERSION_MENSAJE, partidas: {}, racha: 0, mejorRacha: 0 };
+}
+
+export function mensajeArchivoInicial() {
+  return { version: VERSION_MENSAJE, partidas: {} };
+}
+
+// Copia limpia de una partida de mensajes, o null si su forma no es válida [18.7.1].
+function partidaMensajeLimpia(p) {
+  if (!esObjeto(p) || !Number.isInteger(p.n) || p.n < 1 || (p.estado !== 'en_curso' && p.estado !== 'terminada')) return null;
+  if (!Array.isArray(p.respuestas) || !Array.isArray(p.puntos) || p.respuestas.length !== 5 || p.puntos.length !== 5) return null;
+  const k = respondidosMensaje(p.respuestas);
+  for (let i = 0; i < 5; i++) {
+    if (i < k ? !respuestaMensajeValida(p.respuestas[i], p.puntos[i]) : (p.respuestas[i] ?? null) !== null || (p.puntos[i] ?? null) !== null) return null;
+  }
+  if ((p.estado === 'terminada') !== (k === 5)) return null;
+  if (!Number.isInteger(p.vista) || p.vista < -1 || p.vista > 4) return null;
+  if (p.vista >= 0 && (p.estado !== 'en_curso' || p.vista !== k)) return null;
+  if (p.salida !== null && !(Number.isInteger(p.salida) && p.salida >= 0)) return null;
+  if (typeof p.sesion !== 'string') return null;
+  return {
+    n: p.n,
+    estado: p.estado,
+    respuestas: p.respuestas.map((r) => (r ? { ...r } : null)),
+    puntos: p.puntos.map((x) => x ?? null),
+    vista: p.vista,
+    salida: p.salida,
+    sesion: p.sesion
+  };
+}
+
+function partidasMensajeLimpias(crudas) {
+  const partidas = {};
+  if (esObjeto(crudas)) {
+    for (const [fecha, p] of Object.entries(crudas)) {
+      // Con lanzamiento, se descartan las partidas anteriores a él (restos de pruebas) [18.7.1].
+      if (!RE_FECHA_ARCHIVO.test(fecha) || (LANZAMIENTOS.mensaje !== undefined && fecha < LANZAMIENTOS.mensaje)) continue;
+      const limpia = partidaMensajeLimpia(p);
+      if (limpia) partidas[fecha] = limpia;
+    }
+  }
+  return partidas;
+}
+
+function normalizarMensaje(crudo) {
+  if (!esObjeto(crudo) || crudo.version !== VERSION_MENSAJE || !esObjeto(crudo.partidas)) return null;
+  const entero = (x) => (Number.isInteger(x) && x >= 0 ? x : 0);
+  return { version: VERSION_MENSAJE, partidas: partidasMensajeLimpias(crudo.partidas), racha: entero(crudo.racha), mejorRacha: entero(crudo.mejorRacha) };
+}
+
+function normalizarMensajeArchivo(crudo) {
+  if (!esObjeto(crudo) || crudo.version !== VERSION_MENSAJE || !esObjeto(crudo.partidas)) return null;
+  return { version: VERSION_MENSAJE, partidas: partidasMensajeLimpias(crudo.partidas) };
+}
+
+export function leerMensajeConRespaldo(local = almacenGlobal(), sesion = respaldoGlobal(), clave = CLAVE_MENSAJE) {
+  return leerGenerico(local, sesion, clave, normalizarMensaje, mensajeInicial);
+}
+
+export function actualizarMensaje(cambio, enMemoria, local = almacenGlobal(), sesion = respaldoGlobal(), clave = CLAVE_MENSAJE) {
+  return actualizarGenerico(cambio, enMemoria, local, sesion, clave, normalizarMensaje, mensajeInicial);
+}
+
+export function leerMensajeArchivoConRespaldo(local = almacenGlobal(), sesion = respaldoGlobal(), clave = CLAVE_MENSAJE_ARCHIVO) {
+  return leerGenerico(local, sesion, clave, normalizarMensajeArchivo, mensajeArchivoInicial);
+}
+
+export function actualizarMensajeArchivo(cambio, enMemoria, local = almacenGlobal(), sesion = respaldoGlobal(), clave = CLAVE_MENSAJE_ARCHIVO) {
+  return actualizarGenerico(cambio, enMemoria, local, sesion, clave, normalizarMensajeArchivo, mensajeArchivoInicial);
+}
+
+const partidaMensaje = partidaCaja;
+const conPartidaMensaje = conPartidaCaja;
+
+const editableMensaje = (p, sesion) => Boolean(p) && p.estado === 'en_curso' && p.sesion === sesion;
+
+// Partida en_curso vacía (el intento se gasta aquí); no hace nada si ya existe una para esa fecha.
+export function registrarInicioMensaje(datos, { fecha, n, sesion } = {}) {
+  if (!esObjeto(datos) || !RE_FECHA_ARCHIVO.test(fecha ?? '') || partidaMensaje(datos, fecha)) return datos;
+  if (!Number.isInteger(n) || n < 1 || typeof sesion !== 'string') return datos;
+  return conPartidaMensaje(datos, fecha, {
+    n,
+    estado: 'en_curso',
+    respuestas: [null, null, null, null, null],
+    puntos: [null, null, null, null, null],
+    vista: -1,
+    salida: null,
+    sesion
+  });
+}
+
+// Reanudar en esta pestaña: la partida en_curso pasa a ser de `sesion`.
+export function tomarMensaje(datos, fecha, sesion) {
+  const p = partidaMensaje(datos, fecha);
+  if (!p || p.estado !== 'en_curso' || typeof sesion !== 'string' || p.sesion === sesion) return datos;
+  return conPartidaMensaje(datos, fecha, { ...p, sesion });
+}
+
+// El mensaje `indice` (el primero sin respuesta) está presentado.
+export function registrarVistaMensaje(datos, fecha, indice, sesion) {
+  const p = partidaMensaje(datos, fecha);
+  if (!editableMensaje(p, sesion) || indice !== respondidosMensaje(p.respuestas)) return datos;
+  if (p.vista === indice && p.salida === null) return datos;
+  return conPartidaMensaje(datos, fecha, { ...p, vista: indice, salida: null });
+}
+
+// Instante (ms desde 1970) en que el jugador salió del mensaje presentado.
+export function registrarSalidaMensaje(datos, fecha, ms, sesion) {
+  const p = partidaMensaje(datos, fecha);
+  if (!editableMensaje(p, sesion) || p.vista < 0 || !Number.isInteger(ms) || ms < 0) return datos;
+  return p.salida === ms ? datos : conPartidaMensaje(datos, fecha, { ...p, salida: ms });
+}
+
+export function limpiarSalidaMensaje(datos, fecha, sesion) {
+  const p = partidaMensaje(datos, fecha);
+  if (!editableMensaje(p, sesion) || p.salida === null) return datos;
+  return conPartidaMensaje(datos, fecha, { ...p, salida: null });
+}
+
+// Pone una respuesta (la siguiente en orden) y, con la 5.ª, termina la partida y recalcula la racha del día.
+function ponerRespuestaMensaje(datos, fecha, p, indice, respuesta, puntos) {
+  const respuestas = p.respuestas.map((r, k) => (k === indice ? respuesta : r));
+  const lista = p.puntos.map((x, k) => (k === indice ? puntos : x));
+  const terminada = indice === 4;
+  const siguiente = { ...p, respuestas, puntos: lista, vista: -1, salida: null, estado: terminada ? 'terminada' : 'en_curso' };
+  if (!terminada || !esAlmacenDelDia(datos)) return conPartidaMensaje(datos, fecha, siguiente);
+  const partidas = { ...datos.partidas, [fecha]: siguiente };
+  const racha = calcularRacha(partidas, fecha);
+  return { ...datos, partidas, racha, mejorRacha: Math.max(datos.mejorRacha ?? 0, racha) };
+}
+
+export function registrarRespuestaMensaje(datos, fecha, { indice, respuesta, puntos } = {}, sesion) {
+  const p = partidaMensaje(datos, fecha);
+  if (!editableMensaje(p, sesion) || indice !== respondidosMensaje(p.respuestas)) return datos;
+  if (!respuestaMensajeValida(respuesta, puntos)) return datos;
+  return ponerRespuestaMensaje(datos, fecha, p, indice, { ...respuesta }, puntos);
+}
+
+// Al reanudar [18.2.4]: si el mensaje estaba presentado y se salió más de maxMs (o no se sabe cuándo), queda a 0.
+export function resolverAusenciaMensaje(datos, fecha, ahoraMs, maxMs = 3000) {
+  const p = partidaMensaje(datos, fecha);
+  if (!p || p.estado !== 'en_curso' || p.vista < 0) return { datos, revelar: null };
+  if (p.salida !== null && Number.isFinite(ahoraMs) && ahoraMs - p.salida <= maxMs) {
+    return { datos: conPartidaMensaje(datos, fecha, { ...p, salida: null }), revelar: null };
+  }
+  const revelar = p.vista;
+  return { datos: ponerRespuestaMensaje(datos, fecha, p, revelar, { tipo: 'ausente' }, 0), revelar };
+}
+
+// Al cargar: toda partida en_curso de una fecha anterior a hoy se cierra con los pendientes a 0 [18.2.5].
+// Solo en el almacén del día; el de archivo no se cierra.
+export function cerrarMensajePasado(datos, hoyISO) {
+  if (!esObjeto(datos) || !esObjeto(datos.partidas) || typeof hoyISO !== 'string' || !esAlmacenDelDia(datos)) return datos;
+  let partidas = datos.partidas;
+  const cerradas = [];
+  for (const [fecha, p] of Object.entries(datos.partidas)) {
+    if (p?.estado === 'en_curso' && fecha < hoyISO) {
+      if (partidas === datos.partidas) partidas = { ...datos.partidas };
+      partidas[fecha] = {
+        ...p,
+        estado: 'terminada',
+        respuestas: p.respuestas.map((r) => r ?? { tipo: 'ausente' }),
+        puntos: p.puntos.map((x) => x ?? 0),
+        vista: -1,
+        salida: null
+      };
+      cerradas.push(fecha);
+    }
+  }
+  if (cerradas.length === 0) return datos;
+  const mejorRacha = Math.max(datos.mejorRacha ?? 0, ...cerradas.map((f) => calcularRacha(partidas, f)));
+  return { ...datos, partidas, mejorRacha };
+}
+
+// La partida de mensajes de un caso: la del almacén del día o la del archivo; si no, null.
+export function partidaMensajeDeCaso(datosDia, datosArchivo, fecha) {
+  const delDia = partidaMensaje(datosDia, fecha);
+  if (delDia) return { partida: delDia, origen: 'dia' };
+  const delArchivo = partidaMensaje(datosArchivo, fecha);
+  if (delArchivo) return { partida: delArchivo, origen: 'archivo' };
+  return null;
+}
+
+// {respuestas, puntos} de una partida en_curso (para reanudarla), o null.
+export function resumenPartidaMensaje(partida) {
+  if (!partida || partida.estado !== 'en_curso') return null;
+  return { respuestas: partida.respuestas.map((r) => (r ? { ...r } : null)), puntos: [...partida.puntos] };
 }

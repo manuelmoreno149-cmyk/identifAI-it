@@ -582,7 +582,7 @@ export const OCULTA_MENSAJE_MAX_MS = 3000;
 const RE_DOS_DECIMALES = (x) => Number.isFinite(x) && Math.abs(x * 100 - Math.round(x * 100)) < 1e-6;
 
 // Una respuesta guardada con su puntuación: forma exacta de 18.7.1.
-function respuestaGuardadaValida(r, puntos) {
+export function respuestaMensajeValida(r, puntos) {
   if (!esObjeto(r) || !Number.isInteger(puntos) || puntos < 0 || puntos > PUNTOS_MAX) return false;
   if (r.tipo === 'ausente') return clavesExactas(r, ['tipo']) && puntos === 0;
   if (r.tipo === 'sello') return clavesExactas(r, ['tipo']) && (puntos === 0 || puntos === PUNTOS_MAX);
@@ -598,7 +598,7 @@ export function enCursoMensajeValido(x) {
   if (k === 5) return null;
   for (let i = 0; i < 5; i++) {
     const respondido = i < k;
-    if (respondido ? !respuestaGuardadaValida(x.respuestas[i], x.puntos[i]) : (x.respuestas[i] ?? null) !== null || (x.puntos[i] ?? null) !== null) return null;
+    if (respondido ? !respuestaMensajeValida(x.respuestas[i], x.puntos[i]) : (x.respuestas[i] ?? null) !== null || (x.puntos[i] ?? null) !== null) return null;
   }
   return {
     respuestas: x.respuestas.map((r) => (r ? { ...r } : null)),
