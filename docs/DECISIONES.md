@@ -904,3 +904,9 @@ Para cambiar una decisión:
 ### Ajustes menores de la fase 2 (agente-de-campo, 2026-12-18, sin subir versión)
 
 - Errata en 18.5.1: los vectores de la proyección dan `proyectar(0, 180).x` = 0,8707·π = **2,7353847** (la spec decía 2,7353937) y `Y_MAX` = **1,4223905** (decía 1,4223883). Las fórmulas son las de `d3-geo` y están bien; los números de la spec eran erratas de transcripción. El test 526 usa los valores calculados. `bordeX` en los polos (1,50555) coincide.
+- `mostrarRevelacion` de `js/mapa.js` admite además `etiqueta` (el texto "272 km" ya traducido y con miles): el módulo no importa textos ni idioma. Sin ella, pinta "{km} km".
+- `transicionMensaje` lleva su propia constante `OCULTA_MENSAJE_MAX_MS` (3000) porque `js/mensaje.js` no importa `js/juego.js`; un test comprueba que es igual a `OCULTA_MAX_MS`.
+- `textoCompartirMensaje` acepta `puntos` e `idioma` (calcula total y fila) o `total` y `cuadros` ya preparados.
+- `DISENO.fichas` gana `anchoPuntos` (112), `notaTamMin` (110) y `margenBloque` (32); `DISENO.sello` gana `subnotaTam` (56) y `subnotaSeparacion` (16). El borde de 3 px de cada ficha es del color de su banda.
+- Las constantes `URL_TATOEBA_FRASE`, `URL_CC_BY_2_FR` y `URL_CC0` de 18.10.1 se añaden a `js/mensaje.js` en la tarea 226 (main.js), cuando `validar` (archivero, 18.11.4) admita esas tres líneas.
+- Test 519 (propiedad con el mapa real): 150 puntos por 5 fichas en lugar de 500, por tiempo de ejecución (el mapa real tarda ~0,1 s por punto y ficha).
