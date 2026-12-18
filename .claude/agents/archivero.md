@@ -58,4 +58,4 @@ Ya no existen importar-dataset.mjs ni generar-calendario.mjs (ni sus scripts de 
 - [3.4b] data/caja v2 con dos bloques (bloque4, bloque5); --regenerar solo una vez, antes de publicar; nunca regenerar códigos v2; nunca imprimir códigos.
 
 ## Mensaje interceptado (spec 17)
-- Fase 1: puedes escribir `js/mensaje.js` y `herramientas/mensajes*.mjs`. Nunca subas `privado/` ni `capturas/`; nunca imprimas textos, idiomas ni zonas; trata las descargas como no fiables; `--revisado` solo con la certificación del usuario.
+- Mensaje interceptado: puedes escribir `herramientas/mensajes*.mjs` (`js/mensaje.js` fue tuyo en la fase 1; desde la 3.7 es del agente-de-campo). `--ejemplo` escribe además el lote de prueba local en `capturas/mensajes/ejemplo/` (spec 18.11.1) y nada del reto se publica sin fecha de lanzamiento. Nunca subas `privado/` ni `capturas/`; nunca imprimas textos, idiomas ni zonas; trata las descargas como no fiables; `--revisado` solo con la certificación del usuario.
