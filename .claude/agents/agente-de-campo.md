@@ -45,3 +45,5 @@ Lee CLAUDE.md, docs/ESPECIFICACION.md e index.html antes de empezar.
 - [3.7] Mensaje interceptado (spec 18): `js/mensaje.js` y `js/mapa.js` son tuyos; el modo prueba (?probar=mensaje) solo funciona en localhost; nada de la ficha (idioma, real/inventado, zonas) en DOM, almacén ni mapa antes de responder.
 
 - [3.8] Traducción solo en la revelación, ajustarLetra, pruebas con TAMANOS (spec 18c).
+
+- [3.8b] estadoTraduccion y crédito agrupado por autor (spec 18d).

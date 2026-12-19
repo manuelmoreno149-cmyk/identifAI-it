@@ -60,4 +60,4 @@ Ya no existen importar-dataset.mjs ni generar-calendario.mjs (ni sus scripts de 
 ## Mensaje interceptado (spec 17)
 - Mensaje interceptado: puedes escribir `herramientas/mensajes*.mjs` (`js/mensaje.js` fue tuyo en la fase 1; desde la 3.7 es del agente-de-campo). `--ejemplo` escribe además el lote de prueba local en `capturas/mensajes/ejemplo/` (spec 18.11.1) y nada del reto se publica sin fecha de lanzamiento. Nunca subas `privado/` ni `capturas/`; nunca imprimas textos, idiomas ni zonas; trata las descargas como no fiables; `--revisado` solo con la certificación del usuario.
 
-- [3.8] Traducción de Mensaje (spec 18c): enlaces de Tatoeba, informe y regla de parada, parte de datos de js/mensaje.js (tarea 235), sin-mensaje/titulo_mensaje y comprobación byte a byte con main.
+- [3.8] Traducción de Mensaje (spec 18c): enlaces de Tatoeba, traducción opcional con prioridad y fragmentos traducibles de 60–250 grafemas y hasta 5 frases (spec 18d), informe sin regla de parada, parte de datos de js/mensaje.js (tarea 235), sin-mensaje/titulo_mensaje y comprobación byte a byte con main.
