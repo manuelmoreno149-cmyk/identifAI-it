@@ -4,13 +4,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { leerFrases, leerRevisiones, frasesUtiles, fragmentosDeFrases, corpusDeFrases, MIN_FRASES } from '../herramientas/mensajes-tatoeba.mjs';
+import { leerFrases, leerRevisiones, fragmentosDeFrases, MIN_FRASES } from '../herramientas/mensajes-tatoeba.mjs';
 import {
+  esCompleta,
+  esParcial,
+  traducirGrupoPorLengua,
+  rangoTraduccion,
+  traducirFrases,
   PIVOTES,
   DESTINOS,
   destinoValido,
   mapaDestino,
-  traducirFrases,
   traducirGrupo,
   tieneCadena,
   TRADUCCION_MAX_GRAFEMAS,
@@ -21,6 +25,7 @@ import { fuenteTraducciones } from '../herramientas/mensajes.mjs';
 import { informeTraducciones, lineasInforme } from '../herramientas/mensajes-informe.mjs';
 import { contarGrafemas } from '../js/mensaje.js';
 
+const traducir = (u, L, f) => traducirFrases(u, L, f).filter(esCompleta);
 const dest = (id, extra = {}) => ({ id, texto: `Frase ${id}.`, autor: 'ana', cc0: false, nativo: false, base: null, ...extra });
 const mapa = (...fs) => new Map(fs.map((f) => [f.id, f]));
 
@@ -44,7 +49,7 @@ test('557. elección: directas antes que cadenas; nativo, relación, original y 
     enlaces: { eng: { 1: [10, 11], 2: [21, 20], 3: [31, 30], 4: [41, 40] }, spa: { 1: [100], 2: [101], 3: [101], 4: [101] } }
   });
   const s = [util(1), util(2), util(3), util(4)];
-  const t = traducirFrases(s, 'lit', f);
+  const t = traducir(s, 'lit', f);
   assert.equal(t.length, 4);
   assert.equal(mejor(s[0], 'en').t.id, 11, 'autor nativo antes que no nativo');
   assert.equal(mejor(s[1], 'en').t.id, 20, 'empate de todo: menor id');
@@ -56,7 +61,7 @@ test('557. elección: directas antes que cadenas; nativo, relación, original y 
   // relación en el otro sentido: s.base === t.id
   const g = fuente({ eng: [dest(50), dest(51)], spa: [dest(100)], enlaces: { eng: { 5: [50, 51] }, spa: { 5: [100] } } });
   const u = [util(5, { base: 51 })];
-  traducirFrases(u, 'lit', g);
+  traducir(u, 'lit', g);
   assert.equal(mejor(u[0], 'en').t.id, 51);
 });
 
@@ -73,7 +78,7 @@ test('557. cadenas: solo sin directa, con via [X, id], máximo 2 saltos y pivote
     }
   });
   const s = [util(1), util(2), util(3), util(4)];
-  const t = traducirFrases(s, 'lit', f);
+  const t = traducir(s, 'lit', f);
   assert.deepEqual(t.map((x) => x.id), [1, 2], 'sin cadena de 2 saltos (3 y 4: 3 saltos o sin enlace) no son traducibles');
   assert.deepEqual(mejor(s[0], 'es').via, ['eng', 10]);
   assert.equal(mejor(s[0], 'es').t.id, 101);
@@ -83,7 +88,7 @@ test('557. cadenas: solo sin directa, con via [X, id], máximo 2 saltos y pivote
   // La directa gana aunque haya cadenas.
   const g = fuente({ eng: [dest(10)], spa: [dest(100), dest(101)], enlaces: { eng: { 1: [10] }, spa: { 1: [100] } }, intermedias: { eng: [10] }, saltos: { 'eng-spa': new Map([[10, [101]]]) } });
   const u = [util(1)];
-  traducirFrases(u, 'lit', g);
+  traducir(u, 'lit', g);
   assert.equal(mejor(u[0], 'es').t.id, 100);
   assert.equal(mejor(u[0], 'es').via, null);
   assert.equal(mejor(u[0], 'es').saltos, 1);
@@ -99,25 +104,25 @@ test('557. cadenas: el pivote no puede ser L ni la lengua de destino y la interm
     saltos: { 'spa-eng': new Map([[101, [10]]]), 'fra-spa': new Map([[900, [100]]]) }
   });
   const s = [util(1)];
-  assert.equal(traducirFrases(s, 'fra', f).length, 0, 'L = fra: ni hacia fra ni su cadena por fra');
+  assert.equal(traducir(s, 'fra', f).length, 0, 'L = fra: ni hacia fra ni su cadena por fra');
   const g = fuente({ ...{ eng: [dest(10)], spa: [dest(100)] }, enlaces: { eng: { 1: [10] }, spa: { 1: [101] } }, intermedias: { eng: [10] }, saltos: { 'eng-spa': new Map([[10, [100]]]) } });
   const u = [util(1)];
-  assert.equal(traducirFrases(u, 'lit', g).length, 1);
+  assert.equal(traducir(u, 'lit', g).length, 1);
   assert.deepEqual(mejor(u[0], 'es').via, ['eng', 10]);
   // Intermedia no válida (revisión dudosa o etiqueta): no sirve.
   const h = fuente({ eng: [dest(10)], spa: [dest(100)], enlaces: { eng: { 1: [10] } }, intermedias: { eng: [] }, saltos: { 'eng-spa': new Map([[10, [100]]]) } });
-  assert.equal(traducirFrases([util(1)], 'lit', h).length, 0);
+  assert.equal(traducir([util(1)], 'lit', h).length, 0);
 });
 
 test('557. lengua propia: eng no tiene traducción al inglés (null) y spa no la tiene al español', () => {
   const f = fuente({ spa: [dest(100)], enlaces: { spa: { 1: [100] } } });
   const s = [util(1)];
-  assert.equal(traducirFrases(s, 'eng', f).length, 1);
+  assert.equal(traducir(s, 'eng', f).length, 1);
   assert.equal(s[0].cand.en, null);
   assert.equal(mejor(s[0], 'es').t.id, 100);
   const g = fuente({ eng: [dest(10)], enlaces: { eng: { 1: [10] } } });
   const u = [util(1)];
-  assert.equal(traducirFrases(u, 'spa', g).length, 1);
+  assert.equal(traducir(u, 'spa', g).length, 1);
   assert.equal(u[0].cand.es, null);
   assert.equal(DESTINOS.en, 'eng');
 });
@@ -158,7 +163,7 @@ test('557. dudosas y etiquetas: una española con @check o revisión -1 se desca
   const fu = fuente({ eng: [dest(10)], spa: [dest(100)], enlaces: { eng: { 1: [10] }, spa: { 1: [100] } }, intermedias: { eng: [10] }, saltos: { 'eng-spa': new Map([[10, [102]]]) } });
   fu.destino = (T) => (T === 'spa' ? m : mapa(dest(10)));
   const u = [util(1)];
-  assert.equal(traducirFrases(u, 'lit', fu).length, 1);
+  assert.equal(traducir(u, 'lit', fu).length, 1);
   assert.deepEqual(mejor(u[0], 'es').via, ['eng', 10]);
 });
 
@@ -196,94 +201,152 @@ test('557. fuenteTraducciones: lectura real en dos pasadas con archivos de prueb
   assert.deepEqual([...fu.enlaces('lit', 'eng', new Set([1, 2])).entries()], [[1, [10, 11]], [2, [12]]]);
   assert.equal(fu.enlaces('lit', 'xyz', new Set([1])).size, 0);
   const s = [util(1)];
-  assert.equal(traducirFrases(s, 'lit', fu).length, 1);
+  assert.equal(traducir(s, 'lit', fu).length, 1);
   assert.equal(mejor(s[0], 'en').t.id, 10);
   assert.deepEqual(mejor(s[0], 'es').via, ['fra', 900]);
 });
 
-// ---------- Fragmentos ----------
+// ---------- Fragmentos (18d.3.3) ----------
 
-const larga = (k) => `Šis sakinys numeris ${k} yra trumpesnis už šimtą ženklų ir nieko daugiau nereiškia.`;
-const frasesLit = (n, extra = {}) => Array.from({ length: n }, (_, k) => ({ id: k + 1, texto: larga(k + 1), autor: 'ana', cc0: false, nivel: 1, alfabeto: 'Latn', base: null, ...extra }));
-const fuenteLit = (n, { sinSpa = [], texto = (k) => `English sentence number ${k}.` } = {}) => {
+const unos = (n, tam, extra = {}) => Array.from({ length: n }, (_, k) => ({ id: k + 1, texto: `${'x'.repeat(tam - 1 - String(k + 1).length)}${k + 1}.`, autor: 'ana', cc0: false, nivel: 1, alfabeto: 'Latn', base: null, ...extra }));
+// Fuente con candidata directa en inglés (1000 + id) y española (2000 + id) para los ids de `conEs`/`conEn`.
+const fuenteDe = (n, { conEn = null, conEs = null, esUnica = null } = {}) => {
   const ids = Array.from({ length: n }, (_, k) => k + 1);
+  const en = ids.filter((k) => !conEn || conEn.includes(k));
+  const es = ids.filter((k) => !conEs || conEs.includes(k));
   return fuente({
-    eng: ids.map((k) => dest(1000 + k, { texto: texto(k) })),
-    spa: ids.filter((k) => !sinSpa.includes(k)).map((k) => dest(2000 + k, { texto: `Frase española número ${k}.` })),
-    enlaces: { eng: Object.fromEntries(ids.map((k) => [k, [1000 + k]])), spa: Object.fromEntries(ids.filter((k) => !sinSpa.includes(k)).map((k) => [k, [2000 + k]])) }
+    eng: en.map((k) => dest(1000 + k)),
+    spa: es.map((k) => dest(esUnica ? 2000 : 2000 + k)),
+    enlaces: { eng: Object.fromEntries(en.map((k) => [k, [1000 + k]])), spa: Object.fromEntries(es.map((k) => [k, [esUnica ? 2000 : 2000 + k]])) }
   });
 };
-
-test('558. fragmentos: solo frases traducibles, traducciones alineadas y frases[k].texto unidas = texto', () => {
-  const utiles = frasesLit(12);
-  const traducibles = traducirFrases(utiles, 'lit', fuenteLit(12, { sinSpa: [3, 4] }));
-  assert.equal(traducibles.length, 10);
-  const fragmentos = fragmentosDeFrases(traducibles, 150, { traducir: (g) => traducirGrupo(g) });
-  assert.ok(fragmentos.length >= 3);
-  const ids = fragmentos.flatMap((f) => f.frases.map((x) => x.id));
-  assert.ok(!ids.includes(3) && !ids.includes(4), 'ninguna frase no traducible entra en un fragmento');
-  for (const f of fragmentos) {
-    assert.equal(f.frases.map((x) => x.texto).join(' '), f.texto);
-    for (const clave of ['en', 'es']) {
-      assert.equal(f.traducciones[clave].length, f.frases.length);
-      f.traducciones[clave].forEach((e, k) => {
-        assert.equal(e.length, 5);
-        assert.equal(e[1], (clave === 'en' ? 1000 : 2000) + f.frases[k].id, 'mismo orden que las frases de origen');
-        assert.deepEqual([e[3], e[4]], [0, null]);
-      });
-      assert.ok(contarGrafemas(f.traducciones[clave].map((e) => e[0]).join(' ')) <= TRADUCCION_MAX_GRAFEMAS);
-    }
-    assert.ok(Buffer.byteLength(JSON.stringify({ v: 1, ...f.traducciones })) <= TRADUCCION_MAX_BYTES);
-  }
-  // La lengua propia lleva null.
-  const e = frasesLit(6);
-  const t = traducirFrases(e, 'eng', fuente({ spa: e.map((x) => dest(x.id + 2000)), enlaces: { spa: Object.fromEntries(e.map((x) => [x.id, [x.id + 2000]])) } }));
-  const gf = fragmentosDeFrases(t, 150, { traducir: (g) => traducirGrupo(g) });
-  assert.ok(gf.length > 0 && gf.every((x) => x.traducciones.en === null && x.traducciones.es.length === x.frases.length));
-});
-
-test('558. fragmentos largos: más de 400 grafemas no se produce, cuenta y deja libres las demás frases', () => {
-  const utiles = frasesLit(7);
-  // La traducción inglesa de la frase 1 mide 380 grafemas: con cualquier otra frase pasa de 400.
-  const f = fuenteLit(7, { texto: (k) => (k === 1 ? `W${'o'.repeat(376)} 1.` : `English sentence number ${k}.`) });
-  const traducibles = traducirFrases(utiles, 'lit', f);
-  assert.equal(traducibles.length, 7);
-  const contados = new Set();
-  const fragmentos = fragmentosDeFrases(traducibles, 150, { traducir: (g) => traducirGrupo(g, { largo: (k) => contados.add(k) }) });
-  assert.ok(contados.size >= 1, 'se cuentan los fragmentos largos');
-  for (const k of contados) assert.ok(k.split('+').includes('1') && !fragmentos.some((x) => x.id === k));
-  const usadas = fragmentos.flatMap((x) => x.frases.map((y) => y.id));
-  assert.ok(!usadas.includes(1));
-  assert.deepEqual([...usadas].sort((a, b) => a - b), [2, 3, 4, 5, 6, 7], 'las otras frases quedan libres y entran en otros fragmentos');
-  for (const x of fragmentos) assert.ok(contarGrafemas(x.traducciones.en.map((e) => e[0]).join(' ')) <= TRADUCCION_MAX_GRAFEMAS);
-  // Límite de bytes: 3 frases de 132 grafemas de 4 bytes pasan de 1.534 bytes sin llegar a 400 grafemas.
-  const pesada = frasesLit(3);
-  traducirFrases(pesada, 'lit', fuenteLit(3, { texto: (k) => `${'𝔄'.repeat(130)}${k}.` }));
-  let cuenta = 0;
-  assert.equal(traducirGrupo(pesada, { largo: () => cuenta++ }), null);
-  assert.equal(cuenta, 1);
-});
-
-test('557. varias frases: dos frases con la misma mejor traducción: la segunda toma la siguiente o no sale', () => {
-  const f = fuente({
-    eng: [dest(10), dest(11)],
-    spa: [dest(100), dest(101)],
-    enlaces: { eng: { 1: [10], 2: [10, 11] }, spa: { 1: [100], 2: [101] } }
+const fragmentar = (utiles, opciones = {}) => {
+  const largos = new Set();
+  const largo = (k) => largos.add(k);
+  const fichas = new Set();
+  const r = fragmentosDeFrases(utiles, opciones.max ?? 150, {
+    traducir: (g) => traducirGrupo(g, { largo }),
+    traducirPorLengua: (g) => traducirGrupoPorLengua(g, { largo }),
+    cabeFicha: opciones.cabeFicha ?? (() => true),
+    contar: (t, id) => t === 'ficha' && fichas.add(id)
   });
-  const s = [util(1), util(2)];
-  traducirFrases(s, 'lit', f);
-  const r = traducirGrupo(s);
-  assert.deepEqual(r.en.map((e) => e[1]), [10, 11]);
-  assert.deepEqual(r.es.map((e) => e[1]), [100, 101]);
-  const g = fuente({ eng: [dest(10)], spa: [dest(100), dest(101)], enlaces: { eng: { 1: [10], 2: [10] }, spa: { 1: [100], 2: [101] } } });
-  const u = [util(1), util(2)];
-  traducirFrases(u, 'lit', g);
-  assert.equal(traducirGrupo(u), null, 'sin segunda candidata el fragmento no es traducible');
-  // Y fragmentosDeFrases no lo emite, dejando las frases libres.
-  assert.deepEqual(fragmentosDeFrases(u, 150, { traducir: (x) => traducirGrupo(x) }), []);
+  return Object.assign(r, { largos, fichas });
+};
+
+test('586. traducirFrases devuelve todas las útiles con cand null, [] o lista; esCompleta y esParcial', () => {
+  const u = unos(3, 40);
+  const r = traducirFrases(u, 'lit', fuenteDe(3, { conEs: [1, 2], conEn: [1, 3] }));
+  assert.equal(r.length, 3);
+  assert.deepEqual(r.map(esCompleta), [true, false, false]);
+  assert.deepEqual(r.map(esParcial), [false, true, true]);
+  assert.deepEqual(r[1].cand.en, []);
+  assert.ok(r[0].cand.en.length === 1 && r[0].cand.es.length === 1);
+  const e = unos(2, 40);
+  traducirFrases(e, 'eng', fuente({ spa: [dest(2001)], enlaces: { spa: { 1: [2001] } } }));
+  assert.equal(e[0].cand.en, null);
+  assert.equal(esCompleta(e[0]), true);
+  assert.equal(esCompleta(e[1]), false, 'eng con es vacía no es completa');
+  assert.deepEqual(e[1].cand.es, []);
 });
 
-// ---------- Elegibilidad ----------
+test('587. fragmentos: vectores de 18d.3.3', () => {
+  // 5 frases completas de 14 grafemas -> un fragmento de 5 frases (fase de rescate), 74 grafemas.
+  let u = unos(5, 14);
+  traducirFrases(u, 'lit', fuenteDe(5));
+  let r = fragmentar(u);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].frases.length, 5);
+  assert.equal(r[0].grafemas, 74);
+  assert.equal(r[0].fase, 2);
+  assert.ok(r[0].traducciones.en.length === 5 && r[0].traducciones.es.length === 5);
+  // Las mismas sin candidatas: ninguna (con 3 frases no llegan a 100).
+  u = unos(5, 14);
+  traducirFrases(u, 'lit', fuente({}));
+  assert.equal(fragmentar(u).length, 0);
+  // Una completa de 70 sola: suelta de rescate. No completa de 70: no sale.
+  u = unos(1, 70);
+  traducirFrases(u, 'lit', fuenteDe(1));
+  r = fragmentar(u);
+  assert.deepEqual([r.length, r[0].fase, r[0].frases.length], [1, 2, 1]);
+  u = unos(1, 70);
+  traducirFrases(u, 'lit', fuenteDe(1, { conEs: [] }));
+  assert.equal(fragmentar(u).length, 0);
+  // 3 frases sin traducción de 40: fase de resto, 122 grafemas, rango 4.
+  u = unos(3, 40);
+  traducirFrases(u, 'lit', fuente({}));
+  r = fragmentar(u);
+  assert.deepEqual([r.length, r[0].fase, r[0].grafemas], [1, 3, 122]);
+  assert.deepEqual(r[0].traducciones, { en: null, es: null });
+  assert.equal(rangoTraduccion(r[0].traducciones, 'lit'), 4);
+  // 2 frases de 60 con candidata en en y ninguna en es: resto, {en: lista, es: null}, rango 3.
+  u = unos(2, 60);
+  traducirFrases(u, 'lit', fuenteDe(2, { conEs: [] }));
+  r = fragmentar(u);
+  assert.deepEqual([r.length, r[0].fase, r[0].traducciones.en.length, r[0].traducciones.es], [1, 3, 2, null]);
+  assert.equal(rangoTraduccion(r[0].traducciones, 'lit'), 3);
+  // Dos completas de 55 con la misma única candidata española: no salen juntas en la fase 1 ni solas; en la 3 salen con es null.
+  u = unos(2, 55);
+  traducirFrases(u, 'lit', fuenteDe(2, { esUnica: true }));
+  r = fragmentar(u);
+  assert.deepEqual([r.length, r[0].fase, r[0].grafemas, r[0].traducciones.es], [1, 3, 111, null]);
+  assert.equal(r[0].traducciones.en.length, 2);
+  assert.equal(rangoTraduccion(r[0].traducciones, 'lit'), 3);
+  // max = 3 con 6 traducibles y 6 sin traducción: los 3 son de la fase 1.
+  u = [...unos(6, 120), ...unos(6, 120).map((f) => ({ ...f, id: f.id + 100, texto: f.texto.replace('x', 'y') }))];
+  traducirFrases(u, 'lit', fuenteDe(106, { conEn: [1, 2, 3, 4, 5, 6], conEs: [1, 2, 3, 4, 5, 6] }));
+  r = fragmentar(u, { max: 3 });
+  assert.deepEqual([r.length, ...new Set(r.map((f) => f.fase))], [3, 1]);
+  assert.ok(r.every((f) => f.frases.every((x) => x.id <= 6)));
+});
+
+test('587. fragmentos: límites de grafemas, frases y repetición; fragmentos largos y ficha', () => {
+  const u = [...unos(30, 40), ...unos(30, 40).map((f) => ({ ...f, id: f.id + 100, autor: 'jon', texto: f.texto.replace('x', 'z') }))];
+  traducirFrases(u, 'lit', fuenteDe(130, { conEn: Array.from({ length: 20 }, (_, k) => k + 1), conEs: Array.from({ length: 20 }, (_, k) => k + 1) }));
+  const r = fragmentar(u);
+  const ids = r.flatMap((f) => f.frases.map((x) => x.id));
+  assert.equal(new Set(ids).size, ids.length, 'ninguna frase en dos fragmentos');
+  for (const f of r) {
+    assert.ok(f.grafemas <= 250 && f.frases.length <= (f.fase <= 2 ? 5 : 3));
+    if (f.fase >= 3) assert.ok(f.grafemas >= 100);
+    if (f.fase <= 2) assert.ok(f.traducciones.en && f.traducciones.es, 'los de la fase 1 llevan todas las lenguas aplicables');
+    assert.equal(f.frases.map((x) => x.texto).join(' '), f.texto);
+  }
+  // Ficha que no cabe: no sale y se cuenta.
+  const v = unos(5, 30);
+  traducirFrases(v, 'lit', fuenteDe(5));
+  const sin = fragmentar(v, { cabeFicha: (g) => g.length < 2 });
+  assert.equal(sin.length, 0);
+  assert.ok(sin.fichas.size >= 1);
+  // Fragmento largo: la traducción de una frase de 380 grafemas no cabe con ninguna otra.
+  const w = unos(7, 83);
+  traducirFrases(w, 'lit', fuente({ eng: Array.from({ length: 7 }, (_, k) => dest(1001 + k, { texto: k === 0 ? `W${'o'.repeat(392)} 1.` : `English ${k}.` })), spa: Array.from({ length: 7 }, (_, k) => dest(2001 + k)), enlaces: { eng: Object.fromEntries(Array.from({ length: 7 }, (_, k) => [k + 1, [1001 + k]])), spa: Object.fromEntries(Array.from({ length: 7 }, (_, k) => [k + 1, [2001 + k]])) } }));
+  const rl = fragmentar(w);
+  assert.ok(rl.largos.size >= 1);
+  for (const f of rl) assert.ok(f.traducciones.en === null || f.traducciones.en.map((e) => e[0]).join(' ').length <= TRADUCCION_MAX_GRAFEMAS);
+  // Unida > 1.534 bytes: se anula la lengua de más bytes (nunca devuelve null entero).
+  const pesada = unos(3, 30);
+  traducirFrases(pesada, 'lit', fuente({ eng: pesada.map((f) => dest(1000 + f.id, { texto: `${'𝔄'.repeat(130)}${f.id}.` })), spa: pesada.map((f) => dest(2000 + f.id)), enlaces: { eng: { 1: [1001], 2: [1002], 3: [1003] }, spa: { 1: [2001], 2: [2002], 3: [2003] } } }));
+  assert.equal(traducirGrupo(pesada), null);
+  const por = traducirGrupoPorLengua(pesada);
+  assert.deepEqual([por.en, por.es.length], [null, 3]);
+});
+
+test('589. rangoTraduccion: vectores de 18d.2.1', () => {
+  const d = (x) => [[x, 1, 'a', 0, null]];
+  const c = [['x', 1, 'a', 0, null], ['y', 2, 'a', 0, ['eng', 9]]];
+  assert.equal(rangoTraduccion({ en: d('a'), es: d('b') }, 'lit'), 0);
+  assert.equal(rangoTraduccion({ en: d('a'), es: c }, 'lit'), 1);
+  assert.equal(rangoTraduccion({ en: [['x', 1, 'a', 0, ['spa', 3]]], es: c }, 'lit'), 2);
+  assert.equal(rangoTraduccion({ en: null, es: d('b') }, 'lit'), 3);
+  assert.equal(rangoTraduccion({ en: d('a'), es: null }, 'lit'), 3);
+  assert.equal(rangoTraduccion({ en: null, es: null }, 'lit'), 4);
+  assert.equal(rangoTraduccion({ en: null, es: d('b') }, 'eng'), 0);
+  assert.equal(rangoTraduccion({ en: null, es: c }, 'eng'), 2);
+  assert.equal(rangoTraduccion({ en: null, es: null }, 'eng'), 4);
+  assert.equal(rangoTraduccion({ en: d('a'), es: null }, 'spa'), 0);
+});
+
+// ---------- Elegibilidad (18d.1.1) ----------
 
 const TERRITORIOS = new Map([['LT', { poblacion: 3e6, lenguas: new Map([['lt', 85]]), oficiales: new Set(['lt']) }]]);
 const construir = (fuenteTrad, codigos, frases) =>
@@ -299,55 +362,61 @@ const construir = (fuenteTrad, codigos, frases) =>
     fuentes: { cubre: () => true },
     fecha: '2026-12-19'
   });
+const lit = (n) => frasesLitBanco(n);
+const frasesLitBanco = (n) => Array.from({ length: n }, (_, k) => ({ id: k + 1, texto: `Šis sakinys numeris ${k + 1} yra trumpesnis už šimtą ženklų ir nieko daugiau nereiškia.`, autor: 'ana', cc0: false, original: true, nativo: false }));
 
-test('559. elegibilidad: 25 utilizables y 19 traducibles no es elegible (sin_traduccion); 20 y 3 fragmentos, sí', () => {
-  const dos = (a, b) => ({
-    destino: (T) => (T === 'eng' ? a.destino('eng') : a.destino('spa')),
-    intermedia: () => false,
-    saltos: () => [],
-    enlaces: (L, X) => (L === 'lit' ? a.enlaces(L, X) : b.enlaces(L, X))
-  });
-  const frases = (n) => frasesLit(n).map(({ id, texto, autor, cc0 }) => ({ id, texto, autor, cc0, original: true, nativo: false }));
-  // lit: 25 frases, 19 con traducción; lat (sin_traduccion también por otro idioma): 25 y 20; xaa con 30 y todas.
-  const fLit = fuenteLit(25, { sinSpa: [1, 2, 3, 4, 5, 6] });
-  const fXaa = fuenteLit(30);
-  const fuenteTrad = dos(fLit, fXaa);
-  const banco = construir(fuenteTrad, ['lit', 'xaa'], (iso) => (iso === 'lit' ? frases(25) : frases(30)));
-  assert.equal(banco.idiomas.lit.frases, 25);
-  assert.equal(banco.idiomas.lit.frases_traducibles, 19);
-  assert.equal(banco.idiomas.lit.elegible, false);
-  assert.deepEqual(banco.idiomas.lit.motivos, [MOTIVOS.sin_traduccion]);
-  assert.match(MOTIVOS.sin_traduccion, /menos de 20 frases con traducción al inglés y al español, o menos de 3 fragmentos traducidos/);
-  assert.deepEqual(banco.idiomas.lit.corpus, []);
-  // xaa: no hay traducción de xaa en la fuente (usa L = 'xaa', sin enlaces): tampoco es elegible.
-  assert.deepEqual(banco.idiomas.xaa.motivos, [MOTIVOS.sin_traduccion]);
-  // Con 20 traducibles y fragmentos: elegible, con el corpus de todas las utilizables y los fragmentos con traducciones.
-  const buena = (iso) => (iso === 'lit' ? frases(26) : frases(0));
-  const b2 = construir(fuenteLit(26, { sinSpa: [1, 2, 3, 4, 5, 6] }), ['lit'], buena);
-  assert.equal(b2.idiomas.lit.frases_traducibles, 20);
-  assert.equal(b2.idiomas.lit.elegible, true, JSON.stringify(b2.idiomas.lit.motivos));
-  assert.equal(b2.idiomas.lit.corpus[0].parrafos.length, 26, 'el corpus no cambia por la traducción');
-  assert.ok(b2.idiomas.lit.fragmentos.length >= 3 && b2.idiomas.lit.fragmentos.every((f) => f.traducciones.en && f.traducciones.es && f.frases.every((x) => typeof x.texto === 'string')));
-  assert.equal(b2.idiomas.lit.frases_cadena, 0);
-  assert.deepEqual(b2.traducciones, { pivotes: [...PIVOTES], max_saltos: 2, max_grafemas: 400 });
-  // Un idioma sin utilizables suficientes sigue con su motivo de siempre.
-  const b3 = construir(fuenteLit(5), ['lit'], () => frases(MIN_FRASES - 1));
-  assert.deepEqual(b3.idiomas.lit.motivos, [MOTIVOS.frases]);
+test('588. elegibilidad: sin traducción alguna, 25 utilizables y fragmentos es elegible; con 19, motivo frases', () => {
+  assert.equal(MOTIVOS.sin_traduccion, undefined);
+  const sinNada = fuente({});
+  const b = construir(sinNada, ['lit'], () => lit(25));
+  assert.equal(b.idiomas.lit.elegible, true, JSON.stringify(b.idiomas.lit.motivos));
+  assert.ok(b.idiomas.lit.fragmentos.length >= 3);
+  assert.ok(b.idiomas.lit.fragmentos.every((f) => f.rango === 4 && f.traducciones.en === null && f.traducciones.es === null));
+  assert.equal(b.idiomas.lit.frases_traducibles, 0);
+  assert.equal(b.idiomas.lit.corpus[0].parrafos.length, 25, 'el corpus no cambia por la traducción');
+  assert.deepEqual(b.idiomas.lit.fragmentos_por_rango, [0, 0, 0, b.idiomas.lit.fragmentos.length ? 0 : 0, b.idiomas.lit.fragmentos.length]);
+  assert.deepEqual(construir(sinNada, ['lit'], () => lit(19)).idiomas.lit.motivos, [MOTIVOS.frases]);
+  // Con traducción en todo: elegible, y los fragmentos llevan traducciones completas.
+  const todo = fuenteDe(25);
+  const c = construir(todo, ['lit'], () => lit(25));
+  assert.equal(c.idiomas.lit.frases_traducibles, 25);
+  assert.equal(c.idiomas.lit.frases_cadena, 0);
+  assert.ok(c.idiomas.lit.fragmentos.every((f) => f.rango === 0 && f.traducciones.en.length === f.frases.length));
+  assert.deepEqual(c.traducciones, { pivotes: [...PIVOTES], max_saltos: 2, max_grafemas: 400, min_traducible: 60, frases_traducible: 5 });
+  assert.ok(['frases_parciales', 'fragmentos_largos', 'fragmentos_ficha', 'fragmentos_por_rango'].every((k) => k in c.idiomas.lit));
 });
 
-test('559. resumen: solo recuentos, sin textos ni nombres de idioma', () => {
-  const frases = (n) => frasesLit(n).map(({ id, texto, autor, cc0 }) => ({ id, texto, autor, cc0, original: true, nativo: false }));
-  const banco = construir(fuenteLit(26), ['lit'], () => frases(26));
+test('588. resumen: solo recuentos, sin textos ni nombres de idioma', () => {
+  const banco = construir(fuenteDe(26), ['lit'], () => lit(26));
   const salida = resumenBanco(banco).join('\n');
-  assert.match(salida, /Frases traducibles: 26 \(directas en las dos lenguas 26, con alguna cadena 0\)/);
-  assert.match(salida, /Idiomas que dejan de ser elegibles por falta de traducción: 0/);
+  assert.match(salida, /Frases utilizables 26: completas 26 \(directas en todas las lenguas aplicables 26, con alguna cadena 0\), con traducción en una sola lengua 0, sin ninguna 0/);
   assert.match(salida, /Margen de la ventana de 45: 1 grupos elegibles; frente a 180: -179; frente a 225 \(peor caso\): -224/);
-  assert.ok(!salida.includes('lit') && !salida.includes('Lithuanian') && !salida.includes('English sentence') && !salida.includes('Šis'));
+  assert.ok(!/falta de traducción/.test(salida));
+  assert.ok(!salida.includes('lit') && !salida.includes('Lithuanian') && !salida.includes('English') && !salida.includes('Šis'));
 });
 
-// ---------- Informe (18c.2.3) ----------
+// ---------- Informe (18d.1.2) ----------
 
-test('560. informe: los 5 puntos y la regla de parada', () => {
+test('592. informe: campos de 18d.1.2 con valores exactos en un banco de prueba, sin parada ni textos', () => {
+  const frag = (id, alfabeto, rango, grafemas, en, es, fase = 3, n = 1) => ({
+    id,
+    alfabeto,
+    rango,
+    grafemas,
+    fase,
+    texto: 'x'.repeat(grafemas),
+    u: 'tatoeba',
+    art: 1,
+    frases: Array.from({ length: n }, (_, k) => ({ id: Number(id) * 10 + k, autor: 'a', cc0: false, texto: 'x' })),
+    traducciones: { en, es }
+  });
+  const T = [['x', 1, 'a', 0, null]];
+  const lista = (alfabeto) => [
+    frag('1', alfabeto, 0, 80, T, T, 2),
+    frag('2', alfabeto, 3, 120, T, null),
+    frag('3', alfabeto, 4, 150, null, null),
+    frag('4', alfabeto, 0, 200, T, T, 1, 4)
+  ];
   const idioma = (grupo, alfabeto, dificultad, extra = {}) => ({
     grupo,
     alfabeto,
@@ -359,28 +428,76 @@ test('560. informe: los 5 puntos y la regla de parada', () => {
     nombre: { en: 'A', es: 'B' },
     familia: null,
     frases: 100,
-    frases_traducibles: 80,
-    frases_cadena: 20,
+    frases_traducibles: 50,
+    frases_cadena: 10,
+    frases_parciales: 20,
     fragmentos_largos: 1,
-    fragmentos: [{ id: '1', alfabeto, grafemas: 120, texto: 'x'.repeat(120), frases: [{ id: 1, autor: 'a', cc0: false, texto: 'x' }], u: 'tatoeba', art: 1 }],
+    fragmentos_ficha: 2,
+    fragmentos: lista(alfabeto),
     corpus: [{ alfabeto, parrafos: ['x'] }],
     ...extra
   });
-  const poco = { version: 1, fuente_textos: 'tatoeba', traducciones: {}, idiomas: { aaa: idioma('g1', 'Latn', 'facil'), bbb: idioma('g2', 'Cyrl', 'media'), ccc: idioma('g3', 'Arab', 'dificil'), ddd: idioma('g4', 'Latn', 'media', { elegible: false, motivos: [MOTIVOS.sin_traduccion] }) }, usos: [] };
-  const informe = informeTraducciones(poco, { semillas: 2, dias: 60 });
-  assert.equal(informe.idiomas.leidos, 4);
-  assert.equal(informe.idiomas.elegibles, 3);
-  assert.equal(informe.grupos.total, 3);
-  assert.deepEqual(informe.grupos.porDificultad, { facil: 1, media: 1, dificil: 1 });
-  assert.deepEqual(informe.alfabetos.elegibles.sort(), ['Arab', 'Cyrl', 'Latn']);
-  assert.equal(informe.idiomas.perdidos, 1);
-  assert.equal(informe.traducibles.total, 320);
-  assert.equal(informe.traducibles.cadena, 80);
-  assert.equal(informe.margen.contra180, 3 - 180);
-  assert.equal(informe.margen.contra225, 3 - 225);
-  assert.equal(informe.parada, true, 'menos de 180 grupos: parar');
-  assert.equal(informe.simulacion.length, 2);
-  const texto = lineasInforme(informe).join('\n');
-  assert.ok(texto.includes('PARADA'));
-  assert.ok(!texto.includes('aaa'), 'sin nombres de idiomas');
+  const N = 70;
+  const banco = { version: 1, fuente_textos: 'tatoeba', traducciones: {}, idiomas: Object.fromEntries(Array.from({ length: N }, (_, k) => [`${String.fromCharCode(97 + (k % 26))}${String.fromCharCode(97 + Math.floor(k / 26))}x`, idioma(`g${k}`, ['Latn', 'Cyrl', 'Arab'][k % 3], ['facil', 'media', 'media', 'dificil'][k % 4])])), usos: [] };
+  const i = informeTraducciones(banco, { semillas: 2, dias: 50 });
+  assert.equal('parada' in i, false);
+  assert.deepEqual([i.idiomas.leidos, i.idiomas.elegibles, i.grupos.total], [N, N, N]);
+  assert.deepEqual(i.frases, { utilizables: 100 * N, completas: 50 * N, directas: 40 * N, cadena: 10 * N, parciales: 20 * N, sin: 30 * N });
+  assert.deepEqual(i.fragmentos.porRango, [2 * N, 0, 0, N, N]);
+  assert.deepEqual(i.fragmentos.porFase, [N, N, 2 * N, 0]);
+  assert.equal(i.fragmentos.de4o5, N);
+  assert.deepEqual([i.fragmentos.largos, i.fragmentos.ficha, i.fragmentos.idiomasSinTraducido], [N, 2 * N, 0]);
+  assert.equal(i.margen.contra180, N - 180);
+  assert.equal(i.simulacion.length, 2);
+  const s = i.simulacion[0];
+  assert.equal(Math.round(s.pctAmbas + s.pctSoloEn + s.pctSoloEs + s.pctNinguna), 100);
+  assert.ok(s.pctAmbas > 0 && s.pctCortos > 0 && s.medianaGrafemas >= 80);
+  assert.equal(Math.round(s.pctRango.reduce((a, b) => a + b, 0)), 100);
+  assert.ok(i.inventados.pctCortos >= 0 && i.inventados.medianaGrafemas > 0);
+  assert.ok(i.avisos.length >= 1, 'margen negativo: aviso, no parada');
+  const texto = lineasInforme(i).join('\n');
+  assert.ok(!/aaa|bbb|ccc|PARADA|Lang/.test(texto));
+});
+
+// ---------- Elección del fragmento (18d.2.2) ----------
+
+test('590. elección: la rotación manda, después el rango, el nivel y el azar', async () => {
+  const { elegirReal } = await import('../herramientas/mensajes-seleccion.mjs');
+  const { azarDe } = await import('../herramientas/mensajes-azar.mjs');
+  const fr = (id, rango, art = 1) => ({ id, u: 'tatoeba', art, rango, alfabeto: 'Latn' });
+  const banco = (fragmentos) => ({ idiomas: { lit: { elegible: true, dificultad: 'facil', grupo: 'g', fragmentos } } });
+  const elegir = (fragmentos, usos = [], semilla = 's') => elegirReal(banco(fragmentos), 'facil', { usos, n: 100, ocupados: new Set(), azar: azarDe(semilla) }).fragmento.id;
+  assert.equal(elegir([fr('a', 4), fr('b', 1), fr('c', 3)]), 'b');
+  // Con el de rango 1 usado una vez y los otros sin usar: el de rango 3 (la rotación manda).
+  assert.equal(elegir([fr('a', 4), fr('b', 1), fr('c', 3)], [{ n: 1, t: 0, grupo: 'x', fragmento: 'b' }]), 'c');
+  // A igual rango, el de mejor nivel.
+  assert.equal(elegir([fr('a', 1, 3), fr('b', 1, 1), fr('c', 1, 2)]), 'b');
+  // A igual rango y nivel, el azar determinista.
+  const f = [fr('a', 1), fr('b', 1), fr('c', 1)];
+  assert.equal(elegir(f, [], 'x'), elegir(f, [], 'x'));
+  assert.ok(new Set(['p', 'q', 'r', 's', 't', 'u', 'v', 'w'].map((x) => elegir(f, [], x))).size > 1);
+});
+
+test('591. inventados: la longitud objetivo sale de los fragmentos de rango <= 3 si hay 20 o más en el alfabeto', async () => {
+  const { crearGenerador } = await import('../herramientas/mensajes-inventar.mjs');
+  const mk = (rangos) => ({
+    version: 1,
+    fuente_textos: 'tatoeba',
+    idiomas: {
+      lit: {
+        elegible: true,
+        grupo: 'g',
+        dificultad: 'facil',
+        nombre: { en: 'A', es: 'B' },
+        familia: null,
+        corpus: [{ alfabeto: 'Latn', parrafos: ['Este es un texto de prueba muy sencillo.'] }],
+        fragmentos: rangos.map((r, k) => ({ id: String(k), alfabeto: 'Latn', rango: r, grafemas: r === 4 ? 240 : 70 }))
+      }
+    }
+  });
+  const { longitudesInventados } = await import('../herramientas/mensajes-informe.mjs');
+  const rep = (r, n) => Array(n).fill(r);
+  assert.equal(Math.round(longitudesInventados(mk([...rep(0, 25), ...rep(4, 5)])).pctCortos), 100, '25 de rango <= 3: solo esos');
+  assert.equal(Math.round(longitudesInventados(mk([...rep(0, 5), ...rep(4, 20)])).pctCortos), 20, 'menos de 20: todos');
+  assert.deepEqual(crearGenerador(mk([0, 4])).alfabetos(), ['Latn']);
 });

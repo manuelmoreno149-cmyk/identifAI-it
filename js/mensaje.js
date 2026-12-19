@@ -8,6 +8,8 @@ export const DISTANCIA_CERO_KM = 4000;
 export const PUNTOS_MAX = 1000;
 export const MENSAJE_TEXTO_BLOQUE = 1536;
 export const MENSAJE_FICHA_BLOQUE = 1024;
+export const MENSAJE_TEXTO_MIN_GRAFEMAS = 60;
+export const MENSAJE_TEXTO_MAX_GRAFEMAS = 250;
 export const ID_FUENTE = /^[a-z0-9]{10}$/;
 
 const RAD = Math.PI / 180;
@@ -191,7 +193,7 @@ export function textoMensajeValido(texto) {
   if (typeof texto !== 'string' || texto !== texto.normalize('NFC')) return false;
   if (/[\n\r\u000b\u000c\u0085\u2028\u2029]/.test(texto) || bytesDe(texto).length > TEXTO_MAX_BYTES) return false;
   const n = contarGrafemas(texto);
-  return n >= 100 && n <= 250;
+  return n >= MENSAJE_TEXTO_MIN_GRAFEMAS && n <= MENSAJE_TEXTO_MAX_GRAFEMAS;
 }
 
 const nombresValidos = (x, max) =>
@@ -216,7 +218,7 @@ export function fichaMensajeValida(f) {
     if (typeof f.i !== 'string' || !ISO3.test(f.i) || !nombresValidos(f.l, 60)) return false;
     if (f.v === 1) {
       if (typeof f.u !== 'string' || !ID_UDHR.test(f.u) || !Number.isInteger(f.art) || f.art < 1 || f.art > 30) return false;
-    } else if (!Array.isArray(f.s) || f.s.length < 1 || f.s.length > 3 || !f.s.every(fraseValida) || !sinRepetidos(f.s.map((s) => s[0]))) return false;
+    } else if (!Array.isArray(f.s) || f.s.length < 1 || f.s.length > 5 || !f.s.every(fraseValida) || !sinRepetidos(f.s.map((s) => s[0]))) return false;
     if (f.x !== null || f.m !== null || f.p.length + f.c.length < 1) return false;
   } else if (f.t === 1) {
     if (f.i !== null || (f.v === 1 ? f.u !== null || f.art !== null : f.s !== null) || f.l !== null || f.p.length !== 0 || f.c.length !== 0) return false;

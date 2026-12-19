@@ -9,6 +9,11 @@ import { ESCRITURAS, FIN_COMPLETO, FIN_CORTADO, INICIO_MALO, minusculaInicial, p
 import { semillaDe } from './mensajes-azar.mjs';
 
 export const MIN_FRASES = 20;
+export const FRAGMENTO_MIN = 100;
+export const FRAGMENTO_MAX = 250;
+export const FRASES_MAX = 3;
+export const TRADUCIBLE_MIN = 60;
+export const TRADUCIBLE_FRASES_MAX = 5;
 export const MAX_FRAGMENTOS = 150; // por idioma
 export const MAX_CORPUS = 2000; // frases por idioma y alfabeto para el modelo de n-gramas
 export const NIVEL_NATIVO = 5;
@@ -248,73 +253,101 @@ export const unirFrases = (frases, alfabeto) => frases.map((f) => f.texto).join(
 // Orden barajado pero estable.
 const orden = (a, b) => a.h - b.h || a.id - b.id;
 
-// Fragmentos de 100 a 250 grafemas: frases largas sueltas o grupos de 2 o 3 del mismo autor (y, si con eso no salen
-// MIN_FRASES, también de autores distintos). Ninguna frase entra en dos fragmentos. Por niveles: primero los mejores.
-// `traducir(grupo)` (opcional, 18c.2.1) devuelve la traducción del grupo ({en, es}) o null si no se puede (el grupo no sale y
-// sus frases quedan libres para otro).
-export function fragmentosDeFrases(frases, max = MAX_FRAGMENTOS, { traducir = null } = {}) {
+// Fragmentos en tres fases (18d.3.3). Ninguna frase entra en dos fragmentos. Por niveles: primero los mejores.
+//  1. Traducibles completos (frases con `esCompleta`; traducción con `traducir`, que debe dar todas las lenguas aplicables): 1a de
+//     100 a 250 grafemas y hasta 5 frases; 1b (rescate) de 60 a 99 grafemas.
+//  2. El resto, de 100 a 250 grafemas y hasta 3 frases del mismo autor y nivel, con la traducción que tenga cada lengua
+//     (`traducirPorLengua`, nunca descarta por la traducción).
+//  3. Si hay menos de MIN_FRASES, grupos de autores distintos con las reglas de la fase 2.
+// `cabeFicha(grupo)` dice si la ficha del grupo cabe en su bloque. Cada fragmento lleva `fase` (1 a 4 según 1a, 1b, 2 y 3).
+export function fragmentosDeFrases(frases, max = MAX_FRAGMENTOS, { traducir = null, traducirPorLengua = null, cabeFicha = () => true, contar = () => {} } = {}) {
   const salida = [];
   const usadas = new Set();
-  let fallo = null; // por qué no salió el último grupo: 'traduccion' o null (texto no válido)
+  const vistos = new Set();
   const listas = frases.map((f) => ({ ...f, h: semillaDe(String(f.id)) })).sort((a, b) => a.nivel - b.nivel || orden(a, b));
   const largo = (f) => (f.g ??= contarGrafemas(f.texto));
-  const emitir = (grupo) => {
+  const grafemas = (grupo) => (grupo.length === 1 ? largo(grupo[0]) : contarGrafemas(unirFrases(grupo, grupo[0].alfabeto)));
+  const completa = (f) => Boolean(f.cand) && Object.values(f.cand).every((c) => c === null || c.length > 0);
+  // Intenta emitir un grupo; devuelve null si sale o el motivo por el que no ('texto', 'traduccion', 'ficha').
+  const emitir = (grupo, { fase, minimo, traduccion }) => {
     const alfabeto = grupo[0].alfabeto;
     const texto = unirFrases(grupo, alfabeto);
-    if (!textoMensajeValido(texto)) return false;
-    const traducciones = traducir ? traducir(grupo) : undefined;
-    if (traducciones === null) {
-      fallo = 'traduccion';
-      return false;
+    const n = contarGrafemas(texto);
+    if (n > 250) return 'largo';
+    if (n < minimo || !textoMensajeValido(texto) || vistos.has(texto)) return 'texto';
+    let traducciones;
+    if (traduccion === 'completa') {
+      traducciones = traducir(grupo);
+      if (traducciones === null) return 'traduccion';
+    } else if (traduccion === 'lengua') traducciones = traducirPorLengua(grupo);
+    if (!cabeFicha(grupo)) {
+      contar('ficha', grupo.map((f) => f.id).join('+'));
+      return 'ficha';
     }
-    fallo = null;
     for (const f of grupo) usadas.add(f.id);
+    vistos.add(texto);
     salida.push({
       id: grupo.map((f) => f.id).join('+'),
       u: 'tatoeba',
       art: Math.max(...grupo.map((f) => f.nivel)),
+      fase,
       frases: grupo.map((f) => ({ id: f.id, autor: f.autor, cc0: f.cc0, texto: f.texto })),
       ...(traducciones === undefined ? {} : { traducciones }),
       texto,
-      grafemas: contarGrafemas(texto),
+      grafemas: n,
       alfabeto
     });
-    return true;
+    return null;
   };
-  const sueltas = (nivel) => {
+  const llena = () => salida.length >= max;
+  const sueltas = (nivel, { pool, desde, hasta, fase, traduccion }) => {
     for (const f of listas) {
-      if (salida.length >= max) return;
-      if (f.nivel === nivel && !usadas.has(f.id) && f.texto.length >= 100 && largo(f) >= 100) emitir([f]);
+      if (llena()) return;
+      if (f.nivel !== nivel || usadas.has(f.id) || !pool(f)) continue;
+      const n = largo(f);
+      if (n >= desde && n <= hasta) emitir([f], { fase, minimo: desde, traduccion });
     }
   };
-  // Grupos dentro de cada clave: se toman seguidas en el orden barajado hasta llegar a 100 grafemas (máximo 3).
-  const agrupar = (nivel, clave) => {
+  // Grupos dentro de cada clave: se toman seguidas en el orden barajado hasta llegar al mínimo (máximo `maxFrases`).
+  const agrupar = (nivel, clave, { pool, minimo, maxFrases, fase, traduccion }) => {
     const porClave = new Map();
     for (const f of listas) {
-      if (salida.length >= max) return;
-      if (f.nivel !== nivel || usadas.has(f.id)) continue;
+      if (llena()) return;
+      if (f.nivel !== nivel || usadas.has(f.id) || !pool(f)) continue;
       const k = clave(f);
       const grupo = porClave.get(k) ?? [];
       grupo.push(f);
-      const total = grupo.reduce((s, x) => s + largo(x), 0);
-      if (total >= 100 && grupo.length >= 2) {
-        if (!emitir(grupo)) {
-          // Sin traducción posible se descarta la frase de traducción más pesada (si no, una sola frase impediría todos los grupos de su clave).
-          if (fallo === 'traduccion') grupo.splice(grupo.reduce((m, x, k) => ((x.peso ?? 0) >= (grupo[m].peso ?? 0) ? k : m), 0), 1);
-          else grupo.pop();
-        } else grupo.length = 0;
-      } else if (grupo.length === 3) {
+      porClave.set(k, grupo);
+      if (grupo.length >= 2 && grafemas(grupo) >= minimo) {
+        const fallo = emitir(grupo, { fase, minimo, traduccion });
+        if (fallo === null) grupo.length = 0;
+        else if (fallo === 'traduccion') grupo.splice(grupo.reduce((m, x, i) => ((x.peso ?? 0) >= (grupo[m].peso ?? 0) ? i : m), 0), 1);
+        else grupo.pop();
+      } else if (grupo.length === maxFrases) {
         grupo.splice(grupo.indexOf(grupo.reduce((a, b) => (largo(a) <= largo(b) ? a : b))), 1);
       }
-      porClave.set(k, grupo);
     }
   };
   const niveles = [...new Set(listas.map((f) => f.nivel))].sort();
-  for (const nivel of niveles) {
-    sueltas(nivel);
-    agrupar(nivel, (f) => `${f.autor}|${f.alfabeto}`);
+  const autorYAlfabeto = (f) => `${f.autor}|${f.alfabeto}`;
+  if (traducir) {
+    const pool = (f) => completa(f);
+    for (const nivel of niveles) {
+      sueltas(nivel, { pool, desde: FRAGMENTO_MIN, hasta: FRAGMENTO_MAX, fase: 1, traduccion: 'completa' });
+      agrupar(nivel, autorYAlfabeto, { pool, minimo: FRAGMENTO_MIN, maxFrases: TRADUCIBLE_FRASES_MAX, fase: 1, traduccion: 'completa' });
+    }
+    for (const nivel of niveles) {
+      sueltas(nivel, { pool, desde: TRADUCIBLE_MIN, hasta: FRAGMENTO_MIN - 1, fase: 2, traduccion: 'completa' });
+      agrupar(nivel, autorYAlfabeto, { pool, minimo: TRADUCIBLE_MIN, maxFrases: TRADUCIBLE_FRASES_MAX, fase: 2, traduccion: 'completa' });
+    }
   }
-  if (salida.length < MIN_FRASES) for (const nivel of niveles) agrupar(nivel, (f) => f.alfabeto);
+  const resto = traducirPorLengua ? 'lengua' : null;
+  const siempre = () => true;
+  for (const nivel of niveles) {
+    sueltas(nivel, { pool: siempre, desde: FRAGMENTO_MIN, hasta: FRAGMENTO_MAX, fase: 3, traduccion: resto });
+    agrupar(nivel, autorYAlfabeto, { pool: siempre, minimo: FRAGMENTO_MIN, maxFrases: FRASES_MAX, fase: 3, traduccion: resto });
+  }
+  if (salida.length < MIN_FRASES) for (const nivel of niveles) agrupar(nivel, (f) => f.alfabeto, { pool: siempre, minimo: FRAGMENTO_MIN, maxFrases: FRASES_MAX, fase: 4, traduccion: resto });
   return salida;
 }
 

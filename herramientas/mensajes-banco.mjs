@@ -6,8 +6,8 @@ import { extraerArticulos, UMBRAL_STAGE, limpiarTexto } from './mensajes-fuentes
 import { FUENTES_NOTO } from './mensajes-fuentes-noto.mjs';
 import { paisesDe, porcentaje } from './mensajes-zonas.mjs';
 import { nombresQueDelatan } from './mensajes-nombres.mjs';
-import { delatores, frasesUtiles, fragmentosDeFrases, corpusDeFrases, MIN_FRASES, MAX_FRAGMENTOS } from './mensajes-tatoeba.mjs';
-import { PIVOTES, MAX_SALTOS, TRADUCCION_MAX_GRAFEMAS, traducirFrases, traducirGrupo, tieneCadena } from './mensajes-traduccion.mjs';
+import { delatores, frasesUtiles, fragmentosDeFrases, corpusDeFrases, MIN_FRASES, MAX_FRAGMENTOS, TRADUCIBLE_MIN, TRADUCIBLE_FRASES_MAX } from './mensajes-tatoeba.mjs';
+import { PIVOTES, MAX_SALTOS, TRADUCCION_MAX_GRAFEMAS, traducirFrases, traducirGrupo, traducirGrupoPorLengua, esCompleta, esParcial, tieneCadena, rangoTraduccion } from './mensajes-traduccion.mjs';
 import { ESCRITURAS, FIN_COMPLETO, FIN_CORTADO, INICIO_MALO, minusculaInicial } from './mensajes-texto.mjs';
 
 export { FIN_COMPLETO, FIN_CORTADO };
@@ -274,8 +274,7 @@ export const MOTIVOS = Object.freeze({
   construida: 'lengua construida',
   excluido: 'excluido en ajustes.json',
   frases: `menos de ${MIN_FRASES} frases utilizables`,
-  antigua: 'lengua antigua o clásica',
-  sin_traduccion: `menos de ${MIN_FRASES} frases con traducción al inglés y al español, o menos de ${MIN_FRAGMENTOS} fragmentos traducidos`
+  antigua: 'lengua antigua o clásica'
 });
 
 // Lenguas construidas y antiguas o clásicas que Tatoeba tiene y que no se hablan hoy como lengua materna en un lugar.
@@ -465,38 +464,57 @@ export function construirBancoTatoeba({ codigos, leerFrases, traduccion, territo
           cubre: (alfabeto, texto) => Boolean(FUENTES_NOTO[alfabeto]) && fuentes.cubre(alfabeto, texto)
         })
       : [];
-    // Solo entran frases con traducción al inglés y al español (18c.2.1): el filtro va antes de agrupar.
-    const traducibles = utiles.length < MIN_FRASES ? [] : traducirFrases(utiles, iso, traduccion);
+    // La traducción es opcional (18d): con ella se prefieren los fragmentos traducibles; sin ella, los de siempre.
+    const traducida = utiles.length >= MIN_FRASES;
+    if (traducida) traducirFrases(utiles, iso, traduccion);
     const largos = new Set();
-    const fragmentos = fragmentosDeFrases(traducibles, MAX_FRAGMENTOS, { traducir: (g) => traducirGrupo(g, { largo: (k) => largos.add(k) }) });
+    const fichas = new Set();
+    const largo = (k) => largos.add(k);
+    const cabeFicha = (grupo) =>
+      Buffer.byteLength(JSON.stringify({ v: 2, t: 0, i: iso, s: grupo.map((f) => [f.id, f.autor, f.cc0 ? 1 : 0]), l: base.nombre, a: grupo[0].alfabeto, p: base.paises, c: base.circulos, x: null, m: null })) <= 1022;
+    const crudos = fragmentosDeFrases(utiles, MAX_FRAGMENTOS, {
+      traducir: traducida ? (g) => traducirGrupo(g, { largo }) : null,
+      traducirPorLengua: traducida ? (g) => traducirGrupoPorLengua(g, { largo }) : null,
+      cabeFicha,
+      contar: (tipo, id) => tipo === 'ficha' && fichas.add(id)
+    });
+    const fragmentos = crudos.map((f) => {
+      const traducciones = f.traducciones ?? { en: null, es: null };
+      return { ...f, traducciones, rango: rangoTraduccion(traducciones, iso) };
+    });
     const motivos = [];
     if (utiles.length < MIN_FRASES) motivos.push(MOTIVOS.frases);
-    else if (traducibles.length < MIN_FRASES || fragmentos.length < MIN_FRAGMENTOS) {
-      // Sin traducción solo si, sin exigirla, tendría fragmentos suficientes: si no, el motivo es el de siempre.
-      motivos.push(fragmentosDeFrases(utiles).length < MIN_FRAGMENTOS ? MOTIVOS.fragmentos : MOTIVOS.sin_traduccion);
-    }
-    const alfabeto = mayoritario(fragmentos) ?? mayoritario(traducibles) ?? mayoritario(utiles) ?? 'Latn';
+    else if (fragmentos.length < MIN_FRAGMENTOS) motivos.push(MOTIVOS.fragmentos);
+    const alfabeto = mayoritario(fragmentos) ?? mayoritario(utiles) ?? 'Latn';
+    const completas = traducida ? utiles.filter(esCompleta) : [];
+    const porRango = [0, 1, 2, 3, 4].map((r) => fragmentos.filter((f) => f.rango === r).length);
     idiomas[iso] = entrada(iso, base, {
       alfabeto,
       motivos,
       extra: {
         frases: utiles.length,
-        frases_traducibles: traducibles.length,
-        frases_cadena: traducibles.filter(tieneCadena).length,
+        frases_traducibles: completas.length,
+        frases_cadena: completas.filter(tieneCadena).length,
+        frases_parciales: traducida ? utiles.filter(esParcial).length : 0,
         fragmentos_largos: largos.size,
+        fragmentos_ficha: fichas.size,
+        fragmentos_por_rango: porRango,
         fragmentos,
         corpus: motivos.length ? [] : corpusDeFrases(utiles),
         delata: motivos.length ? [] : nombresDelatores
       }
     });
-    for (const f of traducibles) delete f.cand;
+    for (const f of utiles) {
+      delete f.cand;
+      delete f.peso;
+    }
   }
   return {
     version: 1,
     creado: fecha,
     manifiesto,
     fuente_textos: 'tatoeba',
-    traducciones: { pivotes: [...PIVOTES], max_saltos: MAX_SALTOS, max_grafemas: TRADUCCION_MAX_GRAFEMAS },
+    traducciones: { pivotes: [...PIVOTES], max_saltos: MAX_SALTOS, max_grafemas: TRADUCCION_MAX_GRAFEMAS, min_traducible: TRADUCIBLE_MIN, frases_traducible: TRADUCIBLE_FRASES_MAX },
     descartes,
     idiomas,
     usos: anterior?.usos ?? []
@@ -514,19 +532,21 @@ export function gruposPorDificultad(banco) {
 const contar = (lista) => lista.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map());
 const enLinea = (mapa) => [...mapa].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(', ');
 
-// Resumen de las traducciones (18c.2.3): solo recuentos.
+// Resumen de las traducciones (18d.1.2): solo recuentos.
 export function resumenTraducciones(banco, nGrupos) {
   if (!banco.traducciones) return [];
   const todos = Object.values(banco.idiomas);
   const suma = (campo) => todos.reduce((n, i) => n + (i[campo] ?? 0), 0);
-  const traducibles = suma('frases_traducibles');
+  const completas = suma('frases_traducibles');
   const cadena = suma('frases_cadena');
-  const perdidos = todos.filter((i) => i.motivos.length === 1 && i.motivos[0] === MOTIVOS.sin_traduccion).length;
+  const utilizables = suma('frases');
+  const parciales = suma('frases_parciales');
   const q = (d) => `${(Math.min(1, gruposPorDificultad(banco)[d].size / VENTANA) * 100).toFixed(0)} %`;
+  const signo = (n) => (n >= 0 ? '+' : '') + n;
   return [
-    `Frases traducibles: ${traducibles} (directas en las dos lenguas ${traducibles - cadena}, con alguna cadena ${cadena}); fragmentos descartados por largos: ${suma('fragmentos_largos')}.`,
-    `Idiomas que dejan de ser elegibles por falta de traducción: ${perdidos}.`,
-    `Margen de la ventana de ${VENTANA}: ${nGrupos} grupos elegibles; frente a ${VENTANA * 4}: ${nGrupos - VENTANA * 4 >= 0 ? '+' : ''}${nGrupos - VENTANA * 4}; frente a ${VENTANA * 5} (peor caso): ${nGrupos - VENTANA * 5 >= 0 ? '+' : ''}${nGrupos - VENTANA * 5}. Días con hueco F: ${q('facil')}, con hueco D: ${q('dificil')}.`
+    `Frases utilizables ${utilizables}: completas ${completas} (directas en todas las lenguas aplicables ${completas - cadena}, con alguna cadena ${cadena}), con traducción en una sola lengua ${parciales}, sin ninguna ${utilizables - completas - parciales}.`,
+    `Fragmentos descartados por largos: ${suma('fragmentos_largos')}; no producidos por la ficha: ${suma('fragmentos_ficha')}.`,
+    `Margen de la ventana de ${VENTANA}: ${nGrupos} grupos elegibles; frente a ${VENTANA * 4}: ${signo(nGrupos - VENTANA * 4)}; frente a ${VENTANA * 5} (peor caso): ${signo(nGrupos - VENTANA * 5)}. Días con hueco F: ${q('facil')}, con hueco D: ${q('dificil')}.`
   ];
 }
 

@@ -245,7 +245,8 @@ test('banco con Tatoeba: mínimo de frases, lenguas antiguas y ficha con ids y a
   const f = lit.fragmentos[0];
   const ficha = { v: 2, t: 0, i: 'lit', s: f.frases.map((x) => [x.id, x.autor, 0]), l: lit.nombre, a: 'Latn', p: lit.paises, c: lit.circulos, x: null, m: null };
   assert.equal(fichaMensajeValida(ficha), true);
-  for (const s of [null, [], [[1, 'ana']], [[0, 'ana', 0]], [[1, 'a b', 0]], [[1, 'ana', 2]], [[1, 'ana', 0], [1, 'ana', 0]], [1, 2, 3, 4].map((id) => [id, 'ana', 0])]) {
+  for (const s of [null, [], [[1, 'ana']], [[0, 'ana', 0]], [[1, 'a b', 0]], [[1, 'ana', 2]], [[1, 'ana', 0], [1, 'ana', 0]], [1, 2, 3, 4, 5, 6].map((id) => [id, 'ana', 0])]) {
+    assert.equal(fichaMensajeValida({ ...ficha, s: [1, 2, 3, 4, 5].map((id) => [id, 'ana', 0]) }), true, 'cinco frases valen');
     assert.equal(fichaMensajeValida({ ...ficha, s }), false, JSON.stringify(s));
   }
   assert.equal(fichaMensajeValida({ ...ficha, v: 1 }), false);

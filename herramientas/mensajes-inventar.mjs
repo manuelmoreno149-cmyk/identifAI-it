@@ -192,7 +192,12 @@ export function crearGenerador(banco, fuentes = { cubre: () => true }) {
     }
     return indices.get(alfabeto);
   };
-  const longitudes = (alfabeto) => porAlfabeto.get(alfabeto).flatMap(([, i]) => i.fragmentos.filter((f) => f.alfabeto === alfabeto).map((f) => f.grafemas));
+  // Longitud objetivo (18d.3.5): de los fragmentos que la selección favorece (rango de traducción <= 3) si el alfabeto tiene al menos 20; si no, de todos.
+  const longitudes = (alfabeto) => {
+    const todos = porAlfabeto.get(alfabeto).flatMap(([, i]) => i.fragmentos.filter((f) => f.alfabeto === alfabeto));
+    const con = todos.filter((f) => (f.rango ?? 4) <= 3);
+    return (con.length >= 20 ? con : todos).map((f) => f.grafemas);
+  };
   const cacheLongitudes = new Map();
   // Los inventados tampoco nombran el idioma ni los países de ninguno de los idiomas de su mezcla [D-341].
   const cacheDelata = new Map();

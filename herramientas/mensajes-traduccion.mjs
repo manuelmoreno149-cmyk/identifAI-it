@@ -73,40 +73,31 @@ export function candidatasDe(s, L, T, fuente, enlaces) {
   return cadenas.sort(comparar).slice(0, CANDIDATAS);
 }
 
-// A cada frase útil de la lengua L le pone `cand = {en: [...] | null, es: [...] | null}` (null = su lengua propia) y devuelve
-// las traducibles: con candidata en las dos lenguas de destino. `ids` se calcula de las frases.
+// A cada frase útil de la lengua L le pone `cand = {en, es}` por lengua de destino: null si no es aplicable (su lengua
+// propia), [] si no tiene ninguna candidata o la lista de las mejores (18d.3.2). Devuelve todas las útiles.
 export function traducirFrases(utiles, L, fuente) {
   const ids = new Set(utiles.map((f) => f.id));
   const enlaces = {};
   for (const X of PIVOTES) if (X !== L) enlaces[X] = fuente.enlaces(L, X, ids);
-  const traducibles = [];
   for (const s of utiles) {
     const cand = {};
-    let completa = true;
-    for (const [clave, T] of Object.entries(DESTINOS)) {
-      if (T === L) {
-        cand[clave] = null;
-        continue;
-      }
-      cand[clave] = candidatasDe(s, L, T, fuente, enlaces);
-      if (cand[clave].length === 0) {
-        completa = false;
-        break;
-      }
-    }
-    if (!completa) continue;
+    for (const [clave, T] of Object.entries(DESTINOS)) cand[clave] = T === L ? null : candidatasDe(s, L, T, fuente, enlaces);
     s.cand = cand;
-    s.peso = Object.values(cand).reduce((n, c) => n + (c ? contarGrafemas(c[0].t.texto) : 0), 0);
-    traducibles.push(s);
+    s.peso = Object.values(cand).reduce((n, c) => n + (c?.length ? contarGrafemas(c[0].t.texto) : 0), 0);
   }
-  return traducibles;
+  return utiles;
 }
+
+// Frase completa: candidata en cada lengua aplicable.
+export const esCompleta = (f) => Object.values(f.cand).every((c) => c === null || c.length > 0);
+// Frase parcial: candidata en alguna lengua aplicable pero no en todas.
+export const esParcial = (f) => !esCompleta(f) && Object.values(f.cand).some((c) => c !== null && c.length > 0);
 
 // Formato de una traducción elegida (18c.1.6): [texto, id, autor, cc0, via].
 export const entradaDe = (c) => [c.t.texto, c.t.id, c.t.autor, c.t.cc0 ? 1 : 0, c.via];
 
 // Alguna de las dos lenguas de destino usa una cadena en su mejor candidata.
-export const tieneCadena = (f) => Object.values(f.cand).some((c) => c !== null && c[0].saltos === 2);
+export const tieneCadena = (f) => Object.values(f.cand).some((c) => c?.length > 0 && c[0].saltos === 2);
 
 // Traducción de un grupo de frases (un fragmento): cada frase toma su mejor candidata no usada por otra frase del grupo en
 // la misma lengua. Devuelve {en, es} (listas alineadas con el grupo, null en la lengua propia) o null si no se puede o si
@@ -139,4 +130,53 @@ export function traducirGrupo(grupo, { largo = () => {} } = {}) {
     return null;
   }
   return salida;
+}
+
+// Traducción de un grupo por lengua (fases de resto, 18d.3.2): por cada lengua aplicable, la lista (cada frase su mejor
+// candidata no usada por otra frase del grupo) o null si alguna no tiene candidata libre o si la unida pasa de 400
+// grafemas (entonces `largo(idDelGrupo)`). Si el JSON pasa de 1.534 bytes se anula la lengua de más bytes. Nunca devuelve
+// null entero.
+export function traducirGrupoPorLengua(grupo, { largo = () => {} } = {}) {
+  const salida = {};
+  for (const clave of Object.keys(DESTINOS)) {
+    if (grupo[0].cand[clave] === null) {
+      salida[clave] = null;
+      continue;
+    }
+    const usadas = new Set();
+    const lista = [];
+    let ok = true;
+    for (const f of grupo) {
+      const c = f.cand[clave].find((x) => !usadas.has(x.t.id));
+      if (!c) {
+        ok = false;
+        break;
+      }
+      usadas.add(c.t.id);
+      lista.push(entradaDe(c));
+    }
+    if (ok && contarGrafemas(lista.map((e) => e[0]).join(' ')) > TRADUCCION_MAX_GRAFEMAS) {
+      largo(grupo.map((f) => f.id).join('+'));
+      ok = false;
+    }
+    salida[clave] = ok ? lista : null;
+  }
+  const bytes = () => Buffer.byteLength(JSON.stringify({ v: 1, ...salida }));
+  while (bytes() > TRADUCCION_MAX_BYTES) {
+    const [mayor] = Object.entries(salida).filter(([, l]) => l !== null).sort((a, b) => Buffer.byteLength(JSON.stringify(b[1])) - Buffer.byteLength(JSON.stringify(a[1])));
+    largo(grupo.map((f) => f.id).join('+'));
+    salida[mayor[0]] = null;
+  }
+  return salida;
+}
+
+// Rango de traducción de un fragmento (18d.2.1): 0 (mejor) a 4. `iso` es el idioma del fragmento.
+export function rangoTraduccion(traducciones, iso) {
+  const estado = (l) => (l === null || l === undefined ? 'nula' : l.some((e) => e[4] !== null) ? 'cadena' : 'directa');
+  const aplicables = Object.entries(DESTINOS).filter(([, T]) => T !== iso).map(([clave]) => estado(traducciones?.[clave]));
+  if (aplicables.length === 1) return { directa: 0, cadena: 2, nula: 4 }[aplicables[0]];
+  const n = (e) => aplicables.filter((x) => x === e).length;
+  if (n('nula') === 2) return 4;
+  if (n('nula') === 1) return 3;
+  return n('cadena') === 2 ? 2 : n('cadena') === 1 ? 1 : 0;
 }

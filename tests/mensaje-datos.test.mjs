@@ -101,7 +101,9 @@ test('501 entradas no válidas: TypeError al ofuscar y null al descifrar', () =>
   assert.equal(grafemas(base), 100);
   assert.equal(textoMensajeValido(base), true);
   assert.equal(textoMensajeValido('a'.repeat(250)), true);
-  const malos = ['a'.repeat(99), 'a'.repeat(251), `${base}\n`, `${base}\r`, `${base}\u2028`, `${base}é`.normalize('NFD'), 5, null];
+  assert.equal(textoMensajeValido('a'.repeat(59)), false);
+  assert.equal(textoMensajeValido('a'.repeat(60)), true);
+  const malos = ['a'.repeat(59), 'a'.repeat(251), `${base}\n`, `${base}\r`, `${base}\u2028`, `${base}é`.normalize('NFD'), 5, null];
   for (const texto of malos) {
     assert.equal(textoMensajeValido(texto), false);
     assert.throws(() => ofuscarTextoMensaje({ fuente: 'abcdefghij', texto }, CLAVE, 1, 0), TypeError);

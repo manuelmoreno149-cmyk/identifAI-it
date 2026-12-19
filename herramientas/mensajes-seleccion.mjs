@@ -50,7 +50,7 @@ function ultimoUso(usos, n, simetrico) {
 const usosDeFragmentos = (usos) => usos.reduce((m, u) => (u.fragmento ? m.set(u.fragmento, (m.get(u.fragmento) ?? 0) + 1) : m), new Map());
 
 // Fragmento: traducción al azar; artículo al azar entre los que tienen fragmentos menos usados; fragmento al azar en él.
-// Con Tatoeba, `art` es el nivel del fragmento (1 = original de autor nativo) y manda el mejor entre los menos usados.
+// Con Tatoeba, `art` es el nivel del fragmento (1 = original de autor nativo) y `rango` su traducción (18d.2.2).
 function elegirFragmento(idioma, usados, azar) {
   const traducciones = [...new Set(idioma.fragmentos.map((f) => f.u))].sort();
   const u = elegir(traducciones, azar);
@@ -58,8 +58,19 @@ function elegirFragmento(idioma, usados, azar) {
   const veces = (f) => usados.get(f.id) ?? 0;
   const minimo = Math.min(...propios.map(veces));
   const libres = propios.filter((f) => veces(f) === minimo);
+  if (u === 'tatoeba') {
+    // Rotación primero (los menos usados), después la traducción (rango 0 a 4, 18d.2), el nivel y el azar.
+    const rango = (f) => f.rango ?? 4;
+    const mejorRango = Math.min(...libres.map(rango));
+    const delRango = libres.filter((f) => rango(f) === mejorRango);
+    const art = Math.min(...delRango.map((f) => f.art));
+    return elegir(
+      delRango.filter((f) => f.art === art).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+      azar
+    );
+  }
   const articulos = [...new Set(libres.map((f) => f.art))].sort((a, b) => a - b);
-  const art = u === 'tatoeba' ? articulos[0] : elegir(articulos, azar);
+  const art = elegir(articulos, azar);
   return elegir(
     libres.filter((f) => f.art === art),
     azar
@@ -98,7 +109,8 @@ export function mensajeReal(banco, { iso, fragmento }, hueco, relajado = false) 
     m: null
   };
   if (!fichaMensajeValida(ficha) || !textoMensajeValido(fragmento.texto)) throw new Error(`Datos del banco no válidos en un idioma (${fragmento.id.length} car.); revisa ajustes.json.`);
-  return { t: 0, idioma: iso, grupo: idioma.grupo, dificultad: idioma.dificultad, hueco, relajado, fragmento: fragmento.id, texto: fragmento.texto, ficha };
+  const traduccion = { v: 1, en: fragmento.traducciones?.en ?? null, es: fragmento.traducciones?.es ?? null };
+  return { t: 0, idioma: iso, grupo: idioma.grupo, dificultad: idioma.dificultad, hueco, relajado, fragmento: fragmento.id, texto: fragmento.texto, ficha, traduccion, rango: fragmento.rango ?? 4 };
 }
 
 // Un inventado en un alfabeto al azar (si no sale, se prueba con los demás); null si ninguno puede.
@@ -110,7 +122,7 @@ export function mensajeInventado(banco, generador, { semilla, vetados }) {
     const comun = { l: null, a: alfabeto, p: [], c: [], x: notaInventado(banco, r.mezcla), m: r.mezcla };
     const ficha = banco.fuente_textos === 'tatoeba' ? { v: 2, t: 1, i: null, s: null, ...comun } : { v: 1, t: 1, i: null, u: null, art: null, ...comun };
     if (!fichaMensajeValida(ficha)) continue;
-    return { t: 1, idioma: null, grupo: null, dificultad: null, hueco: 'I', relajado: false, mezcla: r.mezcla, semilla: r.semilla, alfabeto, texto: r.texto, ficha };
+    return { t: 1, idioma: null, grupo: null, dificultad: null, hueco: 'I', relajado: false, mezcla: r.mezcla, semilla: r.semilla, alfabeto, texto: r.texto, ficha, traduccion: { v: 1, en: null, es: null }, rango: null };
   }
   return null;
 }
