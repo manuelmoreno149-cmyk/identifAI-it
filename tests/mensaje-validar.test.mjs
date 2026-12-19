@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { validarMensajes } from '../herramientas/mensajes-validar.mjs';
 import { validar } from '../herramientas/validar.mjs';
-import { ofuscarTextoMensaje, ofuscarFichaMensaje, rutaFuenteMensaje } from '../js/mensaje.js';
+import { ofuscarTextoMensaje, ofuscarFichaMensaje, ofuscarTraduccionMensaje, rutaFuenteMensaje } from '../js/mensaje.js';
 
 const CERO = () => 0;
 const CLAVE = 'AAECAwQF';
@@ -17,11 +17,13 @@ const textoDe = (n, i) => `Mensaje sintetico numero ${n} posicion ${i} de prueba
 const idDe = (n, i) => `z${String(n).padStart(5, '0')}xx${String(i).padStart(2, '0')}`;
 
 // Los dos primeros de cada día son inventados según `inventados`; los reales usan idiomas distintos (k = idioma).
-function mensaje(n, i, { inventado = false, k = (n - 1) * 5 + i, pais = 'LT' } = {}) {
+function mensaje(n, i, { inventado = false, k = (n - 1) * 5 + i, pais = 'LT', texto = null, traduccion = null, frases = false } = {}) {
   const ficha = inventado
     ? { v: 1, t: 1, i: null, u: null, art: null, l: null, a: 'Latn', p: [], c: [], x: { en: `Invented note ${n}-${i}.`, es: `Nota inventada ${n}-${i}.` }, m: [iso(k)] }
-    : { v: 1, t: 0, i: iso(k), u: iso(k), art: 1, l: { en: 'Name', es: 'Nombre' }, a: 'Latn', p: [pais], c: [], x: null, m: null };
-  return { texto: textoDe(n, i), fuente: idDe(n, i), ficha };
+    : frases
+      ? { v: 2, t: 0, i: iso(k), s: [[1000 + k, 'autor_x', 0]], l: { en: 'Name', es: 'Nombre' }, a: 'Latn', p: [pais], c: [], x: null, m: null }
+      : { v: 1, t: 0, i: iso(k), u: iso(k), art: 1, l: { en: 'Name', es: 'Nombre' }, a: 'Latn', p: [pais], c: [], x: null, m: null };
+  return { texto: texto ?? textoDe(n, i), fuente: idDe(n, i), ficha, ...(traduccion ? { traduccion } : {}) };
 }
 
 function raizCon(t, { dias = 2, cambiar = () => ({}), mapa = MAPA, banco = true } = {}) {
@@ -39,11 +41,12 @@ function raizCon(t, { dias = 2, cambiar = () => ({}), mapa = MAPA, banco = true 
     escribe(
       `data/mensajes/${n}.json`,
       JSON.stringify({
-        version: 1,
+        version: 2,
         n,
         clave: CLAVE,
         textos: cinco.map((m, i) => ofuscarTextoMensaje({ fuente: m.fuente, texto: m.texto }, CLAVE, n, i, CERO)),
-        fichas: cinco.map((m, i) => ofuscarFichaMensaje(m.ficha, CLAVE, n, i, CERO))
+        fichas: cinco.map((m, i) => ofuscarFichaMensaje(m.ficha, CLAVE, n, i, CERO)),
+        traducciones: cinco.map((m, i) => ofuscarTraduccionMensaje(m.traduccion ?? { v: 1, en: null, es: null }, CLAVE, n, i, CERO))
       })
     );
     cinco.forEach((m, i) => {
@@ -165,4 +168,25 @@ test('513 validar incluye las comprobaciones de Mensaje interceptado', async (t)
   const r = await validar({ raiz, git: false, lanzamientoMensaje: '2999-01-01' });
   assert.ok(r.errores.some((e) => /n\.º 1: tiene 3 inventados/.test(e)));
   assert.ok(r.informe.includes('Días de Mensaje interceptado: 2.'));
+});
+
+test('599 un real de menos de 100 grafemas necesita traducción completa; el resto no', (t) => {
+  const corto = 'Ochenta grafemas de texto sintetico para comprobar la regla de la traduccion ok.';
+  assert.ok(corto.length >= 60 && corto.length < 100);
+  const largo = `${corto} ${corto}`;
+  const tr = (n) => ({ v: 1, en: [['Some words in English.', 5000 + n, 'autor_en', 0, null]], es: [['Unas palabras en espanol.', 6000 + n, 'autor_es', 0, null]] });
+  const caso = (opciones) => raizCon(t, { dias: 1, cambiar: (n, i) => (i === 0 ? { frases: true, ...opciones(n, i) } : { inventado: i === 4 }) });
+  // Sin traducción: error.
+  unError(correr(caso(() => ({ texto: corto })).raiz), /posición 1: texto de menos de 100 grafemas sin traducción completa/);
+  // Solo una lengua: error.
+  unError(correr(caso((n) => ({ texto: corto, traduccion: { ...tr(n), es: null } })).raiz), /sin traducción completa/);
+  // Legible en las dos: sin error.
+  assert.deepEqual(correr(caso((n) => ({ texto: corto, traduccion: tr(n) })).raiz).errores, []);
+  // Largo sin traducción: sin error.
+  assert.deepEqual(correr(caso(() => ({ texto: largo })).raiz).errores, []);
+  // Inventado corto: sin error.
+  const inv = raizCon(t, { dias: 1, cambiar: (n, i) => (i === 4 ? { inventado: true, texto: corto } : {}) });
+  assert.deepEqual(correr(inv.raiz).errores, []);
+  // Traducción con el id de una frase de la ficha: no corresponde.
+  unError(correr(caso((n) => ({ texto: largo, traduccion: { ...tr(n), en: tr(n).en.map((e) => [e[0], 1000, ...e.slice(2)]) } })).raiz), /no corresponde a su ficha/);
 });

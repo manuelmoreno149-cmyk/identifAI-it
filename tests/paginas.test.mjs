@@ -1025,4 +1025,20 @@ function paginasPrueba() {
   assert.match(analizarContenido(conDesc, 'x.html', true).meta.descripcion, /^Otra descripcion distinta/);
   assert.equal(analizarContenido(conDesc, 'x.html', true).meta.descripcion_mensaje, undefined);
   assert.equal(analizarContenido(conDesc.replace(/descripcion_mensaje: .*/, 'descripcion_mensaje: corta'), 'x.html', false).errores.length, 1);
+  // 568: sin-mensaje es el reverso de solo-mensaje; titulo_mensaje y h1_mensaje sustituyen a titulo y h1 solo con lanzamiento.
+  const sinM = cabecera + '<p>a</p>\n<!-- sin-mensaje -->\n<p>b</p>\n<!-- /sin-mensaje -->\n<p>c</p>';
+  assert.deepEqual(analizarContenido(sinM, 'x.html', false).errores, []);
+  assert.ok(analizarContenido(sinM, 'x.html', false).cuerpo.includes('<p>b</p>'));
+  assert.ok(!analizarContenido(sinM, 'x.html', true).cuerpo.includes('<p>b</p>'));
+  assert.ok(!/sin-mensaje/.test(analizarContenido(sinM, 'x.html', false).cuerpo));
+  for (const malo of ['<!-- sin-mensaje -->\n<!-- solo-mensaje -->\n<!-- /solo-mensaje -->\n<!-- /sin-mensaje -->', '<!-- sin-mensaje -->\n<p>a</p>', '<!-- /sin-mensaje -->', '<!-- sin-mensaje -->\n<p>a</p>\n<!-- /solo-mensaje -->']) {
+    const r = analizarContenido(cabecera + malo, 'x.html', true);
+    assert.equal(r.errores.length, 1, malo);
+    assert.match(r.errores[0], /mensaje/);
+  }
+  const conTit = ok.replace('titulo: Titulo', 'titulo: Titulo\ntitulo_mensaje: Titulo nuevo').replace('h1: Uno', 'h1: Uno\nh1_mensaje: Uno nuevo');
+  assert.deepEqual([analizarContenido(conTit, 'x.html', false).meta.titulo, analizarContenido(conTit, 'x.html', false).meta.h1], ['Titulo', 'Uno']);
+  assert.deepEqual([analizarContenido(conTit, 'x.html', true).meta.titulo, analizarContenido(conTit, 'x.html', true).meta.h1], ['Titulo nuevo', 'Uno nuevo']);
+  assert.equal(analizarContenido(conTit, 'x.html', true).meta.titulo_mensaje, undefined);
+  assert.equal(analizarContenido(ok.replace('h1: Uno', 'h1: Uno\nh1_mensaje:'), 'x.html', false).errores.length, 1);
 }

@@ -10,7 +10,7 @@ import { ejecutar, rutas } from '../herramientas/mensajes.mjs';
 import { LISTA_REVISION_MENSAJES, escapar } from '../herramientas/mensajes-revision.mjs';
 import { CAMBIADA } from '../herramientas/mensajes-propuesta.mjs';
 import { azarDe } from '../herramientas/mensajes-azar.mjs';
-import { desofuscarTextoMensaje, desofuscarFichaMensaje, validarDiaMensajes, validarMapa } from '../js/mensaje.js';
+import { desofuscarTextoMensaje, desofuscarFichaMensaje, desofuscarTraduccionMensaje, traduccionCorresponde, validarDiaMensajes, validarMapa } from '../js/mensaje.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FUENTE = fs.readFileSync(path.join(REPO, 'fonts', 'special-elite-400.woff2'));
@@ -51,7 +51,11 @@ function bancoDePrueba() {
       corpus: [{ u: iso, alfabeto: 'Latn', parrafos }],
       fragmentos: [0, 1, 2, 3].map((j) => {
         const texto = parrafos.slice(j * 2, j * 2 + 2).join(' ').slice(0, 150).replace(/ [^ ]*$/, '').replace(/\.?$/, '.');
-        return { id: `${iso}-${j}`, u: iso, art: 1 + (j % 3), alfabeto: 'Latn', texto, grafemas: texto.length };
+        const base = 3000000 + k * 10 + j;
+        const en = [[`Translation ${base}.`, base + 5000000, 'autor_en', 0, null]];
+        const es = [[`Traduccion ${base}.`, base + 6000000, 'autor_es', 1, ['eng', base + 5000000]]];
+        const traducciones = [{ en, es }, { en, es: null }, { en: null, es: null }, { en: null, es: null }][j];
+        return { id: `${iso}-${j}`, u: iso, art: 1 + (j % 3), alfabeto: 'Latn', texto, grafemas: texto.length, frases: [{ id: base, autor: 'autor_x', cc0: false }], traducciones, rango: [0, 2, 4, 4][j] };
       })
     };
   }
@@ -173,6 +177,7 @@ test('510 flujo: propuesta, pendiente, huella, --descartar y --revisado publican
     const dia = leer(path.join(r.mensajes, `${d.n}.json`));
     assert.equal(validarDiaMensajes(dia, d.n), true);
     d.mensajes.forEach((m, i) => {
+      assert.deepEqual(desofuscarTraduccionMensaje(dia.traducciones[i], dia.clave, d.n, i), m.traduccion);
       assert.deepEqual(desofuscarTextoMensaje(dia.textos[i], dia.clave, d.n, i), { fuente: m.fuente.id, texto: m.texto });
       assert.deepEqual(desofuscarFichaMensaje(dia.fichas[i], dia.clave, d.n, i), m.ficha);
       const woff2 = fs.readFileSync(path.join(raiz, 'fonts', 'mensajes', `${m.fuente.id}.woff2`));
@@ -200,7 +205,7 @@ test('510 flujo: propuesta, pendiente, huella, --descartar y --revisado publican
   for (const d of despues.dias) {
     const crudo = fs.readFileSync(path.join(r.mensajes, `${d.n}.json`), 'utf8');
     const dia = JSON.parse(crudo);
-    assert.deepEqual(Object.keys(dia).sort(), ['clave', 'fichas', 'n', 'textos', 'version']);
+    assert.deepEqual(Object.keys(dia).sort(), ['clave', 'fichas', 'n', 'textos', 'traducciones', 'version']);
     const decodificado = [...dia.textos, ...dia.fichas].map((x) => Buffer.from(x, 'base64').toString('utf8')).join('\n');
     for (const s of largas) assert.ok(!crudo.includes(s) && !decodificado.includes(s), s);
     for (const c of codigos) assert.ok(!crudo.includes(`"${c}"`) && !decodificado.includes(`"${c}"`), c);
@@ -240,6 +245,14 @@ test('511 --ejemplo: 7 días y la página, sin tocar datos, fuentes, banco ni pr
   assert.equal(html.match(/@font-face/g).length, 35);
   assert.ok(LISTA_REVISION_MENSAJES.every((x) => html.includes(escapar(x))));
   assert.ok(!/<script|https?:\/\/|<link|<img|<iframe/.test(html), 'sin JS ni peticiones externas');
+  // 600: la página de revisión enseña grafemas, frases, estado de la traducción, cada frase traducida y los puntos nuevos.
+  assert.equal(LISTA_REVISION_MENSAJES.length, 9);
+  assert.ok(html.includes('<table class="traduccion">'));
+  assert.match(html, /Reales legibles en inglés y en español: \d+ de \d+/);
+  assert.match(html, /\d+ grafemas, 1 frase/);
+  assert.match(html, /Traducción<\/dt>\s*<dd>(completa|solo|sin traducción|ya en)/);
+  assert.ok(/#\d+ de autor_en \(/.test(html) && html.includes('por cadena, vía eng n.º'));
+  assert.match(html, /Español tal como lo verá el jugador/);
   assert.ok(!html.includes('<b>') && html.includes('&lt;b&gt;'), 'todo texto va escapado');
   // El ejemplo es repetible: misma semilla y mismo banco.
   await bien(raiz, ['--ejemplo']);
@@ -287,6 +300,8 @@ test('537 --ejemplo escribe el lote de prueba del juego (data/mensajes y fonts/m
     d.mensajes.forEach((m, i) => {
       assert.deepEqual(desofuscarTextoMensaje(dia.textos[i], dia.clave, d.n, i), { fuente: m.fuente.id, texto: m.texto });
       assert.deepEqual(desofuscarFichaMensaje(dia.fichas[i], dia.clave, d.n, i), m.ficha);
+      assert.deepEqual(desofuscarTraduccionMensaje(dia.traducciones[i], dia.clave, d.n, i), m.traduccion);
+      assert.equal(dia.traducciones[i].length, 2048);
     });
   }
   assert.equal(claves.size, 7, 'una clave nueva por día');
@@ -300,4 +315,31 @@ test('537 --ejemplo escribe el lote de prueba del juego (data/mensajes y fonts/m
   assert.ok(nuevos.every((id) => !primeras.has(id)), 'sin fuentes de la primera ejecución');
   assert.equal(fs.readdirSync(dirDatos).length, 7);
   assert.deepEqual(foto(raiz), antes);
+});
+
+test('598 las 15 traducciones tienen la misma longitud, corresponden a su ficha y los reales sin traducción llevan los dos null', async (t) => {
+  const { raiz, r } = raizNueva(t);
+  await bien(raiz, ['--dias=3']);
+  const propuesta = leer(r.propuesta);
+  await bien(raiz, ['--revisado']);
+  const contadas = { completa: 0, parcial: 0, ninguna: 0, inventado: 0 };
+  for (const d of propuesta.dias) {
+    const dia = leer(path.join(r.mensajes, `${d.n}.json`));
+    assert.equal(dia.traducciones.length, 5);
+    d.mensajes.forEach((m, i) => {
+      assert.equal(dia.traducciones[i].length, 2048);
+      const tr = desofuscarTraduccionMensaje(dia.traducciones[i], dia.clave, d.n, i);
+      assert.deepEqual(tr, m.traduccion);
+      assert.equal(traduccionCorresponde(tr, m.ficha), true);
+      if (m.t === 1) contadas.inventado += (tr.en === null && tr.es === null) ? 1 : 0;
+      else if (tr.en && tr.es) contadas.completa++;
+      else if (tr.en || tr.es) contadas.parcial++;
+      else {
+        assert.deepEqual(tr, { v: 1, en: null, es: null });
+        contadas.ninguna++;
+      }
+    });
+  }
+  assert.equal(Object.values(contadas).reduce((a, b) => a + b, 0), 15);
+  assert.ok(contadas.inventado >= 1);
 });

@@ -5,7 +5,9 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import {
   desofuscarFichaMensaje,
   desofuscarTextoMensaje,
+  desofuscarTraduccionMensaje,
   ofuscarFichaMensaje,
+  ofuscarTraduccionMensaje,
   ofuscarTextoMensaje,
   validarDiaMensajes,
   rutaMensajes,
@@ -182,17 +184,19 @@ export function diasOfuscados(propuesta, { bytes = randomBytes, relleno = rellen
   return propuesta.dias.map(({ n, mensajes }) => {
     const clave = bytes(6).toString('base64');
     const dia = {
-      version: 1,
+      version: 2,
       n,
       clave,
       textos: mensajes.map((m, i) => ofuscarTextoMensaje({ fuente: m.fuente.id, texto: m.texto }, clave, n, i, relleno)),
-      fichas: mensajes.map((m, i) => ofuscarFichaMensaje(m.ficha, clave, n, i, relleno))
+      fichas: mensajes.map((m, i) => ofuscarFichaMensaje(m.ficha, clave, n, i, relleno)),
+      // Las 5 posiciones llevan siempre su bloque: inventados y reales sin traducción, {"v":1,"en":null,"es":null} (18d.4).
+      traducciones: mensajes.map((m, i) => ofuscarTraduccionMensaje(m.traduccion ?? { v: 1, en: null, es: null }, clave, n, i, relleno))
     };
     const bien =
       mensajes.length === 5 &&
       mensajes.filter((m) => m.t === 1).length <= 2 &&
       validarDiaMensajes(dia, n) &&
-      mensajes.every((m, i) => desofuscarTextoMensaje(dia.textos[i], clave, n, i)?.texto === m.texto && canonico(desofuscarFichaMensaje(dia.fichas[i], clave, n, i)) === canonico(m.ficha));
+      mensajes.every((m, i) => desofuscarTextoMensaje(dia.textos[i], clave, n, i)?.texto === m.texto && canonico(desofuscarFichaMensaje(dia.fichas[i], clave, n, i)) === canonico(m.ficha) && canonico(desofuscarTraduccionMensaje(dia.traducciones[i], clave, n, i)) === canonico(m.traduccion ?? { v: 1, en: null, es: null }));
     if (!bien) throw new Error(`El n.º ${n} de la propuesta no es publicable.`);
     return dia;
   });

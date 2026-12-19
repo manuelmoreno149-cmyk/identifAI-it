@@ -437,7 +437,7 @@ test('525 transicionMensaje y reanudarMensaje sobre el subobjeto', () => {
 
 test('cargadores: cargarDiaMensajes y cargarMapa', async () => {
   const respuesta = (status, cuerpo) => ({ status, ok: status >= 200 && status < 300, json: async () => cuerpo });
-  const dia = { version: 1, n: 2, clave: CLAVE, textos: CASO.textos, fichas: CASO.fichas };
+  const dia = { version: 2, n: 2, clave: CLAVE, textos: CASO.textos, fichas: CASO.fichas, traducciones: CASO.textos };
   const pedidas = [];
   const pedir = (cuerpo, status = 200) => async (url, opciones) => {
     pedidas.push([url, opciones]);

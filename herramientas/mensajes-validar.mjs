@@ -7,6 +7,9 @@ import {
   ID_FUENTE,
   desofuscarFichaMensaje,
   desofuscarTextoMensaje,
+  desofuscarTraduccionMensaje,
+  traduccionCorresponde,
+  contarGrafemas,
   validarDiaMensajes,
   validarMapa,
   rutaFuenteMensaje
@@ -84,7 +87,7 @@ export function reglasInterfazMensaje({ raiz, lanzado }) {
     if (sobran.length > 0) error('Mensaje interceptado no tiene fecha de lanzamiento: data/mensajes/ y fonts/mensajes/ no se publican todavía.');
     for (const f of paginas) {
       const t = readFileSync(p(f), 'utf8');
-      if (/Tatoeba|id="creditos-mensajes"|solo-mensaje/.test(t)) error(`${f}: habla de Mensaje interceptado (Tatoeba, creditos-mensajes o solo-mensaje) y no tiene fecha de lanzamiento.`);
+      if (/Tatoeba|id="creditos-mensajes"|solo-mensaje|sin-mensaje/.test(t)) error(`${f}: habla de Mensaje interceptado (Tatoeba, creditos-mensajes o solo-mensaje) y no tiene fecha de lanzamiento.`);
     }
     if (existsSync(p('sitemap.xml')) && /<loc>[^<]*(?:mensaje|message|intercept)[^<]*<\/loc>/i.test(readFileSync(p('sitemap.xml'), 'utf8'))) {
       error('sitemap.xml: tiene una dirección de Mensaje interceptado y no tiene fecha de lanzamiento.');
@@ -190,7 +193,7 @@ export function validarMensajes({ raiz, estricto = false, git = true, lanzamient
     const obj = json(`data/mensajes/${n}.json`);
     if (obj === null) continue;
     if (!validarDiaMensajes(obj, n)) {
-      error(`data/mensajes/${n}.json: no cumple la estructura de la versión 1.`);
+      error(`data/mensajes/${n}.json: no cumple la estructura de la versión 2.`);
       continue;
     }
     let inventados = 0;
@@ -199,11 +202,19 @@ export function validarMensajes({ raiz, estricto = false, git = true, lanzamient
       const ficha = desofuscarFichaMensaje(obj.fichas[i], obj.clave, n, i);
       if (t === null) error(`Mensaje n.º ${n}.${i + 1}: el texto no se puede descifrar.`);
       if (ficha === null) error(`Mensaje n.º ${n}.${i + 1}: la ficha no se puede descifrar.`);
+      const traduccion = desofuscarTraduccionMensaje(obj.traducciones[i], obj.clave, n, i);
+      if (traduccion === null) error(`Mensaje n.º ${n}.${i + 1}: la traducción no se puede descifrar.`);
+      else if (ficha !== null && !traduccionCorresponde(traduccion, ficha)) error(`Mensaje n.º ${n}.${i + 1}: la traducción no corresponde a su ficha.`);
+      // Un real de menos de 100 grafemas solo vale con traducción completa (18d.3.4): legible en en y en es.
+      if (t !== null && ficha?.t === 0 && traduccion !== null && contarGrafemas(t.texto) < 100) {
+        const legible = (x, iso) => ficha.i === iso || traduccion[x] !== null;
+        if (!legible('en', 'eng') || !legible('es', 'spa')) error(`Mensaje n.º ${n}, posición ${i + 1}: texto de menos de 100 grafemas sin traducción completa.`);
+      }
       if (ficha?.t === 1) inventados++;
       if (ficha !== null && mapa !== null && ficha.p.some((c) => !Object.hasOwn(mapa.paises, c))) {
         error(`Mensaje n.º ${n}.${i + 1}: la zona tiene un país que no está en data/mapa.json.`);
       }
-      if (t !== null) mensajes.push({ n, i, texto: t.texto, fuente: t.fuente, ficha });
+      if (t !== null) mensajes.push({ n, i, texto: t.texto, fuente: t.fuente, ficha, traduccion });
     }
     if (inventados > 2) error(`Mensaje n.º ${n}: tiene ${inventados} inventados (máximo 2).`);
   }
@@ -235,11 +246,15 @@ export function validarMensajes({ raiz, estricto = false, git = true, lanzamient
     }
   }
 
-  const agujas = mensajes.flatMap(({ n, i, texto, ficha }) => {
+  const agujas = mensajes.flatMap(({ n, i, texto, ficha, traduccion }) => {
     const de = `el texto del mensaje n.º ${n}.${i + 1}`;
     const nota = `la nota del mensaje n.º ${n}.${i + 1}`;
     return [
       { que: de, s: principio(texto) },
+      ...['en', 'es'].flatMap((x) => {
+        const unida = traduccion?.[x]?.map((e) => e[0]).join(' ') ?? '';
+        return contarGrafemas(unida) >= GRAFEMAS_BUSCADOS ? [{ que: `la traducción (${x}) del mensaje n.º ${n}.${i + 1}`, s: principio(unida) }] : [];
+      }),
       ...(ficha?.x ? [{ que: nota, s: ficha.x.en }, { que: nota, s: ficha.x.es }] : [])
     ];
   });

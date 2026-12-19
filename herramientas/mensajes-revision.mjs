@@ -1,6 +1,6 @@
 // Mensaje interceptado: página de revisión (spec 17.8). HTML estático, sin JS ni peticiones externas: solo local, en
 // capturas/ (fuera de git). Todo texto que viene de las descargas se escapa.
-import { decodificarMapa, RADIO_TIERRA_KM, normalizarLon } from '../js/mensaje.js';
+import { decodificarMapa, RADIO_TIERRA_KM, normalizarLon, contarGrafemas } from '../js/mensaje.js';
 
 export const LISTA_REVISION_MENSAJES = Object.freeze([
   'Cada texto se ve entero, sin cuadros ni caracteres raros.',
@@ -9,8 +9,28 @@ export const LISTA_REVISION_MENSAJES = Object.freeze([
   'Las zonas del mapa son razonables para cada idioma real.',
   'Cada nota de inventado es cierta y está bien en inglés y en español.',
   'Los nombres de idioma en inglés y en español son correctos.',
-  'La mezcla de cada día (dificultades e inventados) es aceptable.'
+  'La mezcla de cada día (dificultades e inventados) es aceptable.',
+  'La traducción al inglés y al español de cada texto real que la tenga corresponde al texto, frase a frase, y está bien escrita.',
+  'Los textos cortos (menos de 100 grafemas) y los que unen 4 o 5 frases se leen como un mensaje razonable y no se repiten entre sí.'
 ]);
+
+export const FRASE_INVENTADO = Object.freeze({ es: 'Este texto no significa nada: es una falsificación.', en: "This text means nothing: it's a forgery." });
+const LENGUA = Object.freeze({ en: { iso: 'eng', nombre: 'inglés' }, es: { iso: 'spa', nombre: 'español' } });
+
+// Estado de traducción de un mensaje real (18d.3.4): completa directa o con cadena, solo una lengua, sin traducción o ya en
+// la lengua.
+export function estadoTraducciones(m) {
+  const t = m.traduccion ?? { en: null, es: null };
+  const aplicables = Object.keys(LENGUA).filter((x) => LENGUA[x].iso !== m.idioma);
+  const con = aplicables.filter((x) => t[x] !== null);
+  const cadena = con.some((x) => t[x].some((e) => e[4] !== null));
+  const propia = Object.keys(LENGUA).find((x) => LENGUA[x].iso === m.idioma);
+  const base = con.length === aplicables.length ? `completa: ${cadena ? 'con cadena' : 'directa'}` : con.length === 0 ? 'sin traducción' : `solo ${LENGUA[con[0]].nombre}`;
+  return propia ? `ya en ${LENGUA[propia].nombre}${con.length ? ` (traducción ${cadena ? 'con cadena' : 'directa'})` : ' (sin traducción a la otra lengua)'}` : base;
+}
+
+// Reales legibles en las dos lenguas (con traducción a cada una o ya escritos en ella).
+export const legiblesEnLasDos = (mensajes) => mensajes.filter((m) => m.t === 0 && ['en', 'es'].every((x) => LENGUA[x].iso === m.idioma || (m.traduccion?.[x] ?? null) !== null)).length;
 
 const ENTIDADES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => ENTIDADES[c]);
@@ -92,10 +112,37 @@ function origenHtml(m) {
   return fila('Tatoeba', frases);
 }
 
+const licencia = (cc0) => (cc0 ? 'CC0 1.0' : 'CC BY 2.0 FR');
+
+// Una tabla por frase de origen con su traducción en en y es (18c.8 y 18d.3.4), y la traducción unida en cursiva.
+function traduccionHtml(m, textos) {
+  const t = m.traduccion ?? { en: null, es: null };
+  const filas = m.ficha.s
+    .map(([id, autor, cc0], k) => {
+      const celda = (x) => {
+        if (LENGUA[x].iso === m.idioma) return 'el texto ya está en esta lengua';
+        const e = t[x]?.[k];
+        if (!e) return 'sin traducción';
+        return `${escapar(e[0])}<br><small>#${e[1]} de ${escapar(e[2])} (${licencia(e[3])}), ${e[4] ? `por cadena, vía ${escapar(e[4][0])} n.º ${e[4][1]}` : 'directa'}</small>`;
+      };
+      return `<tr><td>${k + 1}</td><td>${escapar(textos?.[k] ?? '')}<br><small>#${id} de ${escapar(autor)} (${licencia(cc0)})</small></td><td>${celda('en')}</td><td>${celda('es')}</td></tr>`;
+    })
+    .join('\n');
+  const unida = (x) => (t[x] ? `<em>${t[x].map((e) => escapar(e[0])).join(' ')}</em>` : '—');
+  return `<table class="traduccion"><thead><tr><th>#</th><th>Frase de origen</th><th>Inglés</th><th>Español</th></tr></thead><tbody>
+${filas}
+</tbody></table>
+<p>Inglés tal como lo verá el jugador: ${unida('en')}</p>
+<p>Español tal como lo verá el jugador: ${unida('es')}</p>`;
+}
+
 function mensajeHtml(m, n, i, banco, paises) {
   const familia = `m-${n}-${i}`;
   const texto = `<p class="texto" dir="auto" style="font-family:'${familia}', sans-serif">${escapar(m.texto)}</p>`;
-  const nivel = m.ficha.s ? banco.idiomas[m.idioma]?.fragmentos.find((f) => f.id === m.fragmento)?.art : undefined;
+  const fragmento = m.ficha.s ? banco.idiomas[m.idioma]?.fragmentos.find((f) => f.id === m.fragmento) : undefined;
+  const nivel = fragmento?.art;
+  const grafemas = contarGrafemas(m.texto);
+  const marcas = [grafemas < 100 ? '<strong class="aviso">corto (60–99)</strong>' : '', (m.ficha.s?.length ?? 0) >= 4 ? '<strong class="aviso">4–5 frases</strong>' : ''].filter(Boolean).join(' ');
   const comun = [fila('Alfabeto', escapar(m.ficha.a)), fila('Fuente', `${escapar(m.fuente.familia)}, ${m.fuente.bytes.toLocaleString('es-ES')} bytes`)];
   let cuerpo;
   if (m.t === 0) {
@@ -103,6 +150,8 @@ function mensajeHtml(m, n, i, banco, paises) {
     cuerpo = `<dl>
 ${fila('Idioma', `${escapar(m.ficha.l.es)} / ${escapar(m.ficha.l.en)} (ISO ${escapar(m.idioma)}, grupo ${escapar(m.grupo)})${idioma?.sin_es ? ' <strong class="aviso">(sin nombre en español)</strong>' : ''}`)}
 ${fila('Dificultad', `${DIFICULTAD[m.dificultad]} (automática: ${DIFICULTAD[idioma?.dificultad_auto] ?? '?'}); hueco ${HUECO[m.hueco]}${m.relajado ? ' <strong>(relajado)</strong>' : ''}`)}
+${fila('Longitud', `${grafemas} grafemas, ${m.ficha.s?.length ?? 1} ${(m.ficha.s?.length ?? 1) === 1 ? 'frase' : 'frases'} ${marcas}`)}
+${fila('Traducción', escapar(estadoTraducciones(m)))}
 ${origenHtml(m)}
 ${nivel ? fila('Calidad', NIVEL[nivel]) : ''}
 ${comun.join('\n')}
@@ -110,14 +159,17 @@ ${fila('Países', m.ficha.p.length ? m.ficha.p.map((c) => `${c} ${escapar(nombre
 ${fila('Círculos', m.ficha.c.length ? m.ficha.c.map(([lat, lon, r]) => `${lat}, ${lon} (${r} km)`).join('; ') : 'ninguno')}
 ${(idioma?.avisos ?? []).length ? fila('Avisos', idioma.avisos.map(escapar).join('; ')) : ''}
 </dl>
-<div class="mapas">${mapaSvg(m.ficha, paises)}</div>`;
+<div class="mapas">${mapaSvg(m.ficha, paises)}</div>
+${m.ficha.s ? traduccionHtml(m, fragmento?.frases.map((f) => f.texto)) : ''}`;
   } else {
     cuerpo = `<dl>
 ${fila('Mezcla', m.mezcla.map((iso) => `${escapar(banco.idiomas[iso]?.nombre.es ?? iso)} (${escapar(iso)})`).join(', '))}
 ${fila('Nota (es)', escapar(m.ficha.x.es))}
 ${fila('Nota (en)', escapar(m.ficha.x.en))}
+${fila('Longitud', `${grafemas} grafemas ${marcas}`)}
 ${comun.join('\n')}
-</dl>`;
+</dl>
+<p><em>${escapar(FRASE_INVENTADO.es)}</em> / <em>${escapar(FRASE_INVENTADO.en)}</em></p>`;
   }
   return `<article>
 <h3>${n}.${i + 1} <span class="${m.t === 0 ? 'de-verdad' : 'inventado'}">${m.t === 0 ? 'REAL' : 'INVENTADO'}</span></h3>
@@ -156,6 +208,7 @@ ${[...usados].sort().map((c) => `<path id="p-${c}" vector-effect="non-scaling-st
       const relajados = d.mensajes.filter((m) => m.relajado).length;
       return `<section>
 <h2>Mensaje n.º ${d.n}: ${recuentoDia(d.mensajes)}</h2>
+<p>Reales legibles en inglés y en español: ${legiblesEnLasDos(d.mensajes)} de ${d.mensajes.filter((m) => m.t === 0).length}.${d.mensajes.some((m) => m.t === 0 && m.ficha.s && m.traduccion && [m.traduccion.en, m.traduccion.es].some((l) => l?.some((e) => e[4] !== null))) ? ' <strong class="aviso">Algún mensaje lleva traducción por cadena.</strong>' : ''}</p>
 ${relajados ? `<p class="aviso">Huecos relajados: ${relajados}.</p>` : ''}
 ${d.mensajes.map((m, i) => mensajeHtml(m, d.n, i, banco, paises)).join('\n')}
 </section>`;
@@ -184,6 +237,8 @@ dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}
 .circulo{fill:#1f6fd1;fill-opacity:.45;stroke:#0b3d78;stroke-width:1;vector-effect:non-scaling-stroke}
 .de-verdad{color:#14612c}.inventado{color:#8a1f11}
 .aviso{color:#8a4b00;font-weight:600}
+table.traduccion{border-collapse:collapse;width:100%;margin:8px 0}
+.traduccion th,.traduccion td{border:1px solid #bbb;padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 </style>
 </head>
 <body>

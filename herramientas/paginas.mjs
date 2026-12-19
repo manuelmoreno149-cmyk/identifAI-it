@@ -363,35 +363,38 @@ const CAMPOS_ARTICULO = ['publicado', 'modificado'];
 const RE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const largo = (s) => [...s].length;
 
-const MARCA_ABRE = '<!-- solo-mensaje -->';
-const MARCA_CIERRA = '<!-- /solo-mensaje -->';
+// Marcas de contenido condicionado a Mensaje interceptado: solo-mensaje (solo con lanzamiento) y sin-mensaje (solo sin él).
+const MARCAS = ['solo-mensaje', 'sin-mensaje'];
 
 /**
- * Contenido condicionado de Mensaje interceptado [18.11.2]: sin lanzamiento quita lo que hay entre las marcas
- * (marcas incluidas); con lanzamiento, solo las marcas. Lanza un Error con la línea si no están emparejadas o se anidan.
- * Devuelve las líneas de las marcas con `lineas` si se pide (lo usa validar).
+ * Contenido condicionado de Mensaje interceptado [18.11.2, 18c.10.1]: entre <!-- solo-mensaje --> y <!-- /solo-mensaje -->,
+ * sin lanzamiento se quita el bloque (marcas incluidas) y con él solo las marcas; entre <!-- sin-mensaje --> y
+ * <!-- /sin-mensaje --> es al revés. Lanza un Error con la línea si no están emparejadas o se anidan (ni dentro de sí mismas
+ * ni un tipo dentro del otro).
  */
 export function resolverMarcasMensaje(texto, lanzado) {
   const salida = [];
-  let abierta = null;
+  let abierta = null; // {tipo, linea}
   const lineas = lf(texto).split('\n');
   lineas.forEach((linea, k) => {
     const t = linea.trim();
-    const marca = t === MARCA_ABRE ? 'abre' : t === MARCA_CIERRA ? 'cierra' : null;
-    if (marca === null) {
-      if (/solo-mensaje/.test(linea)) throw new Error(`línea ${k + 1}: marca solo-mensaje mal escrita (debe ir sola en su línea).`);
-      if (abierta === null || lanzado) salida.push(linea);
+    const m = MARCAS.map((tipo) => [tipo, t === `<!-- ${tipo} -->` ? 'abre' : t === `<!-- /${tipo} -->` ? 'cierra' : null]).find(([, x]) => x !== null);
+    if (!m) {
+      const mala = MARCAS.find((tipo) => linea.includes(tipo));
+      if (mala) throw new Error(`línea ${k + 1}: marca ${mala} mal escrita (debe ir sola en su línea).`);
+      if (abierta === null || (abierta.tipo === 'solo-mensaje' ? lanzado : !lanzado)) salida.push(linea);
       return;
     }
-    if (marca === 'abre') {
-      if (abierta !== null) throw new Error(`línea ${k + 1}: marca solo-mensaje anidada (la anterior abre en la línea ${abierta}).`);
-      abierta = k + 1;
+    const [tipo, accion] = m;
+    if (accion === 'abre') {
+      if (abierta !== null) throw new Error(`línea ${k + 1}: marca ${tipo} anidada (${abierta.tipo} abre en la línea ${abierta.linea}).`);
+      abierta = { tipo, linea: k + 1 };
     } else {
-      if (abierta === null) throw new Error(`línea ${k + 1}: cierre de solo-mensaje sin apertura.`);
+      if (abierta === null || abierta.tipo !== tipo) throw new Error(`línea ${k + 1}: cierre de ${tipo} sin apertura.`);
       abierta = null;
     }
   });
-  if (abierta !== null) throw new Error(`línea ${abierta}: apertura de solo-mensaje sin cierre.`);
+  if (abierta !== null) throw new Error(`línea ${abierta.linea}: apertura de ${abierta.tipo} sin cierre.`);
   return salida.join('\n');
 }
 
@@ -424,6 +427,15 @@ export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LA
     if (descMensaje !== undefined) {
       if (descMensaje === '' || largo(descMensaje) < 70 || largo(descMensaje) > 155) err(`descripcion_mensaje mide ${largo(descMensaje)} caracteres (debe medir entre 70 y 155).`);
       else if (lanzado) meta.descripcion = descMensaje;
+    }
+    // titulo_mensaje y h1_mensaje (18c.10.1): como descripcion_mensaje, con las mismas comprobaciones que titulo y h1.
+    for (const [campo, destino] of [['titulo_mensaje', 'titulo'], ['h1_mensaje', 'h1']]) {
+      const v = meta[campo];
+      delete meta[campo];
+      if (v === undefined) continue;
+      if (v === '') err(`${campo} está vacío.`);
+      else if (destino === 'titulo' && largo(v + SUFIJO_TITULO) > 60) err(`${campo} con el sufijo mide ${largo(v + SUFIJO_TITULO)} caracteres (máximo 60).`);
+      else if (lanzado) meta[destino] = v;
     }
     const cuerpo = m[2].trim();
     const base = path.basename(String(rutaArchivo)).replace(/\.html$/, '');

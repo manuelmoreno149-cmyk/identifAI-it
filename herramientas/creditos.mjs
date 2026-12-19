@@ -56,7 +56,7 @@ export const FUENTES_MENSAJES = Object.freeze(
       nombre: 'Tatoeba',
       licencia: 'CC BY 2.0 FR; some sentences CC0 1.0',
       url: 'https://tatoeba.org',
-      atribucion: 'Sentences from Tatoeba (https://tatoeba.org) by their authors, CC BY 2.0 FR (https://creativecommons.org/licenses/by/2.0/fr/) unless marked CC0 1.0. Changes: some messages join two or three sentences; spacing and Unicode form normalised. Invented texts are generated from a statistical model of Tatoeba sentences.'
+      atribucion: 'Sentences from Tatoeba (https://tatoeba.org) by their authors, CC BY 2.0 FR (https://creativecommons.org/licenses/by/2.0/fr/) unless marked CC0 1.0. Translations into English and Spanish, when Tatoeba has one, are also Tatoeba sentences with their own authors and licenses; some are indirect, through a third language. Changes: some messages join two to five sentences by the same author; spacing and Unicode form normalised. Invented texts are generated from a statistical model of Tatoeba sentences.'
     },
     {
       nombre: 'Unicode CLDR',
