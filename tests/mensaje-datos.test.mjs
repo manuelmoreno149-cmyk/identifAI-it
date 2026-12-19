@@ -5,6 +5,10 @@ import {
   ofuscarTextoMensaje,
   desofuscarTextoMensaje,
   ofuscarFichaMensaje,
+  ofuscarTraduccionMensaje,
+  desofuscarTraduccionMensaje,
+  traduccionMensajeValida,
+  traduccionCorresponde,
   desofuscarFichaMensaje,
   fichaMensajeValida,
   textoMensajeValido,
@@ -155,11 +159,12 @@ test('501 vectores de regresión', () => {
 
 const bloque = (n) => 'A'.repeat(n);
 const DIA = {
-  version: 1,
+  version: 2,
   n: 1,
   clave: CLAVE,
   textos: Array.from({ length: 5 }, () => bloque(2048)),
-  fichas: Array.from({ length: 5 }, () => `${bloque(1366)}==`)
+  fichas: Array.from({ length: 5 }, () => `${bloque(1366)}==`),
+  traducciones: Array.from({ length: 5 }, () => bloque(2048))
 };
 const MAPA = {
   version: 1,
@@ -191,7 +196,11 @@ test('502 validarMapa', () => {
 test('502 validarDiaMensajes', () => {
   assert.equal(validarDiaMensajes(DIA, 1), true);
   const malos = [
-    { ...DIA, version: 2 },
+    { ...DIA, version: 1 },
+    { ...DIA, traducciones: undefined },
+    { ...DIA, traducciones: [bloque(2047), ...DIA.traducciones.slice(1)] },
+    { ...DIA, traducciones: [`${bloque(2047)}=`, ...DIA.traducciones.slice(1)] },
+    { ...DIA, traducciones: DIA.traducciones.slice(1) },
     { ...DIA, fecha: 'x' },
     { ...DIA, textos: DIA.textos.slice(1) },
     { ...DIA, textos: [bloque(2047), ...DIA.textos.slice(1)] },
@@ -210,4 +219,96 @@ test('rutas relativas', () => {
   assert.equal(rutaMensajes('1'), null);
   assert.equal(rutaFuenteMensaje('k3x9q2m7ab'), 'fonts/mensajes/k3x9q2m7ab.woff2');
   assert.equal(rutaFuenteMensaje('../x'), null);
+});
+
+export const FICHA_EJEMPLO_TATOEBA = {
+  v: 2,
+  t: 0,
+  i: 'lit',
+  s: [[1000000, 'ejemplo_lt', 0]],
+  l: { en: 'Lithuanian', es: 'lituano' },
+  a: 'Latn',
+  p: ['LT'],
+  c: [[55.17, 23.91, 250]],
+  x: null,
+  m: null
+};
+export const TRADUCCION_EJEMPLO = {
+  v: 1,
+  en: [['The library is closed on Sundays.', 1000001, 'ejemplo_en', 0, null]],
+  es: [['La biblioteca cierra los domingos.', 1000002, 'ejemplo_es', 1, ['eng', 1000001]]]
+};
+export const TRADUCCION_EJEMPLO_PARCIAL = { v: 1, en: TRADUCCION_EJEMPLO.en, es: null };
+export const TRADUCCION_EJEMPLO_INVENTADO = { v: 1, en: null, es: null };
+
+const entrada = (id, texto = 'Hola mundo.') => [texto, id, 'autor_x', 0, null];
+const lista = (n, base = 10) => Array.from({ length: n }, (_, k) => entrada(base + k));
+
+test('594 traduccionMensajeValida', () => {
+  for (const ok of [TRADUCCION_EJEMPLO, TRADUCCION_EJEMPLO_PARCIAL, TRADUCCION_EJEMPLO_INVENTADO, { v: 1, en: lista(5), es: lista(5, 100) }]) {
+    assert.equal(traduccionMensajeValida(ok), true);
+  }
+  const malos = [
+    { v: 1, en: lista(6), es: null },
+    { v: 1, en: lista(2), es: lista(3, 100) },
+    { v: 1, en: [], es: null },
+    { v: 2, en: null, es: null },
+    { v: 1, en: null },
+    { v: 1, en: null, es: null, x: 1 },
+    { v: 1, en: [entrada(1), entrada(1)], es: null },
+    { v: 1, en: [['x', 0, 'autor_x', 0, null]], es: null },
+    { v: 1, en: [['x', 1, 'autor_x', 2, null]], es: null },
+    { v: 1, en: [[' x', 1, 'autor_x', 0, null]], es: null },
+    { v: 1, en: [['x', 1, 'autor_x', 0, ['eng', 5]]], es: null },
+    { v: 1, en: null, es: [['x', 1, 'autor_x', 0, ['eng', 0]]] },
+    { v: 1, en: [[ 'a'.repeat(301), 1, 'autor_x', 0, null]], es: null },
+    { v: 1, en: lista(5).map((e, k) => [ 'a'.repeat(85), e[1], e[2], 0, null]), es: null },
+    null,
+    []
+  ];
+  for (const malo of malos) assert.equal(traduccionMensajeValida(malo), false);
+});
+
+test('595 traduccionCorresponde', () => {
+  const lit = FICHA_EJEMPLO_TATOEBA;
+  assert.equal(fichaMensajeValida(lit), true);
+  assert.equal(traduccionCorresponde(TRADUCCION_EJEMPLO_INVENTADO, FICHA_EJEMPLO_INVENTADO), true);
+  assert.equal(traduccionCorresponde({ v: 1, en: lista(1), es: null }, FICHA_EJEMPLO_INVENTADO), false);
+  assert.equal(traduccionCorresponde(TRADUCCION_EJEMPLO_INVENTADO, FICHA_REAL), true);
+  assert.equal(traduccionCorresponde(TRADUCCION_EJEMPLO, lit), true);
+  assert.equal(traduccionCorresponde(TRADUCCION_EJEMPLO_PARCIAL, lit), true);
+  assert.equal(traduccionCorresponde(TRADUCCION_EJEMPLO_INVENTADO, lit), true);
+  assert.equal(traduccionCorresponde({ v: 1, en: lista(2), es: null }, lit), false);
+  const eng = { ...lit, i: 'eng' };
+  assert.equal(traduccionCorresponde({ v: 1, en: lista(1), es: null }, eng), false);
+  assert.equal(traduccionCorresponde(TRADUCCION_EJEMPLO_INVENTADO, eng), true);
+  assert.equal(traduccionCorresponde({ v: 1, en: null, es: lista(1) }, eng), true);
+  assert.equal(traduccionCorresponde({ v: 1, en: [entrada(1000000)], es: null }, lit), false);
+});
+
+test('596 textoMensajeValido y ficha con s de 1 a 5', () => {
+  assert.equal(textoMensajeValido('a'.repeat(59)), false);
+  assert.equal(textoMensajeValido('a'.repeat(60)), true);
+  assert.equal(textoMensajeValido('a'.repeat(250)), true);
+  assert.equal(textoMensajeValido('a'.repeat(251)), false);
+  const s = (n) => Array.from({ length: n }, (_, k) => [2000000 + k, 'ejemplo_lt', 0]);
+  assert.equal(fichaMensajeValida({ ...FICHA_EJEMPLO_TATOEBA, s: s(5) }), true);
+  assert.equal(fichaMensajeValida({ ...FICHA_EJEMPLO_TATOEBA, s: s(6) }), false);
+});
+
+const VECTORES_TRADUCCION = {
+  COMPLETA:
+    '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',
+  PARCIAL:
+    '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',
+  INVENTADO:
+    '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'
+};
+test('597 vectores de la traducción', () => {
+  for (const [nombre, tr] of [['COMPLETA', TRADUCCION_EJEMPLO], ['PARCIAL', TRADUCCION_EJEMPLO_PARCIAL], ['INVENTADO', TRADUCCION_EJEMPLO_INVENTADO]]) {
+    const cadena = ofuscarTraduccionMensaje(tr, 'AAAAAAAA', 1, 0, () => 0);
+    assert.equal(cadena, VECTORES_TRADUCCION[nombre]);
+    assert.deepEqual(desofuscarTraduccionMensaje(cadena, 'AAAAAAAA', 1, 0), tr);
+    assert.equal(desofuscarTraduccionMensaje(cadena, 'AAAAAAAA', 1, 1), null);
+  }
 });

@@ -8,6 +8,9 @@ export const DISTANCIA_CERO_KM = 4000;
 export const PUNTOS_MAX = 1000;
 export const MENSAJE_TEXTO_BLOQUE = 1536;
 export const MENSAJE_FICHA_BLOQUE = 1024;
+export const MENSAJE_TRADUCCION_BLOQUE = 1536;
+export const TRADUCCION_MAX_GRAFEMAS = 400;
+export const TRADUCCION_FRASE_MAX_GRAFEMAS = 300;
 export const MENSAJE_TEXTO_MIN_GRAFEMAS = 60;
 export const MENSAJE_TEXTO_MAX_GRAFEMAS = 250;
 export const ID_FUENTE = /^[a-z0-9]{10}$/;
@@ -159,6 +162,9 @@ const ISO3 = /^[a-z]{3}$/;
 const ALFABETO = /^[A-Z][a-z]{3}$/;
 const PAIS = /^[A-Z]{2}$/;
 const BASE64_TEXTO = /^[A-Za-z0-9+/]{2048}$/;
+const BASE64_TRADUCCION = /^[A-Za-z0-9+/]{2048}$/;
+const TRADUCCION_MAX_BYTES = MENSAJE_TRADUCCION_BLOQUE - 2;
+const LENGUA_DESTINO_ISO = Object.freeze({ en: 'eng', es: 'spa' });
 const BASE64_FICHA = /^[A-Za-z0-9+/]{1366}==$/;
 const CLAVE = /^[A-Za-z0-9+/]{8}$/;
 const TEXTO_MAX_BYTES = 1524;
@@ -259,11 +265,11 @@ function anilloValido(anillo) {
 }
 
 export function validarDiaMensajes(obj, n) {
-  if (!esObjeto(obj) || !clavesExactas(obj, ['version', 'n', 'clave', 'textos', 'fichas'])) return false;
-  if (obj.version !== 1 || !Number.isInteger(obj.n) || obj.n < 1 || (n !== undefined && obj.n !== n)) return false;
+  if (!esObjeto(obj) || !clavesExactas(obj, ['version', 'n', 'clave', 'textos', 'fichas', 'traducciones'])) return false;
+  if (obj.version !== 2 || !Number.isInteger(obj.n) || obj.n < 1 || (n !== undefined && obj.n !== n)) return false;
   if (typeof obj.clave !== 'string' || !CLAVE.test(obj.clave)) return false;
   const cinco = (lista, formato) => Array.isArray(lista) && lista.length === 5 && lista.every((b) => typeof b === 'string' && formato.test(b));
-  return cinco(obj.textos, BASE64_TEXTO) && cinco(obj.fichas, BASE64_FICHA);
+  return cinco(obj.textos, BASE64_TEXTO) && cinco(obj.fichas, BASE64_FICHA) && cinco(obj.traducciones, BASE64_TRADUCCION);
 }
 
 export function rutaMensajes(n) {
@@ -272,6 +278,46 @@ export function rutaMensajes(n) {
 
 export function rutaFuenteMensaje(id) {
   return typeof id === 'string' && ID_FUENTE.test(id) ? `fonts/mensajes/${id}.woff2` : null;
+}
+
+// ---------- Traducción [18c.3.2 y 18d.4] ----------
+
+// Una entrada [texto, id, autor, cc0, via] de la lengua `clave` (en o es).
+function entradaTraduccionValida(e, clave) {
+  if (!Array.isArray(e) || e.length !== 5) return false;
+  const [texto, id, autor, cc0, via] = e;
+  if (typeof texto !== 'string' || texto !== texto.normalize('NFC') || texto !== texto.trim() || /[\p{Cc}\u2028\u2029]/u.test(texto)) return false;
+  const n = contarGrafemas(texto);
+  if (n < 1 || n > TRADUCCION_FRASE_MAX_GRAFEMAS || !Number.isInteger(id) || id < 1 || typeof autor !== 'string' || !AUTOR.test(autor) || (cc0 !== 0 && cc0 !== 1)) return false;
+  if (via === null) return true;
+  return Array.isArray(via) && via.length === 2 && typeof via[0] === 'string' && ISO3.test(via[0]) && via[0] !== LENGUA_DESTINO_ISO[clave] && Number.isInteger(via[1]) && via[1] >= 1;
+}
+
+const listaTraduccionValida = (lista, clave) =>
+  lista === null ||
+  (Array.isArray(lista) &&
+    lista.length >= 1 &&
+    lista.length <= 5 &&
+    lista.every((e) => entradaTraduccionValida(e, clave)) &&
+    sinRepetidos(lista.map((e) => e[1])) &&
+    contarGrafemas(lista.map((e) => e[0]).join(' ')) <= TRADUCCION_MAX_GRAFEMAS);
+
+// Traducción de un mensaje: {v: 1, en, es}, cada lengua null o de 1 a 5 entradas (si las dos son listas, de la misma longitud).
+export function traduccionMensajeValida(tr) {
+  if (!esObjeto(tr) || !clavesExactas(tr, ['v', 'en', 'es']) || tr.v !== 1) return false;
+  if (!listaTraduccionValida(tr.en, 'en') || !listaTraduccionValida(tr.es, 'es')) return false;
+  if (tr.en !== null && tr.es !== null && tr.en.length !== tr.es.length) return false;
+  return bytesDe(JSON.stringify(tr)).length <= TRADUCCION_MAX_BYTES;
+}
+
+// La traducción corresponde a la ficha (18d.4): falso si alguna de las dos no es válida.
+export function traduccionCorresponde(tr, ficha) {
+  if (!traduccionMensajeValida(tr) || !fichaMensajeValida(ficha)) return false;
+  if (ficha.t === 1 || ficha.v === 1) return tr.en === null && tr.es === null;
+  if (ficha.i === 'eng' && tr.en !== null) return false;
+  if (ficha.i === 'spa' && tr.es !== null) return false;
+  const ids = new Set(ficha.s.map((s) => s[0]));
+  return ['en', 'es'].every((x) => tr[x] === null || (tr[x].length === ficha.s.length && tr[x].every((e) => !ids.has(e[1]))));
 }
 
 // ---------- Ofuscación [17.2.2] ----------
@@ -728,4 +774,21 @@ export async function cargarMapa({ pedir = fetch, raiz = null } = {}) {
   const obj = await respuesta.json();
   if (!validarMapa(obj)) throw new Error('Mapa: estructura no válida');
   return decodificarMapa(obj);
+}
+
+export function ofuscarTraduccionMensaje(tr, clave, n, i, aleatorio) {
+  if (!traduccionMensajeValida(tr)) throw new TypeError('Traducción de mensaje no válida.');
+  return ofuscarBloque(bytesDe(JSON.stringify(tr)), semilla(clave, n, i, 'mensaje-traduccion'), MENSAJE_TRADUCCION_BLOQUE, aleatorio);
+}
+
+// Nunca lanza.
+export function desofuscarTraduccionMensaje(cadena, clave, n, i) {
+  try {
+    const bytes = desofuscarBloque(cadena, semilla(clave, n, i, 'mensaje-traduccion'), MENSAJE_TRADUCCION_BLOQUE);
+    if (bytes === null) return null;
+    const tr = JSON.parse(utf8(bytes));
+    return traduccionMensajeValida(tr) ? tr : null;
+  } catch {
+    return null;
+  }
 }
