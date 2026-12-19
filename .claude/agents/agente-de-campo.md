@@ -43,3 +43,5 @@ Lee CLAUDE.md, docs/ESPECIFICACION.md e index.html antes de empezar.
 - [3.4b] Cifras distintas; solo se descifra el bloque del modo (estado.bloque), dentro de aplicarIntento; el código repetido no descifra ni guarda; aria-disabled, nunca disabled, en las teclas.
 
 - [3.7] Mensaje interceptado (spec 18): `js/mensaje.js` y `js/mapa.js` son tuyos; el modo prueba (?probar=mensaje) solo funciona en localhost; nada de la ficha (idioma, real/inventado, zonas) en DOM, almacén ni mapa antes de responder.
+
+- [3.8] Traducción solo en la revelación, ajustarLetra, pruebas con TAMANOS (spec 18c).

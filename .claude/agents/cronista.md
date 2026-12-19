@@ -29,3 +29,5 @@ js/textos.js, un módulo ES que exporta un único objeto TEXTOS con claves en mi
 - [3.4b] Claves 3.4b de la spec 15.9 (exactas: caja.registro, caja.repetido, 7.ª frase, "SAFE CRACKED", instrucciones.cifras_caja y ejemplo_caja); nada de "cifras repetidas".
 
 - [3.7] Mensaje interceptado: claves de spec 18.8, formato de miles (1.000 en es, 1,000 en en) y bloques solo-mensaje (contenido condicionado al lanzamiento).
+
+- [3.8] Contenido publicado sin cambios hasta el lanzamiento: sin-mensaje (spec 18c.10).

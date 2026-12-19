@@ -42,3 +42,5 @@ Lee antes CLAUDE.md y las secciones "Pantallas y estados" y "Contrato HTML/CSS" 
 - [3.4b] Tecla desactivada (aria-disabled), #caja-aviso sin cambiar el alto, R23 con 12 filas.
 
 - [3.7] Mensaje interceptado: composición R24 (spec 18.6), nombres neutros (el sello se llama `sello`; nunca inventado/falsificación/forgery/made-up en clases, ids ni data-*).
+
+- [3.8] Caja de medida y variables --letra-* de la ficha (spec 18c.6).
