@@ -2,6 +2,7 @@
 // Los exports son datos no fiables. Los oficiales ya excluyen las frases sin licencia y las no aprobadas
 // (weekly_exports.sql: correctness > -1 AND license != ''); la licencia es CC0 1.0 si la frase está en el export CC0 y
 // CC BY 2.0 FR en otro caso.
+import path from 'node:path';
 import { contarGrafemas, textoMensajeValido } from '../js/mensaje.js';
 import { lineas, campo } from './mensajes-bz2.mjs';
 import { ESCRITURAS, FIN_COMPLETO, FIN_CORTADO, INICIO_MALO, minusculaInicial, parentesisEnOrden } from './mensajes-texto.mjs';
@@ -155,6 +156,20 @@ export function leerRevisiones(ruta) {
     if (valor === '-1' || valor === '0') dudosas.add(Number(id));
   }
   return dudosas;
+}
+
+// Enlaces de traducción `L-X_links.tsv.bz2` (18c.1.2): dos enteros >= 1 por línea, `id_origen\tid_destino` (el primero
+// de L, el segundo de X). Cualquier otra forma es un cambio de formato: error, sin adivinar. Se leen en flujo, como pares
+// [origen, destino]; los enlaces son no dirigidos y solo se lee el archivo de la carpeta de L.
+const ENTERO = /^[1-9][0-9]{0,15}$/;
+export function* leerEnlaces(ruta, par = path.basename(ruta).replace(/_links\.tsv\.bz2$/, '')) {
+  for (const linea of lineas(ruta)) {
+    const partes = linea.split('\t');
+    if (partes.length !== 2 || !ENTERO.test(partes[0]) || !ENTERO.test(partes[1])) {
+      throw new Error(`Enlaces de Tatoeba ${par}: ha cambiado su formato.`);
+    }
+    yield [Number(partes[0]), Number(partes[1])];
+  }
 }
 
 // Export de un idioma. `rutas` = {detallado, base?, cc0?, etiquetas?, niveles?}. Devuelve las frases con su origen

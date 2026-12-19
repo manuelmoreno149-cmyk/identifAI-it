@@ -7,6 +7,7 @@ import path from 'node:path';
 import { bloquesBz2, lineas, campo } from '../herramientas/mensajes-bz2.mjs';
 import {
   leerFrases,
+  leerEnlaces,
   leerRevisiones,
   frasesUtiles,
   fragmentosDeFrases,
@@ -17,13 +18,14 @@ import {
   escrituraDeFrase,
   MIN_FRASES
 } from '../herramientas/mensajes-tatoeba.mjs';
-import { leerIndiceTatoeba, leerListado, listaArchivos } from '../herramientas/mensajes-tatoeba-descargas.mjs';
+import { leerIndiceTatoeba, leerListado, listaArchivos, descargarTatoeba, PIVOTES, MINIMO_ENLACES, BASE_TATOEBA } from '../herramientas/mensajes-tatoeba-descargas.mjs';
 import { escritorCorpus, estaEnArchivo, rutaCorpus } from '../herramientas/mensajes-corpus.mjs';
 import { paisesDe, oficialPrincipal, GRANDES, VARIANTES } from '../herramientas/mensajes-zonas.mjs';
 import { construirBancoTatoeba, nombreDe, MOTIVOS, FUENTE_UDHR } from '../herramientas/mensajes-banco.mjs';
 import { ESCRITURAS } from '../herramientas/mensajes-texto.mjs';
-import { leerNombresCldr, leerTerritorios, comprobarUrl } from '../herramientas/mensajes-fuentes.mjs';
+import { leerNombresCldr, leerTerritorios, comprobarUrl, leerManifiesto, TAMANO_MAXIMO } from '../herramientas/mensajes-fuentes.mjs';
 import { frasesDeFichas } from '../herramientas/creditos.mjs';
+import { createHash } from 'node:crypto';
 import { fichaMensajeValida, textoMensajeValido } from '../js/mensaje.js';
 
 const carpeta = (t) => {
@@ -59,9 +61,9 @@ test('listados de Tatoeba: solo los idiomas y archivos declarados, desde el domi
   assert.deepEqual(leerIndiceTatoeba('<a href="../">../</a><a href="lit/">lit/</a><a href="abk/">abk/</a><a href="cycl/">cycl/</a>'), ['abk', 'lit']);
   const fila = (n, b) => `<a href="${n}">${n}</a>     12-Dec-2026 06:38   ${b}\n`;
   const listado = leerListado(fila('lit_sentences_detailed.tsv.bz2', 5000) + fila('lit_tags.tsv.bz2', 20) + fila('lit-eng_links.tsv.bz2', 9), 'lit');
-  assert.deepEqual([...listado], [['lit_sentences_detailed.tsv.bz2', 5000], ['lit_tags.tsv.bz2', 20]]);
+  assert.deepEqual([...listado], [['lit_sentences_detailed.tsv.bz2', 5000], ['lit_tags.tsv.bz2', 20], ['lit-eng_links.tsv.bz2', 9]]);
   const lista = listaArchivos(new Map([['lit', listado], ['abk', new Map([['abk_sentences_detailed.tsv.bz2', 30]])]]));
-  assert.deepEqual(Object.keys(lista), ['tatoeba/lit/lit_sentences_detailed.tsv.bz2', 'tatoeba/lit/lit_tags.tsv.bz2']);
+  assert.deepEqual(Object.keys(lista), ['tatoeba/lit/lit_sentences_detailed.tsv.bz2', 'tatoeba/lit/lit_tags.tsv.bz2']); // lit-eng de 9 bytes: vacío
   for (const url of Object.values(lista)) assert.equal(comprobarUrl(url), url);
   assert.throws(() => comprobarUrl('https://tatoeba.org/x'), /dominios/);
 });
@@ -269,4 +271,79 @@ test('corpus completo: encuentra una ventana en cualquier sitio del archivo, tam
   const corte = Buffer.from(todo).subarray(4 * 1024 * 1024 - 40, 4 * 1024 * 1024 + 40).toString('utf8').replace(/^�+|�+$/g, '');
   assert.equal(estaEnArchivo(latn, [corte.slice(0, 30), 'zzzzzzzzzzzzzzzzzzzzzz']), true);
   assert.equal(estaEnArchivo(rutaCorpus(dir, 'Cyrl'), ['это последняя строка']), true);
+});
+
+// ---------- Enlaces de traducción (spec 18c.1, criterios 555 y 556) ----------
+
+const FIXTURES = path.join(import.meta.dirname, 'fixtures', 'mensajes', 'tatoeba');
+const fila = (n, b) => `<a href="${n}">${n}</a>     12-Dec-2026 06:38   ${b}\n`;
+
+test('555. enlaces: listaArchivos añade L-eng, L-spa y L-X solo si el listado los declara con 60 bytes o más', () => {
+  assert.equal(MINIMO_ENLACES, 60);
+  assert.deepEqual(PIVOTES, ['eng', 'spa', 'fra', 'deu', 'rus', 'ita', 'por', 'epo', 'tur', 'ukr', 'jpn', 'nld']);
+  const html =
+    fila('lit_sentences_detailed.tsv.bz2', 5000) +
+    fila('lit-eng_links.tsv.bz2', 60) +
+    fila('lit-spa_links.tsv.bz2', 59) +
+    fila('lit-fra_links.tsv.bz2', 3000) +
+    fila('lit-lit_links.tsv.bz2', 3000) +
+    fila('lit-xyz_links.tsv.bz2', 3000) +
+    fila('lit-nld_links.tsv.bz2', 14);
+  const listado = leerListado(html, 'lit');
+  assert.equal(listado.get('lit-fra_links.tsv.bz2'), 3000);
+  const eng = new Map([['eng_sentences_detailed.tsv.bz2', 9000], ['eng-spa_links.tsv.bz2', 99999], ['eng-eng_links.tsv.bz2', 99999]]);
+  const lista = listaArchivos(new Map([['lit', listado], ['eng', eng], ['abk', new Map([['abk_sentences_detailed.tsv.bz2', 30], ['abk-eng_links.tsv.bz2', 500]])]]));
+  assert.deepEqual(Object.keys(lista).filter((r) => r.includes('_links')), ['tatoeba/lit/lit-eng_links.tsv.bz2', 'tatoeba/lit/lit-fra_links.tsv.bz2', 'tatoeba/eng/eng-spa_links.tsv.bz2']);
+  for (const url of Object.values(lista)) assert.ok(url.startsWith(`${BASE_TATOEBA}/per_language/`) && comprobarUrl(url) === url);
+  assert.equal(lista['tatoeba/lit/lit-eng_links.tsv.bz2'], 'https://downloads.tatoeba.org/exports/per_language/lit/lit-eng_links.tsv.bz2');
+});
+
+test('555. enlaces: la descarga guarda URL, fecha, tamaño y SHA-256, no repite y rechaza más de 200 MB', async (t) => {
+  const dir = carpeta(t);
+  const enlaces = fs.readFileSync(path.join(FIXTURES, 'lit-eng_links.tsv.bz2'));
+  const indice = '<a href="lit/">lit/</a>';
+  const detalle = (b) => fila('lit_sentences_detailed.tsv.bz2', 5000) + fila('lit-eng_links.tsv.bz2', b) + fila('lit-spa_links.tsv.bz2', 20);
+  const pedidas = [];
+  const cuerpos = {
+    [`${BASE_TATOEBA}/per_language/`]: indice,
+    [`${BASE_TATOEBA}/users_sentences.csv`]: 'x',
+    [`${BASE_TATOEBA}/per_language/lit/`]: detalle(100),
+    [`${BASE_TATOEBA}/per_language/lit/lit_sentences_detailed.tsv.bz2`]: BZ_A,
+    [`${BASE_TATOEBA}/per_language/lit/lit-eng_links.tsv.bz2`]: enlaces
+  };
+  const pedir = async (url, opciones) => {
+    pedidas.push(url);
+    assert.equal(opciones.redirect, 'error');
+    assert.ok(Object.hasOwn(cuerpos, url), `URL inesperada ${url}`);
+    return new Response(cuerpos[url]);
+  };
+  const r1 = await descargarTatoeba(dir, { pedir, pausaMs: 0, fecha: '2026-12-19' });
+  assert.deepEqual(r1, { nuevos: 5, repetidos: 0 });
+  const entrada = leerManifiesto(dir).archivos['tatoeba/lit/lit-eng_links.tsv.bz2'];
+  assert.deepEqual(entrada, {
+    url: `${BASE_TATOEBA}/per_language/lit/lit-eng_links.tsv.bz2`,
+    fecha: '2026-12-19',
+    bytes: enlaces.length,
+    sha256: createHash('sha256').update(enlaces).digest('hex')
+  });
+  assert.ok(!pedidas.some((u) => u.includes('lit-spa')), 'lit-spa de 20 bytes no se baja');
+  const n = pedidas.length;
+  assert.deepEqual(await descargarTatoeba(dir, { pedir, pausaMs: 0 }), { nuevos: 0, repetidos: 5 });
+  assert.equal(pedidas.length, n, 'con la misma huella no se baja nada');
+  const grande = async (url) => new Response(cuerpos[url], url.endsWith('lit-eng_links.tsv.bz2') ? { headers: { 'content-length': String(TAMANO_MAXIMO + 1) } } : {});
+  const dir2 = carpeta(t);
+  await assert.rejects(descargarTatoeba(dir2, { pedir: grande, pausaMs: 0 }), /tamaño/);
+});
+
+test('556. leerEnlaces: dos columnas enteras; formato distinto y CRC roto son error', (t) => {
+  assert.deepEqual([...leerEnlaces(path.join(FIXTURES, 'lit-eng_links.tsv.bz2'))], [[1000001, 2000001], [1000002, 2000002], [1000003, 2000002]]);
+  for (const f of ['tres-columnas', 'con-texto', 'id-cero']) {
+    assert.throws(() => [...leerEnlaces(path.join(FIXTURES, `${f}.tsv.bz2`), 'lit-eng')], /Enlaces de Tatoeba lit-eng: ha cambiado su formato/);
+  }
+  assert.throws(() => [...leerEnlaces(path.join(FIXTURES, 'tres-columnas.tsv.bz2'))], /Enlaces de Tatoeba tres-columnas\.tsv\.bz2: ha cambiado su formato/);
+  const roto = Buffer.from(fs.readFileSync(path.join(FIXTURES, 'lit-eng_links.tsv.bz2')));
+  roto[roto.length - 12] ^= 1;
+  const ruta = path.join(carpeta(t), 'lit-eng_links.tsv.bz2');
+  fs.writeFileSync(ruta, roto);
+  assert.throws(() => [...leerEnlaces(ruta)], /bzip2 no válido/);
 });
