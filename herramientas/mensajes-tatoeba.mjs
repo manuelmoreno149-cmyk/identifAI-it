@@ -172,14 +172,34 @@ export function* leerEnlaces(ruta, par = path.basename(ruta).replace(/_links\.ts
   }
 }
 
+// Ids (ordenados, sin repetir) de las frases de `iso` sin revisiones dudosas ni etiquetas de duda: valen como frase
+// intermedia de una cadena de traducciones (18c.1.3). Su autor y su licencia no importan.
+export function leerIdsValidos(rutas, iso, { dudosas = new Set() } = {}) {
+  const marcadas = new Set();
+  if (rutas.etiquetas) {
+    for (const l of lineas(rutas.etiquetas)) {
+      const [id, etiqueta] = l.split('\t');
+      if (ETIQUETAS_DUDOSAS.test(etiqueta ?? '')) marcadas.add(Number(id));
+    }
+  }
+  const ids = [];
+  for (const l of lineas(rutas.detallado)) {
+    const partes = l.split('\t');
+    if (partes.length < 4 || partes[1] !== iso) continue;
+    const id = Number(partes[0]);
+    if (Number.isInteger(id) && id >= 1 && !dudosas.has(id) && !marcadas.has(id)) ids.push(id);
+  }
+  return Uint32Array.from(ids).sort();
+}
+
 // Export de un idioma. `rutas` = {detallado, base?, cc0?, etiquetas?, niveles?}. Devuelve las frases con su origen
 // (`original`), el nivel declarado del autor y la licencia; sin las dudosas.
 export function* leerFrases(rutas, iso, { dudosas = new Set(), contar = () => {} } = {}) {
-  const origen = new Map();
+  const origen = new Map(); // id -> id de la frase de la que se tradujo (0 = original; null = desconocido)
   if (rutas.base) {
     for (const l of lineas(rutas.base)) {
       const [id, base] = l.split('\t');
-      origen.set(Number(id), base === '0');
+      origen.set(Number(id), /^[0-9]{1,16}$/.test(base ?? '') ? Number(base) : null);
     }
   }
   const cc0 = new Set();
@@ -213,7 +233,7 @@ export function* leerFrases(rutas, iso, { dudosas = new Set(), contar = () => {}
       contar('sin autor');
       continue;
     }
-    yield { id, texto: campo(partes[2]) ?? '', autor, original: origen.get(id) === true, nativo: niveles.get(autor) === NIVEL_NATIVO, cc0: cc0.has(id) };
+    yield { id, texto: campo(partes[2]) ?? '', autor, original: origen.get(id) === 0, base: origen.get(id) ?? null, nativo: niveles.get(autor) === NIVEL_NATIVO, cc0: cc0.has(id) };
   }
 }
 
@@ -230,21 +250,31 @@ const orden = (a, b) => a.h - b.h || a.id - b.id;
 
 // Fragmentos de 100 a 250 grafemas: frases largas sueltas o grupos de 2 o 3 del mismo autor (y, si con eso no salen
 // MIN_FRASES, también de autores distintos). Ninguna frase entra en dos fragmentos. Por niveles: primero los mejores.
-export function fragmentosDeFrases(frases, max = MAX_FRAGMENTOS) {
+// `traducir(grupo)` (opcional, 18c.2.1) devuelve la traducción del grupo ({en, es}) o null si no se puede (el grupo no sale y
+// sus frases quedan libres para otro).
+export function fragmentosDeFrases(frases, max = MAX_FRAGMENTOS, { traducir = null } = {}) {
   const salida = [];
   const usadas = new Set();
+  let fallo = null; // por qué no salió el último grupo: 'traduccion' o null (texto no válido)
   const listas = frases.map((f) => ({ ...f, h: semillaDe(String(f.id)) })).sort((a, b) => a.nivel - b.nivel || orden(a, b));
   const largo = (f) => (f.g ??= contarGrafemas(f.texto));
   const emitir = (grupo) => {
     const alfabeto = grupo[0].alfabeto;
     const texto = unirFrases(grupo, alfabeto);
     if (!textoMensajeValido(texto)) return false;
+    const traducciones = traducir ? traducir(grupo) : undefined;
+    if (traducciones === null) {
+      fallo = 'traduccion';
+      return false;
+    }
+    fallo = null;
     for (const f of grupo) usadas.add(f.id);
     salida.push({
       id: grupo.map((f) => f.id).join('+'),
       u: 'tatoeba',
       art: Math.max(...grupo.map((f) => f.nivel)),
-      frases: grupo.map((f) => ({ id: f.id, autor: f.autor, cc0: f.cc0 })),
+      frases: grupo.map((f) => ({ id: f.id, autor: f.autor, cc0: f.cc0, texto: f.texto })),
+      ...(traducciones === undefined ? {} : { traducciones }),
       texto,
       grafemas: contarGrafemas(texto),
       alfabeto
@@ -268,8 +298,11 @@ export function fragmentosDeFrases(frases, max = MAX_FRAGMENTOS) {
       grupo.push(f);
       const total = grupo.reduce((s, x) => s + largo(x), 0);
       if (total >= 100 && grupo.length >= 2) {
-        if (!emitir(grupo)) grupo.pop();
-        else grupo.length = 0;
+        if (!emitir(grupo)) {
+          // Sin traducción posible se descarta la frase de traducción más pesada (si no, una sola frase impediría todos los grupos de su clave).
+          if (fallo === 'traduccion') grupo.splice(grupo.reduce((m, x, k) => ((x.peso ?? 0) >= (grupo[m].peso ?? 0) ? k : m), 0), 1);
+          else grupo.pop();
+        } else grupo.length = 0;
       } else if (grupo.length === 3) {
         grupo.splice(grupo.indexOf(grupo.reduce((a, b) => (largo(a) <= largo(b) ? a : b))), 1);
       }
@@ -306,7 +339,7 @@ export function corpusDeFrases(frases, max = MAX_CORPUS) {
 
 // Escrituras sin signo de fin de frase obligatorio.
 const SIN_SIGNO = new Set(['Thai', 'Laoo', 'Khmr', 'Mymr', 'Tibt']);
-const RARO = /[\p{Cc}�\[\]{}<>_*|]/u;
+export const RARO = /[\p{Cc}�\[\]{}<>_*|]/u;
 
 export const limpiarFrase = (t) => t.replace(/\ufeff/g, '').replace(/[\s\u0085\u2028\u2029]+/g, ' ').trim().normalize('NFC');
 
@@ -341,7 +374,7 @@ export function frasesUtiles(frases, { iso, cubre = () => true, delata = () => f
     else if (!cubre(alfabeto, texto)) contar('sin fuente');
     else {
       vistas.add(texto);
-      salida.push({ id: f.id, texto, autor: f.autor, cc0: f.cc0, nivel: nivelDe(f), alfabeto });
+      salida.push({ id: f.id, texto, autor: f.autor, cc0: f.cc0, nivel: nivelDe(f), alfabeto, base: f.base ?? null });
     }
   }
   return salida;

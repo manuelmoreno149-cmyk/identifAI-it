@@ -18,8 +18,9 @@ import {
   leerJson
 } from './mensajes-fuentes.mjs';
 import { leerLocales, archivosNombres, indicesNombres, leerGentilicios, LOCALES_CLDR } from './mensajes-nombres.mjs';
-import { descargarTatoeba, listadosDe, listaArchivos, rutaTatoeba, REVISIONES, SUFIJOS } from './mensajes-tatoeba-descargas.mjs';
-import { leerFrases, leerRevisiones } from './mensajes-tatoeba.mjs';
+import { descargarTatoeba, listadosDe, listaArchivos, rutaTatoeba, rutaEnlaces, REVISIONES, SUFIJOS } from './mensajes-tatoeba-descargas.mjs';
+import { mapaDestino } from './mensajes-traduccion.mjs';
+import { leerFrases, leerIdsValidos, leerEnlaces, leerRevisiones } from './mensajes-tatoeba.mjs';
 import { escritorCorpus, estaEnArchivo, rutaCorpus } from './mensajes-corpus.mjs';
 import { FUENTES_NOTO, listaNoto, puntosDeCmap, textoCubierto } from './mensajes-fuentes-noto.mjs';
 import { construirMapa, textoMapa, MAPA_MAX_BYTES } from './mensajes-mapa.mjs';
@@ -125,13 +126,100 @@ function lectorTatoeba(descargas, manifiesto) {
   };
   const dudosas = leerRevisiones(archivo(REVISIONES));
   const nombres = { sentences_detailed: 'detallado', sentences_base: 'base', sentences_CC0: 'cc0', tags: 'etiquetas', user_languages: 'niveles' };
+  const rutasDe = (iso) => {
+    if (!Object.hasOwn(disponibles, rutaTatoeba(iso, 'sentences_detailed'))) return null;
+    const de = {};
+    for (const sufijo of SUFIJOS) if (Object.hasOwn(disponibles, rutaTatoeba(iso, sufijo))) de[nombres[sufijo]] = archivo(rutaTatoeba(iso, sufijo));
+    return de;
+  };
   return {
     codigos: [...listados.keys()],
     leerFrases(iso, contar) {
-      if (!Object.hasOwn(disponibles, rutaTatoeba(iso, 'sentences_detailed'))) return null;
-      const de = {};
-      for (const sufijo of SUFIJOS) if (Object.hasOwn(disponibles, rutaTatoeba(iso, sufijo))) de[nombres[sufijo]] = archivo(rutaTatoeba(iso, sufijo));
-      return leerFrases(de, iso, { dudosas, contar });
+      const de = rutasDe(iso);
+      return de ? leerFrases(de, iso, { dudosas, contar }) : null;
+    },
+    traduccion: fuenteTraducciones({ rutasDe, enlace: (origen, destino) => (Object.hasOwn(disponibles, rutaEnlaces(origen, destino)) ? archivo(rutaEnlaces(origen, destino)) : null), dudosas })
+  };
+}
+
+// Primer índice de `ids` (ordenado) con valor >= x.
+function primero(ids, x) {
+  let a = 0;
+  let b = ids.length;
+  while (a < b) {
+    const m = (a + b) >>> 1;
+    if (ids[m] < x) a = m + 1;
+    else b = m;
+  }
+  return a;
+}
+
+// Fuente de traducciones (18c.1.5) con memoria acotada: las frases de destino válidas de eng y spa (con su texto), los ids de
+// las frases intermedias válidas de cada pivote (listas ordenadas de enteros) y los enlaces pivote -> destino como pares
+// ordenados; los enlaces de cada idioma se leen de uno en uno.
+export function fuenteTraducciones({ rutasDe, enlace, dudosas }) {
+  const destinos = new Map();
+  const intermedias = new Map();
+  const saltos = new Map();
+  const destino = (T) => {
+    if (!destinos.has(T)) {
+      const de = rutasDe(T);
+      destinos.set(T, de ? mapaDestino(leerFrases(de, T, { dudosas })) : new Map());
+    }
+    return destinos.get(T);
+  };
+  const idsDe = (X) => {
+    if (!intermedias.has(X)) {
+      const de = rutasDe(X);
+      intermedias.set(X, de ? leerIdsValidos(de, X, { dudosas }) : new Uint32Array(0));
+    }
+    return intermedias.get(X);
+  };
+  const intermedia = (X, id) => {
+    const ids = idsDe(X);
+    const k = primero(ids, id);
+    return k < ids.length && ids[k] === id;
+  };
+  const paresDe = (X, T) => {
+    const clave = `${X}-${T}`;
+    if (!saltos.has(clave)) {
+      const ruta = enlace(X, T);
+      const validos = destino(T);
+      const xs = [];
+      const ts = [];
+      if (ruta) {
+        for (const [x, t] of leerEnlaces(ruta, clave)) {
+          if (validos.has(t) && intermedia(X, x)) {
+            xs.push(x);
+            ts.push(t);
+          }
+        }
+      }
+      const orden = Uint32Array.from(xs.keys()).sort((a, b) => xs[a] - xs[b] || ts[a] - ts[b]);
+      saltos.set(clave, { xs: Uint32Array.from(orden, (k) => xs[k]), ts: Uint32Array.from(orden, (k) => ts[k]) });
+    }
+    return saltos.get(clave);
+  };
+  return {
+    destino,
+    intermedia,
+    saltos(X, T, x) {
+      const { xs, ts } = paresDe(X, T);
+      const salida = [];
+      for (let k = primero(xs, x); k < xs.length && xs[k] === x; k++) salida.push(ts[k]);
+      return salida;
+    },
+    enlaces(L, X, ids) {
+      const mapa = new Map();
+      const ruta = enlace(L, X);
+      if (!ruta) return mapa;
+      for (const [s, y] of leerEnlaces(ruta, `${L}-${X}`)) {
+        if (!ids.has(s)) continue;
+        const lista = mapa.get(s);
+        if (lista) lista.push(y);
+        else mapa.set(s, [y]);
+      }
+      return mapa;
     }
   };
 }
@@ -199,6 +287,7 @@ function leerBanco(r) {
   if (!fs.existsSync(r.banco)) throw new Error('No hay banco: ejecuta npm run mensajes -- --descargar y -- --banco.');
   const banco = leerJson(fs.readFileSync(r.banco, 'utf8'), 'banco.json');
   if (banco.version !== 1 || !banco.idiomas) throw new Error('privado/mensajes/banco.json no es válido.');
+  if (banco.fuente_textos === 'tatoeba' && !banco.traducciones) throw new Error('El banco no tiene traducciones: ejecuta npm run mensajes -- --banco.');
   return banco;
 }
 

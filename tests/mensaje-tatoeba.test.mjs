@@ -209,12 +209,21 @@ test('nombres de CLDR: español, y el inglés solo como reserva', () => {
   assert.equal(nombres.en.has('en-alt-long'), false);
 });
 
+// Fuente de traducciones de prueba: cada frase 1..30 tiene una inglesa (1000 + id) y una española (2000 + id), directas.
+const traduccionDePrueba = {
+  destino: (T) => new Map(Array.from({ length: 30 }, (_, k) => [(T === 'eng' ? 1000 : 2000) + k + 1, { id: (T === 'eng' ? 1000 : 2000) + k + 1, texto: `Sentence ${k + 1}.`, autor: 'ana', cc0: false, nativo: false, base: null }])),
+  intermedia: () => false,
+  saltos: () => [],
+  enlaces: (L, X) => new Map(Array.from({ length: 30 }, (_, k) => [k + 1, [(X === 'eng' ? 1000 : 2000) + k + 1]]))
+};
+
 test('banco con Tatoeba: mínimo de frases, lenguas antiguas y ficha con ids y autores', () => {
   assert.equal(FUENTE_UDHR, false, 'la UDHR sigue desactivada hasta tener permiso');
   const frases = (n) => Array.from({ length: n }, (_, k) => base(k + 1, oracion(k + 1)));
   const banco = construirBancoTatoeba({
     codigos: ['lit', 'xaa', 'lat', 'epo'],
     leerFrases: (iso) => frases(iso === 'xaa' ? MIN_FRASES - 1 : 30),
+    traduccion: traduccionDePrueba,
     territorios: TERRITORIOS,
     alias: new Map([['lit', { destino: 'lt', motivo: 'overlong' }]]),
     glottolog: new Map(['lit', 'xaa', 'lat', 'epo'].map((i) => [i, { nombre: `Lang ${i}`, lat: 55, lon: 24, familia: null }])),
