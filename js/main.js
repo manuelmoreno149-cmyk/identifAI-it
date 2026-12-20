@@ -2458,6 +2458,9 @@ function anunciarMensaje(texto) {
   if (el) el.textContent = texto;
 }
 
+// El encuadre automático de la revelación no se anuncia (no es una acción del jugador y pisaría los avisos de la traducción).
+let encuadreSinAviso = false;
+let relojEncuadreSinAviso = null;
 function asegurarMapa() {
   if (mapa || !paises) return mapa;
   mapa = crearMapa($('mensaje-mapa'), {
@@ -2465,6 +2468,10 @@ function asegurarMapa() {
     alPunto: (p) => despachar({ tipo: 'MENSAJE_PUNTO', lat: p.lat, lon: p.lon }),
     alVista: ({ zoom }) => {
       const num = String(Math.round(zoom * 10) / 10);
+      if (encuadreSinAviso) {
+        encuadreSinAviso = false;
+        return;
+      }
       anunciarMensaje(rellenar(t().mensaje.anuncio_zoom, { zoom: estado.idioma === 'es' ? num.replace('.', ',') : num }));
     },
     movimientoReducido
@@ -2767,6 +2774,11 @@ function mostrarRevelacionMapa(e) {
   mapa.ponerChincheta(pin);
   if (ficha.t === 0) {
     const fuera = m.cercano && !m.cercano.dentro;
+    encuadreSinAviso = true;
+    clearTimeout(relojEncuadreSinAviso);
+    relojEncuadreSinAviso = setTimeout(() => {
+      encuadreSinAviso = false; // si el encuadre no cambió el zoom, no queda armado para el siguiente
+    }, 1500);
     mapa.mostrarRevelacion({
       zonas: { p: ficha.p, c: ficha.c },
       chincheta: pin,
