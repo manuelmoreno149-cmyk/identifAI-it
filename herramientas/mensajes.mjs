@@ -429,7 +429,7 @@ function ordenPublicar({ raiz = RAIZ, noto }) {
   ];
 }
 
-const USO = 'Uso: npm run mensajes [-- --descargar | --banco [--mapa-forzado] | --dias=K | --nueva | --descartar=N.P[,N.P] | --revisado | --ejemplo]';
+const USO = 'Uso: npm run mensajes [-- --descargar | --banco [--mapa-forzado] | --dias=K | --nueva | --descartar=N.P[,N.P] | --inventar=N.P[,N.P] | --revisado | --ejemplo]';
 
 // Opciones de propuesta -> mensajes, o null si la combinación no es válida.
 async function ordenDiaria(argv, opciones) {
@@ -438,6 +438,12 @@ async function ordenDiaria(argv, opciones) {
     return proponer({ ...opciones, ejemplo: true });
   }
   if (argv.length === 1 && argv[0] === '--revisado') return ordenPublicar(opciones);
+  if (argv.length === 1 && argv[0].startsWith('--inventar=')) {
+    // Cambia un mensaje real por uno inventado (el día no puede pasar de 2 inventados).
+    const pedidos = argv[0].slice('--inventar='.length).split(',').map((x) => /^([1-9]\d{0,4})\.([1-5])$/.exec(x));
+    if (pedidos.some((m) => m === null)) throw new Error('--inventar espera N.P[,N.P…] (número de mensaje y posición de 1 a 5).');
+    return ordenDescartar({ ...opciones, pedidos: pedidos.map((m) => ({ n: Number(m[1]), posicion: Number(m[2]), inventar: true })) });
+  }
   if (argv.length === 1 && argv[0].startsWith('--descartar=')) {
     const pedidos = argv[0].slice('--descartar='.length).split(',').map((x) => /^([1-9]\d{0,4})\.([1-5])$/.exec(x));
     if (pedidos.some((m) => m === null)) throw new Error('--descartar espera N.P[,N.P…] (número de mensaje y posición de 1 a 5).');

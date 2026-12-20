@@ -152,12 +152,13 @@ export async function descartar({ propuesta, pedidos, banco, generador, usos, di
     if (!dia || !Number.isInteger(posicion) || posicion < 1 || posicion > 5) throw new Error(`La propuesta no tiene el mensaje ${n}.${posicion}.`);
   }
   const viejas = [];
-  for (const { n, posicion } of pedidos) {
+  for (const { n, posicion, inventar = false } of pedidos) {
     const dia = nueva.dias.find((d) => d.n === n);
     const anterior = dia.mensajes[posicion - 1];
     if (anterior.grupo) nueva.vetados.push(anterior.grupo);
+    if (inventar && (anterior.t === 1 || dia.mensajes.filter((m) => m.t === 1).length >= 2)) throw new Error(`El n.º ${n}.${posicion} ya es inventado o el día ya tiene 2 inventados.`);
     nueva.descartes++;
-    const mensaje = sustituto({ banco, generador, dias: nueva.dias, n, posicion, semilla: nueva.semilla, usos, vetados: nueva.vetados, vez: nueva.descartes });
+    const mensaje = sustituto({ banco, generador, dias: nueva.dias, n, posicion, semilla: nueva.semilla, usos, vetados: nueva.vetados, vez: nueva.descartes, inventar });
     await crearFuente(mensaje, { dir, leerNoto, ocupados });
     dia.mensajes[posicion - 1] = mensaje;
     viejas.push(anterior.fuente.id);

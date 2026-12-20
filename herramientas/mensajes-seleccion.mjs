@@ -195,14 +195,15 @@ export function seleccionarDias({ banco, generador, desde, hasta, semilla, usos 
 }
 
 // Sustituto del mensaje en (n, posición) de una propuesta, del mismo tipo y hueco (--descartar).
-export function sustituto({ banco, generador, dias, n, posicion, semilla, usos, vetados, vez }) {
+export function sustituto({ banco, generador, dias, n, posicion, semilla, usos, vetados, vez, inventar = false }) {
   const dia = dias.find((d) => d.n === n);
   const actual = dia.mensajes[posicion - 1];
   const demas = dia.mensajes.filter((_, k) => k !== posicion - 1);
   const semillaNueva = `${semilla}|${n}|descarte-${posicion}-${vez}`;
   const otros = [...usos, ...dias.flatMap((d) => d.mensajes.filter((m) => m !== actual).map((m) => usoDe(d.n, m)))];
   const ocupados = new Set([...vetados, ...demas.map((m) => m.grupo).filter(Boolean)]);
-  if (actual.t === 1) {
+  // inventar: cambia un real por un inventado (--inventar); sin él, el sustituto es del mismo tipo
+  if (actual.t === 1 || inventar) {
     const nuevo = mensajeInventado(banco, generador, { semilla: semillaNueva, vetados: ocupados });
     if (!nuevo) throw new Error(`No sale otro texto inventado para el n.º ${n}.`);
     return nuevo;
