@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { TEXTOS, RUTAS } from '../js/textos.js';
 import { IDIOMAS } from '../js/diario.js';
 
@@ -38,7 +39,10 @@ const CLAVES = {
     'anuncio_sello_marcado', 'anuncio_sello_quitado', 'anuncio_zoom', 'sello_real', 'se_habla', 'y_mas', 'zona_circulo', 'era_real',
     'bien_visto', 'colado', 'era_inventado', 'oculta', 'puntos_etiqueta', 'cuenta', 'dentro', 'lejos', 'cuenta_sello_real',
     'cuenta_punto_inventado', 'distancia', 'km', 'credito_una', 'credito_varias', 'credito_aria', 'licencia_aria', 'total',
-    'cuadros_etiqueta', 'ficha_resultado', 'respuesta_punto', 'respuesta_sello', 'respuesta_ausente'
+    'cuadros_etiqueta', 'ficha_resultado', 'respuesta_punto', 'respuesta_sello', 'respuesta_ausente',
+    // 18c.5.6 y 18d.5.3: traducción de Tatoeba en la revelación (botón, crédito, líneas y anuncios)
+    'ver_traduccion', 'ocultar_traduccion', 'ver_original', 'traduccion_etiqueta', 'traduccion_credito', 'traduccion_credito_aria',
+    'traduccion_indirecta', 'traduccion_inventado', 'anuncio_traduccion', 'anuncio_original', 'sin_traduccion'
   ],
   cargando: ['texto', 'texto_mensaje'],
   cuenta_atras: ['aviso'],
@@ -404,8 +408,10 @@ test('39. límites de longitud de 3.1, medidos con el texto rellenado, en cada i
       else if (/^seo\.titulo_/.test(ruta)) assert.ok(largo <= 60, `${idioma}.${ruta} mide ${largo}`);
       else if (/^seo\.descripcion_/.test(ruta)) assert.ok(largo >= 70 && largo <= 155, `${idioma}.${ruta} mide ${largo}`);
       else if (ruta === 'instrucciones.ejemplo') assert.ok(largo <= 80, `${idioma}.${ruta} mide ${largo}`);
-      // 18.8.1: mensaje.ayuda en es es el texto literal del encargo (exacto) y pasa de 90; pendiente de decisión del usuario.
+      // 18.8.1 y D-376: mensaje.ayuda en es es el texto literal del encargo (exacto) y pasa de 90; excepción de longitud (≤ 120).
       else if (ruta === 'mensaje.ayuda' && idioma === 'es') assert.ok(largo <= 120, `${idioma}.${ruta} mide ${largo}`);
+      // 18c.9 y 18d.5.3: la introducción de los créditos de Mensaje (solo con lanzamiento) lleva varias frases; excepción de longitud (≤ 600).
+      else if (ruta === 'creditos.mensajes_intro') assert.ok(largo <= 600, `${idioma}.${ruta} mide ${largo}`);
       else assert.ok(largo <= 90, `${idioma}.${ruta} mide ${largo}`);
     }
     for (const [ruta, limite] of Object.entries(max)) {
@@ -801,4 +807,89 @@ test('536. Mensaje interceptado (18.8.1): valores exactos, conteos, límites y f
       else assert.equal(/\d\.\d{3}\b/.test(valor), false, `${idioma}.${ruta}: ${valor}`);
     }
   }
+});
+
+// ---------- Traducción de Tatoeba y contenido (spec 18c y 18d) ----------
+
+const LEER = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
+const valorDe = (T, ruta) => ruta.split('.').reduce((v, k) => v?.[k], T);
+
+// Claves que main.js pinta en la revelación y en la ficha del resultado (18c.5.3, 18d.5.2).
+const CLAVES_TRADUCCION = [
+  'ver_traduccion', 'ocultar_traduccion', 'ver_original', 'traduccion_etiqueta', 'traduccion_credito', 'traduccion_credito_aria',
+  'traduccion_indirecta', 'traduccion_inventado', 'anuncio_traduccion', 'anuncio_original', 'sin_traduccion'
+];
+
+test('584. claves de traducción (18c.5.6 y 18d.5.3): existen en en y es, valores exactos, marcadores y límites', () => {
+  const exactos = {
+    en: { ver_traduccion: 'Show translation', traduccion_inventado: "This text means nothing: it's a forgery.", sin_traduccion: 'No translation available' },
+    es: {
+      ver_traduccion: 'Ver traducción',
+      traduccion_credito: 'Traducción de Tatoeba',
+      traduccion_inventado: 'Este texto no significa nada: es una falsificación.',
+      sin_traduccion: 'Sin traducción disponible'
+    }
+  };
+  for (const idioma of IDIOMAS) {
+    const M = TEXTOS[idioma].mensaje;
+    for (const k of CLAVES_TRADUCCION) assert.equal(typeof M[k], 'string', `${idioma}.mensaje.${k}`);
+    for (const [k, v] of Object.entries(exactos[idioma])) assert.equal(M[k], v, `${idioma}.mensaje.${k}`);
+    for (const k of ['ver_traduccion', 'ocultar_traduccion', 'ver_original']) {
+      assert.ok([...M[k]].length <= 22, `${idioma}.mensaje.${k} mide ${[...M[k]].length} (máx. 22)`);
+    }
+    assert.ok([...M.traduccion_indirecta].length <= 50, `${idioma}.mensaje.traduccion_indirecta`);
+    assert.ok([...M.sin_traduccion].length <= 30, `${idioma}.mensaje.sin_traduccion`);
+    assert.deepEqual(M.traduccion_credito_aria.match(/\{\w+\}/g), ['{id}', '{autor}'], `${idioma}.mensaje.traduccion_credito_aria`);
+    assert.deepEqual(M.traduccion_etiqueta.match(/\{\w+\}/g), null, `${idioma}.mensaje.traduccion_etiqueta`);
+  }
+  assert.equal(TEXTOS.en.mensaje.traduccion_credito_aria, 'Translation {id} by {autor} on Tatoeba (opens in a new tab)');
+  assert.equal(TEXTOS.es.mensaje.traduccion_credito_aria, 'Traducción {id} de {autor} en Tatoeba (se abre en otra pestaña)');
+});
+
+test('584. las claves que usa la plantilla y las que pinta main.js existen en los dos idiomas', () => {
+  const plantilla = LEER('../herramientas/plantillas/juego.html');
+  const rutas = new Set([...plantilla.matchAll(/data-texto(?:-aria)?="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of plantilla.matchAll(/\[\[(?:en:|es:)?([^\]]+)\]\]/g)) rutas.add(m[1]);
+  for (const k of CLAVES_TRADUCCION) rutas.add(`mensaje.${k}`);
+  rutas.add('mensaje.descifrando');
+  for (const idioma of IDIOMAS) {
+    for (const r of rutas) assert.notEqual(valorDe(TEXTOS[idioma], r), undefined, `${idioma}.${r} no existe (plantilla o main.js)`);
+  }
+});
+
+test('585. «Cómo jugar» (en y es): lo nuevo de Mensaje va en solo-mensaje y el aviso de próximamente en sin-mensaje', () => {
+  for (const idioma of IDIOMAS) {
+    const texto = LEER(`../herramientas/contenido/${idioma}/como_jugar.html`);
+    const cuerpo = texto.slice(texto.indexOf('\n-->') + 4);
+    let dentro = null;
+    let abiertas = 0;
+    const lineas = [];
+    for (const linea of cuerpo.split('\n')) {
+      const t = linea.trim();
+      if (t === '<!-- solo-mensaje -->' || t === '<!-- sin-mensaje -->') {
+        assert.equal(dentro, null, `${idioma}: marca anidada`);
+        dentro = t.includes('solo') ? 'solo-mensaje' : 'sin-mensaje';
+        abiertas++;
+      } else if (t === '<!-- /solo-mensaje -->' || t === '<!-- /sin-mensaje -->') {
+        assert.equal(dentro, t.includes('/solo') ? 'solo-mensaje' : 'sin-mensaje', `${idioma}: cierre sin apertura`);
+        dentro = null;
+      } else lineas.push([linea, dentro]);
+    }
+    assert.equal(dentro, null, `${idioma}: marca sin cerrar`);
+    assert.ok(abiertas > 0, `${idioma}: sin marcas`);
+    for (const [linea, tipo] of lineas) {
+      if (/Intercepted message|Mensaje interceptado/.test(linea)) assert.notEqual(tipo, null, `${idioma} fuera de marca: ${linea}`);
+      if (/Show translation|Ver traducción/.test(linea)) assert.equal(tipo, 'solo-mensaje', `${idioma} traducción fuera de solo-mensaje: ${linea}`);
+      if (/coming soon|llegará pronto/.test(linea)) assert.equal(tipo, 'sin-mensaje', `${idioma} próximamente fuera de sin-mensaje: ${linea}`);
+    }
+  }
+});
+
+test('608. sin_traduccion exacto y creditos.mensajes_intro: «de dos a cinco» / «two to five» y «cuando Tatoeba la tiene» / «when Tatoeba has one»', () => {
+  assert.equal(TEXTOS.en.mensaje.sin_traduccion, 'No translation available');
+  assert.equal(TEXTOS.es.mensaje.sin_traduccion, 'Sin traducción disponible');
+  assert.ok(TEXTOS.en.creditos.mensajes_intro.includes('two to five'));
+  assert.ok(TEXTOS.en.creditos.mensajes_intro.includes('when Tatoeba has one'));
+  assert.ok(TEXTOS.es.creditos.mensajes_intro.includes('de dos a cinco'));
+  assert.ok(TEXTOS.es.creditos.mensajes_intro.includes('cuando Tatoeba la tiene'));
 });

@@ -512,7 +512,7 @@
   </section>
 
   <!-- Mensaje interceptado (18.6.3, R24): la ficha de papel y el mapa; la revelacion va en la misma pantalla -->
-  <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" hidden>
+  <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" data-traduccion="no" data-compacta="0" data-desborde="no" hidden>
     <header class="mensaje-cabecera">
       <button type="button" class="boton-volver" data-accion="volver-portada"><span class="boton-volver-flecha" aria-hidden="true">←</span><span class="boton-texto" data-texto="mensaje.volver">Todos los expedientes</span></button>
       <h2 id="mensaje-titulo"><span id="mensaje-titulo-reto" data-texto="portada.reto_mensaje">Mensaje interceptado</span> · <span id="mensaje-titulo-caso"></span></h2>
@@ -527,8 +527,18 @@
             <p id="mensaje-ficha-titulo"></p>
             <p class="mensaje-ficha-secreto" data-texto="mensaje.alto_secreto">ALTO SECRETO</p>
           </header>
-          <p id="mensaje-texto" dir="auto" translate="no" class="notranslate"></p>
+          <!-- Caja de medida (18c.5.3): su alto lo da la composicion, no el tamano de letra de lo que lleva -->
+          <div id="mensaje-ficha-cuerpo">
+            <p id="mensaje-texto" dir="auto" translate="no" class="notranslate"></p>
+            <div id="mensaje-traduccion" hidden>
+              <p id="mensaje-traduccion-texto"><span class="solo-lectores" data-texto="mensaje.traduccion_etiqueta">Traducción:</span> <span id="mensaje-traduccion-frase"></span></p>
+              <p id="mensaje-traduccion-credito"></p>
+            </div>
+            <p id="mensaje-traduccion-nula" hidden></p>
+            <p id="mensaje-traduccion-aviso" hidden></p>
+          </div>
           <p id="mensaje-cargando" data-texto="mensaje.descifrando" hidden>Descifrando la transmisión...</p>
+          <button type="button" id="mensaje-traduccion-boton" class="mensaje-traduccion-boton" data-accion="mensaje-traduccion" aria-expanded="false" aria-controls="mensaje-traduccion" hidden><span class="boton-texto" id="mensaje-traduccion-boton-texto"></span></button>
           <p class="mensaje-ficha-sello" aria-hidden="true" data-texto="mensaje.sello_titulo">FALSIFICACIÓN</p>
         </article>
         <p id="mensaje-consigna" data-texto="mensaje.consigna">¿IDIOMA REAL? SEÑALA EN EL MAPA DE DÓNDE VIENE. ¿INVENTADO? MARCA EL SELLO.</p>
@@ -681,6 +691,13 @@
     </div>
     <div id="ficha-mensaje" hidden>
       <p id="ficha-mensaje-texto" dir="auto" translate="no" class="notranslate"></p>
+      <button type="button" id="ficha-mensaje-traduccion-boton" class="mensaje-traduccion-boton" data-accion="ficha-mensaje-traduccion" aria-expanded="false" aria-controls="ficha-mensaje-traduccion" hidden><span class="boton-texto"></span></button>
+      <div id="ficha-mensaje-traduccion" hidden>
+        <p id="ficha-mensaje-traduccion-texto"><span class="solo-lectores" data-texto="mensaje.traduccion_etiqueta">Traducción:</span> <span id="ficha-mensaje-traduccion-frase"></span></p>
+        <p id="ficha-mensaje-traduccion-credito"></p>
+      </div>
+      <p id="ficha-mensaje-traduccion-nula" hidden></p>
+      <p id="ficha-mensaje-traduccion-aviso" hidden></p>
       <p id="ficha-mensaje-sello"></p>
       <p id="ficha-mensaje-titulo"></p>
       <p id="ficha-mensaje-zona"></p>

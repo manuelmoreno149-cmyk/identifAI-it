@@ -290,7 +290,19 @@ export const TEXTOS = {
       ficha_resultado: 'Message {i}/5',
       respuesta_punto: 'Your pin: {lat}, {lon}',
       respuesta_sello: 'You marked the stamp',
-      respuesta_ausente: 'No answer: you left the page'
+      respuesta_ausente: 'No answer: you left the page',
+      // 18c.5.6 y 18d.5.3 (propuesta; el botón y las líneas los pone main.js)
+      ver_traduccion: 'Show translation',
+      ocultar_traduccion: 'Hide translation',
+      ver_original: 'Show original',
+      traduccion_etiqueta: 'Translation:',
+      traduccion_credito: 'Translation from Tatoeba',
+      traduccion_credito_aria: 'Translation {id} by {autor} on Tatoeba (opens in a new tab)',
+      traduccion_indirecta: 'indirect translation, via another language',
+      traduccion_inventado: "This text means nothing: it's a forgery.",
+      anuncio_traduccion: 'Translation shown',
+      anuncio_original: 'Original text shown',
+      sin_traduccion: 'No translation available'
     },
 
     revelacion: {
@@ -500,8 +512,8 @@ export const TEXTOS = {
       volver: 'Back to the front page',
       otro_idioma: 'Español',
       mensajes: 'Intercepted message',
-      mensajes_intro: 'Real messages: Tatoeba sentences by their authors (CC BY 2.0 FR; some CC0 1.0).',
-      mensajes_cambios: 'Changes: some messages join 2 or 3 sentences; spacing and Unicode are normalized.',
+      mensajes_intro: 'The real messages are sentences from Tatoeba by their authors (CC BY 2.0 FR; some CC0 1.0). Once you answer, each real message shows its author with a link to the sentence and, when Tatoeba has one, its English or Spanish translation, also from Tatoeba, with its own author and license; some translations are indirect, through a third language. Changes: some messages join two to five sentences by the same author; spacing and Unicode form are normalized. Made-up texts are generated from a statistical model of Tatoeba sentences.',
+      mensajes_cambios: 'Changes: some messages join two to five sentences; spacing and Unicode are normalized.',
       mensajes_inventados: 'Made-up texts come from a statistical model of Tatoeba sentences.',
       mensajes_fuentes: 'Data sources'
     },
@@ -857,7 +869,7 @@ export const TEXTOS = {
       sello_desc: 'idioma inventado',
       confirmar: 'Confirmar origen',
       siguiente: 'Siguiente mensaje →',
-      // Exacto (literal del encargo), pendiente de decisión: pasa de 90 caracteres (ver el informe).
+      // Exacto (literal del encargo, D-376): pasa de 90 caracteres; la excepción de longitud (≤ 120) está en tests/textos.test.mjs.
       ayuda: 'Toca el mapa para clavar la chincheta. Pellizca o usa + / − para acercarte. Puedes moverla antes de confirmar.',
       ayuda_corta: 'Toca para clavar. Pellizca para acercarte.',
       mapa_etiqueta: 'Mapamundi. Flechas: mover la chincheta; + y −: zoom; F: sello; Intro: confirmar.',
@@ -899,7 +911,19 @@ export const TEXTOS = {
       ficha_resultado: 'Mensaje {i}/5',
       respuesta_punto: 'Tu chincheta: {lat}, {lon}',
       respuesta_sello: 'Marcaste el sello',
-      respuesta_ausente: 'Sin respuesta: saliste de la página'
+      respuesta_ausente: 'Sin respuesta: saliste de la página',
+      // 18c.5.6 y 18d.5.3 (propuesta; el botón y las líneas los pone main.js)
+      ver_traduccion: 'Ver traducción',
+      ocultar_traduccion: 'Ocultar traducción',
+      ver_original: 'Ver original',
+      traduccion_etiqueta: 'Traducción:',
+      traduccion_credito: 'Traducción de Tatoeba',
+      traduccion_credito_aria: 'Traducción {id} de {autor} en Tatoeba (se abre en otra pestaña)',
+      traduccion_indirecta: 'traducción indirecta, a través de otro idioma',
+      traduccion_inventado: 'Este texto no significa nada: es una falsificación.',
+      anuncio_traduccion: 'Traducción a la vista',
+      anuncio_original: 'Texto original a la vista',
+      sin_traduccion: 'Sin traducción disponible'
     },
 
     revelacion: {
@@ -1109,8 +1133,8 @@ export const TEXTOS = {
       volver: 'Volver a la portada',
       otro_idioma: 'English',
       mensajes: 'Mensaje interceptado',
-      mensajes_intro: 'Mensajes reales: frases de Tatoeba de sus autores (CC BY 2.0 FR; algunas, CC0 1.0).',
-      mensajes_cambios: 'Cambios: algunos mensajes unen 2 o 3 frases; se normalizan espacios y forma Unicode.',
+      mensajes_intro: 'Los mensajes reales son frases de Tatoeba de sus autores (CC BY 2.0 FR; algunas, CC0 1.0). Al responder, cada mensaje real muestra su autor con un enlace a la frase y, cuando Tatoeba la tiene, su traducción al inglés o al español, también de Tatoeba, con su autor y su licencia; algunas traducciones son indirectas, a través de un tercer idioma. Cambios: algunos mensajes unen de dos a cinco frases del mismo autor; se normalizan los espacios y la forma Unicode. Los textos inventados salen de un modelo estadístico de frases de Tatoeba.',
+      mensajes_cambios: 'Cambios: algunos mensajes unen de dos a cinco frases; se normalizan espacios y Unicode.',
       mensajes_inventados: 'Los textos inventados salen de un modelo estadístico de frases de Tatoeba.',
       mensajes_fuentes: 'Fuentes de datos'
     },
