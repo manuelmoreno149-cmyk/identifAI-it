@@ -24,7 +24,8 @@ import {
   reanudarMensaje,
   respondidosMensaje,
   totalMensaje,
-  transicionMensaje
+  transicionMensaje,
+  traduccionDe
 } from './mensaje.js';
 
 // Milisegundos de observación por prueba; null = sin límite [D-81].
@@ -249,7 +250,7 @@ function conRetoMensaje(estado, cambios) {
 // Datos que transicionMensaje necesita del caso (bloques ofuscados, solo ahí) [18.3.2].
 function datosMensaje(estado) {
   const caso = estado.retos.mensaje.caso;
-  return { clave: caso.clave, n: caso.n, textos: caso.textos, fichas: caso.fichas };
+  return { clave: caso.clave, n: caso.n, textos: caso.textos, fichas: caso.fichas, traducciones: caso.traducciones };
 }
 
 const aErrorCalendario = (estado) => ({ ...estado, ...LIMPIO, pantalla: 'error', error: 'calendario' });
@@ -407,6 +408,8 @@ export function transicion(estado, evento) {
       } else {
         mensaje.ficha = desofuscarFichaMensaje(datos.fichas?.[mensaje.indice], datos.clave, datos.n, mensaje.indice);
         if (mensaje.ficha === null) return aErrorCalendario(estado);
+        mensaje.traduccion = traduccionDe(mensaje.ficha, datos.traducciones?.[mensaje.indice], datos.clave, datos.n, mensaje.indice);
+        mensaje.verTraduccion = false;
       }
       return { ...estado, ...LIMPIO, pantalla: 'mensaje', mensaje, fecha: evento.fecha ?? null, error: null };
     }
@@ -415,6 +418,7 @@ export function transicion(estado, evento) {
     case 'MENSAJE_PINTADO':
     case 'MENSAJE_PUNTO':
     case 'MENSAJE_SELLO':
+    case 'MENSAJE_TRADUCCION':
     case 'MENSAJE_CONFIRMAR': {
       if (pantalla !== 'mensaje' || estado.reto !== 'mensaje' || !estado.mensaje || !estado.retos.mensaje.caso) return estado;
       const mensaje = transicionMensaje(estado.mensaje, evento, datosMensaje(estado));
@@ -481,7 +485,7 @@ export function transicion(estado, evento) {
         if (estado.reto !== 'mensaje' || !m || m.fase !== 'revelacion' || !estado.retos.mensaje.caso) return estado;
         if (m.indice === 4) {
           // La partida ya está terminada en el almacén desde la 5.ª respuesta; quedan respuestas y puntos.
-          const final = { ...m, texto: null, ficha: null, cercano: null, seleccion: null, activo: false, motivo: null };
+          const final = { ...m, texto: null, ficha: null, cercano: null, seleccion: null, activo: false, motivo: null, traduccion: null, verTraduccion: false };
           return { ...estado, ...LIMPIO, mensaje: final, pantalla: 'resultado', retos: conRetoMensaje(estado, { jugado: true, enCurso: null }) };
         }
         const mensaje = transicionMensaje(m, evento, datosMensaje(estado));

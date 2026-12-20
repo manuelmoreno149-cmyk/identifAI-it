@@ -623,7 +623,9 @@ export function partidaMensajeNueva() {
     texto: null,
     ficha: null,
     cercano: null,
-    motivo: null
+    motivo: null,
+    traduccion: null,
+    verTraduccion: false
   };
 }
 
@@ -685,13 +687,24 @@ export function reanudarMensaje(enCurso, { revelar = null } = {}) {
   return { ...base, indice: k };
 }
 
+// Traducción de un real (solo tras responder): null en inventados y si no se descifra o no corresponde a la ficha [18c.5.2].
+export function traduccionDe(ficha, bloque, clave, n, i) {
+  if (!ficha || ficha.t !== 0) return null;
+  const tr = desofuscarTraduccionMensaje(bloque, clave, n, i);
+  if (tr === null || !traduccionCorresponde(tr, ficha)) {
+    if (typeof console !== 'undefined') console.warn('Mensaje: traducción no disponible.');
+    return null;
+  }
+  return tr;
+}
+
 const conRespuesta = (lista, i, valor) => lista.map((x, k) => (k === i ? valor : x));
 
 const mismoPunto = (a, b) => a !== null && a.tipo === 'punto' && b.tipo === 'punto' && a.lat === b.lat && a.lon === b.lon;
 
 // Eventos MENSAJE_*, VOLVIO y SIGUIENTE (indice < 4) sobre el subobjeto `mensaje`.
 // null = error de datos (texto o ficha que no se descifran, o puntuarMensaje que lanza). Nunca lanza.
-export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas } = {}) {
+export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, traducciones } = {}) {
   const m = mensaje;
   if (!m || !evento) return m;
   const i = m.indice;
@@ -708,7 +721,9 @@ export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas } 
       seleccion: null,
       ficha,
       cercano: cercano(ficha),
-      motivo
+      motivo,
+      traduccion: traduccionDe(ficha, traducciones?.[i], clave, n, i),
+      verTraduccion: false
     };
   };
   try {
@@ -741,8 +756,12 @@ export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas } 
         if (m.fase !== 'revelacion' || i >= 4) return m;
         const texto = desofuscarTextoMensaje(textos?.[i + 1], clave, n, i + 1);
         if (texto === null) return null;
-        return { ...m, indice: i + 1, fase: 'responder', activo: false, seleccion: null, texto, ficha: null, cercano: null, motivo: null };
+        return { ...m, indice: i + 1, fase: 'responder', activo: false, seleccion: null, texto, ficha: null, cercano: null, motivo: null, traduccion: null, verTraduccion: false };
       }
+      case 'MENSAJE_TRADUCCION':
+        if (m.fase !== 'revelacion' || m.ficha?.t !== 0 || m.traduccion === null || m.traduccion === undefined) return m;
+        if (m.traduccion.en === null && m.traduccion.es === null) return m;
+        return { ...m, verTraduccion: !m.verTraduccion };
       default:
         return m;
     }
@@ -791,4 +810,88 @@ export function desofuscarTraduccionMensaje(cadena, clave, n, i) {
   } catch {
     return null;
   }
+}
+
+// ---------- Traducción en la revelación (18c, 18d) ----------
+
+export const LENGUA_DESTINO = Object.freeze({ en: 'eng', es: 'spa' });
+
+// Qué ve el jugador bajo el texto de la revelación [18d.5.1]: nada | inventado | propia | boton | sin.
+export function estadoTraduccion(ficha, traduccion, idioma) {
+  if (!ficha) return 'nada';
+  if (ficha.t === 1) return 'inventado';
+  if (ficha.v !== 2 || !traduccion) return 'nada';
+  if (ficha.i === LENGUA_DESTINO[idioma]) return 'propia';
+  return traduccion[idioma] ? 'boton' : 'sin';
+}
+
+// Texto de la traducción al idioma (frases unidas con un espacio) o null.
+export function textoTraduccion(tr, idioma) {
+  const lista = tr?.[idioma];
+  return Array.isArray(lista) ? lista.map((e) => e[0]).join(' ') : null;
+}
+
+// Crédito de la traducción: {frases: [{id, autor}], licencia, indirecta} o null.
+export function creditoTraduccion(tr, idioma) {
+  const lista = tr?.[idioma];
+  if (!Array.isArray(lista)) return null;
+  const hayCc0 = lista.some((e) => e[3] === 1);
+  const hayBy = lista.some((e) => e[3] === 0);
+  return {
+    frases: lista.map((e) => ({ id: e[1], autor: e[2] })),
+    licencia: hayBy && hayCc0 ? 'CC BY 2.0 FR / CC0 1.0' : hayCc0 ? 'CC0 1.0' : 'CC BY 2.0 FR',
+    indirecta: lista.some((e) => e[4] !== null)
+  };
+}
+
+// [{id, autor}] en orden -> [{autor, frases: [{id, posicion}]}], un elemento por autor en orden de primera aparición [18d.6].
+export function agruparCredito(frases) {
+  const grupos = [];
+  (frases ?? []).forEach((f, k) => {
+    let g = grupos.find((x) => x.autor === f.autor);
+    if (!g) {
+      g = { autor: f.autor, frases: [] };
+      grupos.push(g);
+    }
+    g.frases.push({ id: f.id, posicion: k + 1 });
+  });
+  return grupos;
+}
+
+export const LETRA_SUELO_PX = 10;
+export const INTERLINEADOS = Object.freeze([1.5, 1.4, 1.35, 1.3]);
+
+// Algoritmo de 18c.6.1 con un predicado cabe(tamano, interlineado).
+export function ajustarLetra(cabe, { max, min, suelo = LETRA_SUELO_PX, interlineados = INTERLINEADOS, paso = 0.5 } = {}) {
+  const tope = max < min ? min : max;
+  const il0 = interlineados[0];
+  const ultimo = interlineados[interlineados.length - 1];
+  const serie = (a, b) => {
+    const lista = [];
+    for (let k = 0; a + k * paso <= b + 1e-9; k++) lista.push(a + k * paso);
+    return lista;
+  };
+  // Mayor tamaño de la lista (creciente) que cabe, suponiendo monotonía; null si ninguno.
+  const mayor = (lista, il) => {
+    let lo = 0;
+    let hi = lista.length - 1;
+    let mejor = null;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (cabe(lista[mid], il)) {
+        mejor = lista[mid];
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    return mejor;
+  };
+  if (cabe(tope, il0)) return { tamano: tope, interlineado: il0, cabe: true };
+  const t1 = mayor(serie(min, tope), il0);
+  if (t1 !== null) return { tamano: t1, interlineado: il0, cabe: true };
+  for (const il of interlineados.slice(1)) {
+    if (cabe(min, il)) return { tamano: min, interlineado: il, cabe: true };
+  }
+  const t4 = suelo <= min - paso ? mayor(serie(suelo, min - paso), ultimo) : null;
+  if (t4 !== null) return { tamano: t4, interlineado: ultimo, cabe: true };
+  return { tamano: suelo, interlineado: ultimo, cabe: false };
 }

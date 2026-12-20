@@ -235,7 +235,9 @@ test('partidaMensajeNueva', () => {
     texto: null,
     ficha: null,
     cercano: null,
-    motivo: null
+    motivo: null,
+    traduccion: null,
+    verTraduccion: false
   });
   assert.notEqual(partidaMensajeNueva().respuestas, m.respuestas);
 });
