@@ -372,7 +372,10 @@ async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = fal
   escribirPropuesta(carpeta, rutaPropuesta, propuesta, banco, mapa, dirFuentes, ejemplo);
   if (ejemplo) {
     // Lote de prueba para el juego en local (18.11.1): mismo formato y mismo código que --revisado.
-    for (const sub of ['data', 'fonts']) fs.rmSync(path.join(r.ejemplo, sub), { recursive: true, force: true });
+    for (const sub of ['data', 'fonts']) {
+      // En Windows un navegador puede tener abierta una fuente vieja (EPERM/EBUSY): se deja ahí, es local y no se publica.
+      try { fs.rmSync(path.join(r.ejemplo, sub), { recursive: true, force: true }); } catch (e) { if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; }
+    }
     const ids = propuesta.dias.flatMap((d) => d.mensajes.map((m) => m.fuente.id));
     escribirLote({ destino: r.ejemplo, dias: diasOfuscados(propuesta), ids, dir: dirFuentes });
   }
