@@ -80,6 +80,7 @@
   --color-mensaje-tinta: #1d1a14;
   --color-mensaje-gris: #625a49;     /* ficha de un texto inventado revelado (AA sobre el papel: 5:1) */
   --color-mensaje-consigna: #b8bec9;
+  --color-mensaje-traduccion: #4a4436; /* cursiva de la traduccion y de la frase fija sobre el papel #e9dcc0: 7:1 */
   --color-tira-hecho: #1e5d3a;
   --color-tira-pendiente: #3a3f4a;
   --color-tira-pendiente-texto: #8f98a8;

@@ -6144,12 +6144,22 @@
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, auto) minmax(min-content, 1fr) auto;
+  /* El alto de la ficha lo da la composicion (fr), nunca su contenido (18c.5.3) */
+  grid-template-rows: minmax(0, 1fr) minmax(min-content, 1fr) auto;
   grid-template-areas:
     "ficha"
     "mapa"
     "acciones";
   gap: 6px;
+}
+
+#pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+  grid-template-rows: minmax(0, 1.25fr) minmax(min-content, 1fr) auto;
+}
+
+/* Movil con la traduccion en lugar del original: la ficha toma el alto del mapa hasta su minimo */
+#pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+  grid-template-rows: minmax(0, 1fr) min-content auto;
 }
 
 #mensaje-zona-ficha {
@@ -6160,9 +6170,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 3px 5px;
-  overflow-x: hidden;
-  overflow-y: auto; /* solo reserva: el JS ajusta el texto para que todo quepa */
-  scrollbar-width: thin;
+  overflow: hidden; /* la pagina nunca se desplaza; el desborde solo se admite dentro de la caja de medida */
 }
 
 #mensaje-aviso {
@@ -6179,7 +6187,7 @@
 /* Ficha de papel girada -1 grado. Nada de ella lleva clase o atributo del idioma ni del tipo */
 #mensaje-ficha {
   position: relative;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -6226,13 +6234,13 @@
 
 /* Texto del mensaje: la familia es una constante (la cara 'mensaje-actual' la carga main.js). Sin lang */
 #mensaje-texto {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto; /* reserva R13 (CJK de 250 grafemas en 640 x 360) */
-  scrollbar-width: thin;
+  /* Variables que lee main.js (18c.5.3): rango de la letra y lineas recortadas en la revelacion (0 = sin recorte) */
+  --letra-max: 17px;
+  --letra-min: 13px;
+  --recorte: 3;
+  min-width: 0;
   font-family: "mensaje-actual", "Noto Serif", Georgia, serif;
-  font-size: var(--texto-mensaje);
+  font-size: var(--letra-max);
   line-height: var(--interlineado-mensaje);
   text-align: start;
   overflow-wrap: anywhere;
@@ -6305,8 +6313,8 @@
 #pantalla-mensaje[data-fase="revelacion"] #mensaje-texto {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: var(--recorte);
+  line-clamp: var(--recorte);
   overflow: hidden;
 }
 
@@ -6806,11 +6814,27 @@
     font-size: 0.8125rem;
   }
 
+  /* Ordenador: sin recorte (0) y traduccion debajo del original si cabe */
+  #pantalla-mensaje {
+    --traduccion-debajo: 1;
+  }
+
+  #mensaje-texto {
+    --letra-max: 25px;
+    --letra-min: 18px;
+    --recorte: 0;
+  }
+
   #pantalla-mensaje[data-fase="revelacion"] #mensaje-texto {
     display: block;
     -webkit-line-clamp: unset;
     line-clamp: unset;
-    overflow-y: auto;
+    overflow: visible;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo,
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   #mensaje-consigna {
@@ -6964,9 +6988,20 @@
     font-size: 0.625rem;
   }
 
-  #pantalla-mensaje[data-fase="revelacion"] #mensaje-texto {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+  #mensaje-texto {
+    --letra-max: 15px;
+    --letra-min: 11px;
+    --recorte: 2;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo,
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Con la traduccion en lugar del original, la ficha gana ancho (el mapa sigue siendo la mayor parte) */
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .mensaje-ficha-sello {
@@ -7071,11 +7106,6 @@
 
 /* ---------- Correcciones tras las capturas ---------- */
 
-/* Texto con un minimo de tres lineas (la ficha nunca se queda en la cabecera) */
-#mensaje-texto {
-  min-height: 3em;
-}
-
 /* Botones de zoom: en el movil van en fila (94 x 44 px) para dejar libre el borde derecho del mapa.
    Zona reservada para mapa.js (la chincheta y su encuadre deben evitarla), en px desde el borde sup. dcho.:
    movil: 8..102 de ancho x 8..52 de alto; ordenador y apaisado bajo: 8..52 de ancho x 8..102 de alto */
@@ -7096,13 +7126,8 @@
   }
 
   #mensaje-ficha {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     max-height: 34rem;
-  }
-
-  #mensaje-texto {
-    flex: 0 1 auto;
-    margin-block: auto;
   }
 }
 
@@ -7314,6 +7339,245 @@
 
   #ficha-mensaje-titulo {
     font-size: 1.25rem;
+  }
+}
+
+/* ---------- Traduccion en la ficha (18c.5.3, 18c.6, 18d.5.2) ----------
+   Caja de medida: su alto lo da la composicion (la ficha es 1fr / flex 1 1 0), nunca el tamano de letra de lo que lleva.
+   Asi scrollHeight > clientHeight significa "no cabe". Modos que pone main.js en #pantalla-mensaje:
+   data-traduccion = no | debajo (solo ordenador) | sustituye; data-compacta = 0 | 1 | 2; data-desborde = no | si.
+   Nada de esto lleva clases ni atributos que digan el tipo de mensaje ni si hay traduccion antes de responder. */
+#mensaje-ficha-cuerpo {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  align-content: safe center;
+  row-gap: 6px;
+  padding: 2px 3px;
+  overflow: hidden;
+}
+
+#ficha :focus-visible,
+#mensaje-ficha :focus-visible {
+  outline-color: var(--color-tinta);
+  outline-offset: 1px;
+}
+
+/* Boton "Ver traduccion": area tactil de 44 px; la ficha chica de 28 px se pinta con ::before y los 8 px de arriba y abajo se solapan */
+.mensaje-traduccion-boton {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tactil-min);
+  min-width: var(--tactil-min);
+  margin-block: -8px;
+  padding: 0 16px;
+  font-family: var(--fuente-datos);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  color: var(--color-sello);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.mensaje-traduccion-boton::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radio-1);
+}
+
+.mensaje-traduccion-boton[aria-expanded="true"]::before {
+  background: rgba(155, 28, 28, 0.12);
+}
+
+.mensaje-traduccion-boton .boton-texto {
+  position: relative;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .mensaje-traduccion-boton:hover::before {
+    background: rgba(155, 28, 28, 0.16);
+  }
+}
+
+/* Traduccion, frase fija y aviso: tipografia del cuerpo (nunca la cara del mensaje) */
+#mensaje-traduccion {
+  min-width: 0;
+  display: grid;
+  row-gap: 4px;
+}
+
+#mensaje-traduccion-texto {
+  --letra-max: 16px;
+  --letra-min: 12px;
+  font-family: var(--fuente-cuerpo);
+  font-style: italic;
+  font-size: var(--letra-max);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-traduccion);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#mensaje-traduccion-nula,
+#ficha-mensaje-traduccion-nula {
+  font-family: var(--fuente-cuerpo);
+  font-style: italic;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-traduccion);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#mensaje-traduccion-aviso,
+#ficha-mensaje-traduccion-aviso {
+  font-family: var(--fuente-cuerpo);
+  font-style: normal;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--color-mensaje-gris);
+}
+
+#mensaje-traduccion-credito,
+#ficha-mensaje-traduccion-credito {
+  font-family: var(--fuente-cuerpo);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-gris);
+}
+
+#mensaje-traduccion-credito a,
+#ficha-mensaje-traduccion-credito a {
+  color: var(--color-enlace-papel);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Modos */
+#pantalla-mensaje[data-fase="revelacion"][data-traduccion="debajo"] #mensaje-traduccion {
+  padding-top: 6px;
+  border-top: 1px dashed rgba(74, 63, 42, 0.6);
+}
+
+#pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-texto {
+  display: none;
+}
+
+/* Compactacion de la revelacion (los dos creditos se ven siempre; la distancia sigue en la etiqueta del mapa) */
+#pantalla-mensaje[data-compacta="1"] #mensaje-revelacion-zona,
+#pantalla-mensaje[data-compacta="1"] #mensaje-cuenta,
+#pantalla-mensaje[data-compacta="1"] #mensaje-distancia,
+#pantalla-mensaje[data-compacta="2"] #mensaje-revelacion-zona,
+#pantalla-mensaje[data-compacta="2"] #mensaje-cuenta,
+#pantalla-mensaje[data-compacta="2"] #mensaje-distancia,
+#pantalla-mensaje[data-compacta="2"] .mensaje-ficha-cabecera {
+  display: none;
+}
+
+/* Solo fuera de los tamanos admitidos: la caja se desplaza por dentro, nunca la pagina */
+#pantalla-mensaje[data-desborde="si"] #mensaje-ficha-cuerpo {
+  overflow-y: auto;
+  align-content: start;
+  scrollbar-width: thin;
+}
+
+/* Ordenador: letra mayor */
+@media (min-width: 900px) and (min-height: 560px) {
+  #mensaje-traduccion-texto {
+    --letra-max: 20px;
+    --letra-min: 14px;
+  }
+
+  #mensaje-traduccion-nula {
+    font-size: 1.125rem;
+  }
+
+  #mensaje-traduccion-aviso {
+    font-size: 0.875rem;
+  }
+
+  #mensaje-traduccion-credito {
+    font-size: 0.8125rem;
+  }
+
+  .mensaje-traduccion-boton {
+    font-size: 0.875rem;
+  }
+}
+
+/* Apaisado bajo: todo mas apretado */
+@media (max-height: 559px) and (orientation: landscape) {
+  #mensaje-ficha-cuerpo {
+    row-gap: 3px;
+    padding: 1px 2px;
+  }
+
+  #mensaje-traduccion-texto {
+    --letra-max: 14px;
+    --letra-min: 11px;
+    line-height: 1.35;
+  }
+
+  #mensaje-traduccion-nula {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  #mensaje-traduccion-aviso,
+  #mensaje-traduccion-credito {
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  .mensaje-traduccion-boton {
+    padding: 0 12px;
+    font-size: 0.75rem;
+  }
+}
+
+/* Ficha del resultado (dialog#ficha): la traduccion va siempre debajo; el dialogo puede desplazarse por dentro (R11) */
+#ficha-mensaje .mensaje-traduccion-boton {
+  margin-block: -8px;
+}
+
+#ficha-mensaje-traduccion {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 2px 12px;
+  border-left: 4px solid var(--color-papel-2);
+}
+
+#ficha-mensaje-traduccion-texto {
+  font-family: var(--fuente-cuerpo);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-traduccion);
+}
+
+@media (max-height: 420px) {
+  #ficha-mensaje-traduccion-texto {
+    font-size: 0.9375rem;
+    line-height: 1.4;
   }
 }
 
