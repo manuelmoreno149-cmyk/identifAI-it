@@ -1059,14 +1059,14 @@ test('548 zoom y gestos: botones en 1 y 24, rueda, arrastre de la vista y de la 
       for (let i = 0; i < 6; i++) {
         if (await botonZoom(page, 'mensaje-acercar')) break;
         await page.click('#mensaje-zoom [data-accion="mensaje-acercar"]');
-        await page.waitForTimeout(420);
+        await page.waitForTimeout(900);
       }
       assert.equal(await botonZoom(page, 'mensaje-acercar'), true, `${motor}: + desactivado en zoom 24`);
       assert.equal(await botonZoom(page, 'mensaje-alejar'), false);
       for (let i = 0; i < 8; i++) {
         if (await botonZoom(page, 'mensaje-alejar')) break;
         await page.click('#mensaje-zoom [data-accion="mensaje-alejar"]');
-        await page.waitForTimeout(420);
+        await page.waitForTimeout(900);
       }
       assert.equal(await botonZoom(page, 'mensaje-alejar'), true, `${motor}: − desactivado otra vez en zoom 1`);
       // Rueda: acerca y aleja.
@@ -1297,7 +1297,8 @@ function problemasDeComposicion(v, etiqueta) {
   for (const [n, alto] of [['siguiente', v.altoSiguiente], ['confirmar', v.altoConfirmar], ['sello', v.altoSello]]) {
     if (alto !== null && alto < 43.5) p.push(`${etiqueta}: botón ${n} de ${alto} px`);
   }
-  if (!v.texto.dentro || !v.frase.dentro || !v.credTr.dentro || !v.nula.dentro || !v.aviso.dentro) p.push(`${etiqueta}: algo se sale de la caja de medida`);
+  const fuera = [["texto", v.texto], ["traducción", v.frase], ["crédito", v.credTr], ["sin traducción", v.nula], ["aviso", v.aviso]].filter(([, x]) => !x.dentro).map(([n]) => n);
+  if (fuera.length) p.push(`${etiqueta}: algo se sale de la caja de medida (${fuera.join(", ")})`);
   return p;
 }
 

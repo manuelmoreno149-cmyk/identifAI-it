@@ -6984,8 +6984,15 @@
   }
 
   .mensaje-ficha-cabecera {
+    padding-top: 3px;
     padding-bottom: 2px;
     font-size: 0.625rem;
+  }
+
+  /* El sello girado no se recorta por arriba con la ficha de papel (overflow: hidden) */
+  .mensaje-ficha-secreto {
+    line-height: 1.15;
+    transform: rotate(1deg);
   }
 
   #mensaje-texto {
@@ -7519,6 +7526,13 @@
 
   .mensaje-traduccion-boton {
     font-size: 0.875rem;
+  }
+}
+
+/* Movil estrecho, sin traduccion a la vista: sin relleno vertical en la caja de medida (el CJK de 250 grafemas a 360x640 necesita esas 4 px) */
+@media (max-width: 400px) and (orientation: portrait) {
+  #pantalla-mensaje[data-traduccion="no"] #mensaje-ficha-cuerpo {
+    padding-block: 0;
   }
 }
 
