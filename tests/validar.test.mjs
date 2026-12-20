@@ -1377,13 +1377,13 @@ test('540 nombres neutros: invent, falsific, forger, madeup y made-up en la plan
 
 test('540 contenido condicionado: marcas solo-mensaje desemparejadas o anidadas, con archivo y línea', async () => {
   await proyecto(async (p) => {
-    cambiar(p, 'herramientas/contenido/es/sobre.html', '<!-- /solo-mensaje -->', '');
+    cambiar(p, 'herramientas/contenido/es/cookies.html', '<!-- /solo-mensaje -->', '');
     const r = await p.ejecutar();
-    assert.ok(hay(r.errores, /^herramientas\/contenido\/es\/sobre\.html: línea \d+: apertura de solo-mensaje sin cierre/), r.errores.join(' | '));
+    assert.ok(hay(r.errores, /^herramientas\/contenido\/es\/cookies\.html: línea \d+: apertura de solo-mensaje sin cierre/), r.errores.join(' | '));
   });
   await proyecto(async (p) => {
-    cambiar(p, 'herramientas/contenido/en/sobre.html', '<!-- solo-mensaje -->', '<!-- solo-mensaje -->\n<!-- solo-mensaje -->');
+    cambiar(p, 'herramientas/contenido/en/cookies.html', '<!-- solo-mensaje -->', '<!-- solo-mensaje -->\n<!-- solo-mensaje -->');
     const r = await p.ejecutar();
-    assert.ok(hay(r.errores, /^herramientas\/contenido\/en\/sobre\.html: línea \d+: marca solo-mensaje anidada/), r.errores.join(' | '));
+    assert.ok(hay(r.errores, /^herramientas\/contenido\/en\/cookies\.html: línea \d+: marca solo-mensaje anidada/), r.errores.join(' | '));
   });
 });

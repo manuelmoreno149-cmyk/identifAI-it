@@ -258,7 +258,15 @@ export function rellenar(plantilla, valores) {
 const lf = (t) => String(t).replace(/\r\n?/g, '\n');
 const conSaltoFinal = (t) => `${t.replace(/\n+$/, '')}\n`;
 
-function textoDe(idioma, clave) {
+// Claves con variante `<clave>_mensaje` que sustituye a la clave cuando hay lanzamiento de Mensaje interceptado [18.11.2].
+// Lista cerrada: otras claves `*_mensaje` (cargando.texto_mensaje, casos.vacia_mensaje...) son textos propios del reto, no variantes.
+const CLAVES_CON_VARIANTE_MENSAJE = Object.freeze(new Set(['raiz.lema', 'seo.descripcion_juego']));
+function textoDe(idioma, clave, mensaje = false) {
+  if (mensaje && CLAVES_CON_VARIANTE_MENSAJE.has(clave)) {
+    let alt = TEXTOS[idioma];
+    for (const parte of `${clave}_mensaje`.split('.')) alt = alt?.[parte];
+    if (typeof alt === 'string') return alt;
+  }
   let v = TEXTOS[idioma];
   for (const parte of clave.split('.')) v = v?.[parte];
   if (typeof v !== 'string') throw new Error(`Texto inexistente o no es una cadena: ${idioma}.${clave}`);
@@ -276,11 +284,11 @@ const CLAVES_ENLACE = new Set(['juego', ...PAGINAS]);
  *  - [[grupo.clave]], [[en:grupo.clave]], [[es:grupo.clave]]: TEXTOS escapado.
  * Lo insertado no se vuelve a analizar.
  */
-function llenar(plantilla, { idioma, carpeta, valores = {}, soloJuego = false }) {
+function llenar(plantilla, { idioma, carpeta, valores = {}, soloJuego = false, mensaje = false }) {
   return plantilla.replace(/\{\{([^{}]+)\}\}|\[\[([^[\]]+)\]\]/g, (_, marca, texto) => {
     if (texto !== undefined) {
       const m = /^(en|es):(.+)$/.exec(texto);
-      return escaparHtml(m ? textoDe(m[1], m[2]) : textoDe(idioma, texto));
+      return escaparHtml(m ? textoDe(m[1], m[2], mensaje) : textoDe(idioma, texto, mensaje));
     }
     const partes = marca.split(':');
     if (partes[0] === 'enlace') {
@@ -710,22 +718,24 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS }) {
   const T = TEXTOS[idioma];
   const otro = idioma === 'en' ? 'es' : 'en';
   const carpeta = ruta(idioma, 'juego');
+  const descripcion = textoDe(idioma, 'seo.descripcion_juego', ajustes.mensaje === true);
   const cab = cabecera({
     idioma,
     titulo: T.seo.titulo_juego,
-    descripcion: T.seo.descripcion_juego,
+    descripcion,
     ruta: carpeta,
     alternativas: { en: 'en/', es: 'es/' },
     xDefault: '',
     pref: prefijo(1),
     css: ['variables', 'base', 'componentes'],
-    jsonld: jsonLdWebSite(idioma, T.seo.descripcion_juego),
+    jsonld: jsonLdWebSite(idioma, descripcion),
     editor: ajustes.editor
   });
   const html = llenar(plantillas.juego, {
     idioma,
     carpeta,
     soloJuego: true,
+    mensaje: ajustes.mensaje === true,
     valores: {
       idioma,
       cabecera: cab,
@@ -741,7 +751,9 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS }) {
       otro_nombre: NOMBRE_IDIOMA[otro]
     }
   });
-  return conSaltoFinal(ponerAriaLabels(html, idioma));
+  // Con lanzamiento, la tarjeta de Mensaje interceptado ya no sale desactivada de fábrica: main.js la deja «Próximamente» solo hasta el día 1 [18.1.1].
+  const activa = ajustes.mensaje === true ? html.replace(/(data-reto-boton="mensaje") aria-disabled="true" data-proxima="si"/, '$1') : html;
+  return conSaltoFinal(ponerAriaLabels(activa, idioma));
 }
 
 // Pie de la raíz [13.7.4]: las seis líneas de siempre y, solo si toca, aviso legal y consentimiento.
@@ -771,7 +783,7 @@ export function generarRaiz({ plantillas, ajustes = AJUSTES_NULOS }) {
     jsonld: jsonLdWebSite(['en', 'es'], T.seo.descripcion_raiz),
     editor: ajustes.editor
   });
-  return conSaltoFinal(llenar(plantillas.raiz, { idioma: 'en', carpeta: '', valores: { cabecera: cab, pie_raiz: pieRaiz(ajustes) } }));
+  return conSaltoFinal(llenar(plantillas.raiz, { idioma: 'en', carpeta: '', mensaje: ajustes.mensaje === true, valores: { cabecera: cab, pie_raiz: pieRaiz(ajustes) } }));
 }
 
 export function generarNoEncontrada({ plantillas, editor = null }) {

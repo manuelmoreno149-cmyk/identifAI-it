@@ -81,6 +81,12 @@ export const FUENTES_MENSAJES = Object.freeze(
       licencia: 'SIL Open Font License 1.1',
       url: 'https://openfontlicense.org',
       atribucion: 'Noto fonts: Copyright 2022 The Noto Project Authors; Noto CJK: © 2014-2021 Adobe. SIL Open Font License 1.1.'
+    },
+    {
+      nombre: 'Wikidata',
+      licencia: 'CC0 1.0',
+      url: 'https://www.wikidata.org',
+      atribucion: 'Demonyms (property P1549) from Wikidata (https://www.wikidata.org), CC0 1.0, used only to filter out texts that name a language or a country.'
     }
   ].map((f) => Object.freeze(f))
 );

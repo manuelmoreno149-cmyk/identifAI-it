@@ -545,6 +545,8 @@ export const TEXTOS = {
 
     raiz: {
       lema: 'Three cases a day: AI images, fake facts and a safe to crack.',
+      // Con el lanzamiento de Mensaje interceptado (LANZAMIENTOS.mensaje) sustituye a lema.
+      lema_mensaje: 'Four cases a day: AI images, fake facts, a safe to crack and intercepted messages.',
       jugar: 'Play in English'
     },
 
@@ -559,6 +561,8 @@ export const TEXTOS = {
       descripcion_raiz: 'Wordle-style daily game to spot AI images and fake facts. Juego diario tipo Wordle para cazar imágenes de IA y bulos.',
       titulo_juego: 'AI or Real? Daily game to spot AI images | identifAI-it',
       descripcion_juego: 'A daily game with three cases: spot AI images, catch fake facts and crack the safe\'s code. Free, no account.',
+      // Con el lanzamiento de Mensaje interceptado sustituye a descripcion_juego (HTML generado y main.js).
+      descripcion_juego_mensaje: 'A daily game with four cases: spot AI images, catch fake facts, crack the safe\'s code and trace intercepted messages. Free, no account.',
       titulo_archivo: 'Case archive',
       descripcion_archivo: 'Every closed case: five images with their answers and prompts, five claims with their truth, and the safe codes. New days join it every day.',
       titulo_dia: 'Case #{n} · {tema}: answers',
@@ -1166,6 +1170,7 @@ export const TEXTOS = {
 
     raiz: {
       lema: 'Tres casos al día: imágenes de IA, bulos y una caja fuerte.',
+      lema_mensaje: 'Cuatro casos al día: imágenes de IA, bulos, una caja fuerte y mensajes interceptados.',
       jugar: 'Jugar en español'
     },
 
@@ -1180,6 +1185,7 @@ export const TEXTOS = {
       descripcion_raiz: 'Wordle-style daily game to spot AI images and fake facts. Juego diario tipo Wordle para cazar imágenes de IA y bulos.',
       titulo_juego: 'Juego para identificar imágenes de IA y bulos | identifAI-it',
       descripcion_juego: 'Juego diario con tres casos: detecta imágenes de IA, caza bulos y descifra el código de la caja fuerte. Gratis, sin cuentas.',
+      descripcion_juego_mensaje: 'Juego diario con cuatro casos: detecta imágenes de IA, caza bulos, descifra la caja fuerte y localiza mensajes interceptados. Gratis, sin cuentas.',
       titulo_archivo: 'Archivo de casos',
       descripcion_archivo: 'Todos los casos cerrados: cinco imágenes con su respuesta, cinco afirmaciones con su verdad y los códigos de la caja fuerte. Cada día, uno más.',
       titulo_dia: 'Caso n.º {n} · {tema}: soluciones',

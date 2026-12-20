@@ -3804,7 +3804,7 @@ function cambiarDireccion(idioma) {
 function pintarCabeceraYEnlaces(idioma) {
   document.title = TEXTOS[idioma].seo.titulo_juego;
   const descripcion = document.querySelector('meta[name="description"]');
-  if (descripcion) descripcion.setAttribute('content', TEXTOS[idioma].seo.descripcion_juego);
+  if (descripcion) descripcion.setAttribute('content', LANZAMIENTOS.mensaje !== undefined ? TEXTOS[idioma].seo.descripcion_juego_mensaje : TEXTOS[idioma].seo.descripcion_juego);
   for (const a of document.querySelectorAll('a[data-enlace]')) {
     const ruta = RUTAS[idioma][a.dataset.enlace];
     if (typeof ruta === 'string') a.setAttribute('href', ruta === '' ? './' : ruta);

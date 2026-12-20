@@ -117,10 +117,10 @@ const CLAVES = {
     'creditos', 'privacidad', 'cookies', 'contacto', 'corto_sobre', 'corto_como_jugar', 'corto_archivo',
     'corto_privacidad', 'corto_guia_imagenes', 'corto_creditos', 'corto_guia_desinformacion', 'corto_contacto', 'aviso_legal', 'consentimiento'
   ],
-  raiz: ['lema', 'jugar'],
+  raiz: ['lema', 'lema_mensaje', 'jugar'],
   paginas: ['saltar', 'menu', 'jugar'],
   seo: [
-    'titulo_raiz', 'descripcion_raiz', 'titulo_juego', 'descripcion_juego', 'titulo_archivo', 'descripcion_archivo',
+    'titulo_raiz', 'descripcion_raiz', 'titulo_juego', 'descripcion_juego', 'descripcion_juego_mensaje', 'titulo_archivo', 'descripcion_archivo',
     'titulo_dia', 'descripcion_dia', 'og_alt', 'titulo_archivo_caja', 'descripcion_archivo_caja'
   ],
   archivo: [
@@ -540,7 +540,7 @@ test('final.mensajes_afirmaciones no habla de IA, imágenes ni fotos, y difiere 
 test('"IA" solo aparece como palabra suelta en los sitios permitidos del español', () => {
   const permitidas = [
     /^partida\./, /^portada\.sello_ilustracion$/, /^revelacion\.resumen_generada$/, /^confesion\./, /^tarjeta\.frases_imagenes\[0\]$/,
-    /^final\.mensajes\[/, /^portada\.desc_(reto|corta)_imagenes$/, /^instrucciones\.(frase|pasos)_imagenes/, /^pie\.(guia|corto_guia)_imagenes$/, /^portada\.lema$/, /^raiz\.lema$/, /^seo\./, /^archivo\./
+    /^final\.mensajes\[/, /^portada\.desc_(reto|corta)_imagenes$/, /^instrucciones\.(frase|pasos)_imagenes/, /^pie\.(guia|corto_guia)_imagenes$/, /^portada\.lema$/, /^raiz\.lema(_mensaje)?$/, /^seo\./, /^archivo\./
   ];
   for (const [ruta, valor] of cadenas(TEXTOS.es)) {
     if (/\bIA\b/.test(valor)) assert.ok(permitidas.some((re) => re.test(ruta)), `${ruta}: ${valor}`);

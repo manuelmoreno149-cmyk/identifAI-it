@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FUENTES_MENSAJES, CREDITO_UDHR, TIPOGRAFIA_MENSAJES, TIPOGRAFIAS, ARCHIVOS_CREDITOS, creditosParaBanco } from '../herramientas/creditos.mjs';
 
-test('514 FUENTES_MENSAJES tiene las 5 fuentes con licencia, URL y atribución', () => {
-  assert.equal(FUENTES_MENSAJES.length, 5);
+test('514 FUENTES_MENSAJES tiene las 6 fuentes con licencia, URL y atribución', () => {
+  assert.equal(FUENTES_MENSAJES.length, 6);
   // La UDHR está desactivada: su crédito se conserva aparte.
   assert.match(CREDITO_UDHR.nombre, /OHCHR/);
-  for (const patron of [/Tatoeba/, /CLDR/, /Glottolog/, /Natural Earth/, /Noto/]) {
+  for (const patron of [/Tatoeba/, /CLDR/, /Glottolog/, /Natural Earth/, /Noto/, /Wikidata/]) {
     assert.equal(FUENTES_MENSAJES.filter((f) => patron.test(f.nombre)).length, 1, String(patron));
   }
   for (const f of FUENTES_MENSAJES) {
@@ -48,7 +48,7 @@ test('539 créditos: sin lanzamiento la página no cambia; con él, sección de 
     assert.ok(con.includes('id="creditos-mensajes-titulo"'));
     const seccion = /<section id="creditos-mensajes"[\s\S]*?<\/section>/.exec(con)[0];
     const items = seccion.match(/<li>[\s\S]*?<\/li>/g);
-    assert.equal(items.length, 5);
+    assert.equal(items.length, 6);
     for (const f of FUENTES_MENSAJES) {
       const item = items.find((i) => i.includes(`>${f.nombre}</a>`));
       assert.ok(item, f.nombre);
