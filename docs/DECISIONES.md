@@ -1012,3 +1012,18 @@ Para cambiar una decisión:
 - El crédito de la frase y el de la traducción comparten `nodosCredito`: agrupa por autor (18d.6) con un enlace numerado por frase.
 - Ficha del resultado: la traducción de la casilla abierta se descifra al abrirla, vive en `fichaTr` mientras el diálogo está abierto y se borra al cerrar.
 - Pruebas de navegador 574 a 582 y 604 a 606 (solo Chromium, 390x844 y 640x360; `TAMANOS=1280x720,1920x1080` las pasa también a los tamaños de escritorio). Los criterios de capacidad de la ficha a 640x360 (579, 606) dependen del CSS: ver el informe de la tarea 241.
+
+### 2026-12-20 · Versión 3.9: lanzamiento de Mensaje interceptado (decisión del usuario; sube versión)
+
+- D-388 · **Fecha de lanzamiento: Mensaje n.º 1 = 2026-12-21** (00:00 de Madrid), adelantada un día desde el 2026-12-22 previsto. `LANZAMIENTOS.mensaje = '2026-12-21'` y `SERIES.mensaje = 'mensajes'` en `js/diario.js`. Cuatro retos activos; la tarjeta 04 solo sale «Próximamente» antes de esa fecha. Spec 3.9, sección 19 (`docs/especificacion/19-lanzamiento-mensaje.md`), que manda sobre 15–18d donde digan «próximamente», «sin fecha», «en preparación» o «sin merge a `main`». Requisito P20 (19.8).
+- D-389 · **Lote real de 14 días** (Mensaje n.º 1 a 14, del 2026-12-21 al 2027-01-03), revisado y certificado por el usuario y publicado con `--revisado` en `data/mensajes/1..14.json`, `fonts/mensajes/` y `fonts/OFL-noto.txt`. Hay que reponerlo antes del n.º 14. La huella certificada es la de la propuesta con el día 1 modificado (c02f1c447236); la huella a76746369366 era la anterior a ese cambio.
+- D-390 · **`npm run mensajes -- --inventar=N.P`**: en la propuesta pendiente, cambia el mensaje real de la posición P del n.º N por uno inventado nuevo (reglas de 17.5 y 18d.3.5); como máximo 2 inventados por día; error si ya es inventado; consola sin textos, idiomas ni zonas. Se usó en el día 1 (posición 3). Alcance: 19.3.
+- D-391 · **Open Graph** con el lema «Four daily challenges» / «Cuatro retos al día» (`img/og/portada-en.png`, `portada-es.png`).
+- D-392 · **Aviso legal** (`herramientas/contenido/{en,es}/aviso_legal.html`) con los cuatro retos; sigue sin publicarse hasta activar los anuncios.
+- D-393 · **Preguntas frecuentes**: el JSON-LD sigue siendo `Article`; no se crea `FAQPage`.
+- D-394 · **Pruebas de navegador de la traducción** solo en Chromium (como D-377).
+- D-395 · **DP-193 a DP-199** (las que seguían abiertas de la 3.8 y la 3.8b) quedan cerradas con su opción por defecto aceptada.
+
+### Decisiones pendientes nuevas (3.9)
+
+- DP-200 · `validar` avisa si quedan menos de 7 días publicados de Mensaje interceptado desde hoy (como Images y Fact or Fake). Alternativa: 14 días, para tener margen de revisión.

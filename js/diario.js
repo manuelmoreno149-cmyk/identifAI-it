@@ -565,10 +565,10 @@ export function mesDeNumero(lanzamiento, n) {
 export const LANZAMIENTOS = Object.freeze({
   imagenes: '2026-11-01',
   afirmaciones: '2026-11-01',
-  caja: '2026-12-12'
-  // mensaje: 'AAAA-MM-DD'  <- solo cuando el usuario dé la fecha (18.1.1); con SERIES.mensaje = 'mensajes'
+  caja: '2026-12-12',
+  mensaje: '2026-12-21'
 });
-export const SERIES = Object.freeze({ imagenes: 'casos', afirmaciones: 'casos', caja: 'caja' });
+export const SERIES = Object.freeze({ imagenes: 'casos', afirmaciones: 'casos', caja: 'caja', mensaje: 'mensajes' });
 
 const esReto = (reto) => typeof reto === 'string' && Object.hasOwn(LANZAMIENTOS, reto);
 
