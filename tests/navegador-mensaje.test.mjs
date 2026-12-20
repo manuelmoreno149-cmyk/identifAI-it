@@ -1389,6 +1389,10 @@ test('574 a 578 y 582: traducción del lote (real, inventado, ausente), sin fuga
         assert.equal(v.texto.visible, true);
         assert.equal(v.frase.visible, false);
         assert.equal(v.modo, 'no');
+        // El mapa vuelve a verse con su zona tras volver de «sustituye».
+        assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('mensaje-mapa')).visibility), 'visible', `${etiqueta}: el mapa vuelve a verse`);
+        assert.ok((await pixelesAmbar(page)) > 100, `${etiqueta}: la zona sigue dibujada tras volver del modo sustituye`);
+        await fotoTrad(page, 'real-vuelta', { ancho, alto, idioma });
         // 582: tras ver traducciones, el almacén no tiene ningún texto de traducción ni verTraduccion.
         const almacen = await page.evaluate(() => JSON.stringify({ ...localStorage }));
         assert.equal(almacen.includes('verTraduccion'), false);

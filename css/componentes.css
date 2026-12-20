@@ -7581,6 +7581,83 @@
   }
 }
 
+/* ---------- Apaisado bajo (640 x 360): mas sitio para la ficha ---------- */
+/* El sello de un texto inventado cae sobre el original, arriba, y no tapa la frase fija de debajo */
+#pantalla-mensaje[data-fase="revelacion"] .mensaje-ficha-sello {
+  top: 32%;
+}
+
+@media (max-height: 559px) and (orientation: landscape) {
+  /* Respondiendo: ficha y mapa a partes iguales (un texto CJK de 250 grafemas necesita ancho) y aviso mas compacto */
+  #pantalla-mensaje[data-fase="responder"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  #mensaje-aviso {
+    padding: 1px 6px;
+    font-size: 0.625rem;
+    line-height: 1.1;
+  }
+
+  /* Traduccion en lugar del original: la ficha ocupa todo el ancho y el alto de la fila superior, el mapa
+     sigue montado (mismo tamano, para no redimensionarlo) pero oculto y fuera del orden de tabulacion,
+     y "Siguiente mensaje" ocupa toda la fila inferior */
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+    grid-template-columns: 2fr 3fr;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-zona-ficha {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-acciones {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-zona-mapa {
+    visibility: hidden;
+  }
+
+  /* Revelacion ancha: sello, nombre y puntos en una fila; el credito original queda en una o dos lineas */
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-revelacion {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "banda banda banda"
+      "sello titulo puntos"
+      "zona zona puntos"
+      "nota nota nota"
+      "cuenta cuenta cuenta"
+      "distancia distancia distancia"
+      "credito credito credito";
+    align-items: center;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-revelacion-sello {
+    margin-right: 0;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-revelacion-titulo {
+    font-size: 1.125rem;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-puntos {
+    font-size: 1.5rem;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-puntos-etiqueta {
+    display: inline;
+    font-size: 0.5625rem;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-revelacion > p:not(:empty) {
+    margin-top: 1px;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-ficha {
+    padding: 4px 8px 4px;
+  }
+}
+
 /* ---------- Movimiento reducido: el sello aparece fijo, sin caida ---------- */
 @media (prefers-reduced-motion: reduce) {
   .mensaje-ficha-sello,
