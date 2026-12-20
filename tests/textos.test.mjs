@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { TEXTOS, RUTAS } from '../js/textos.js';
 import { IDIOMAS } from '../js/diario.js';
 
@@ -17,15 +18,33 @@ const CLAVES = {
     'tarjeta_caso', 'tarjeta_caja', 'tarjeta_caja_proxima',
     'caja_proxima_aria',
     // 3.5b: botón "Casos anteriores" dentro de cada tarjeta (la flecha la pone el CSS, no el texto)
-    'casos_tarjeta', 'casos_tarjeta_aria'
+    'casos_tarjeta', 'casos_tarjeta_aria',
+    // 18.8.1: Mensaje interceptado (tarjeta 04 y casos anteriores)
+    'tarjeta_mensaje', 'tarjeta_mensaje_proxima', 'estado_mensaje_jugado', 'estado_mensaje_en_curso'
   ],
   instrucciones: [
     'volver', 'membrete', 'frase_imagenes', 'frase_afirmaciones', 'pasos_imagenes', 'pasos_afirmaciones', 'firma',
     'metodo', 'reglas', 'ejemplo_etiqueta', 'ejemplo', 'boton_empezar', 'aviso_titulo', 'pestana_imagenes', 'pestana_afirmaciones',
     'membrete_archivo',
-    'membrete_caja', 'membrete_archivo_caja', 'frase_caja', 'pasos_caja', 'metodo_caja', 'cifras_caja', 'ejemplo_caja', 'pestana_caja'
+    'membrete_caja', 'membrete_archivo_caja', 'frase_caja', 'pasos_caja', 'metodo_caja', 'cifras_caja', 'ejemplo_caja', 'pestana_caja',
+    // 18.8.1: instrucciones de Mensaje interceptado
+    'pestana_mensaje', 'frase_mensaje', 'membrete_mensaje', 'membrete_archivo_mensaje', 'pasos_mensaje', 'puntos_mensaje_titulo',
+    'puntos_mensaje'
   ],
-  cargando: ['texto'],
+  // 18.8.1: grupo mensaje (plantilla, main.js y compartir.js)
+  mensaje: [
+    'volver', 'caso', 'caso_archivo', 'chip', 'etiqueta_texto', 'ficha_titulo', 'alto_secreto', 'descifrando', 'no_disponible',
+    'consigna', 'aviso_oculta', 'sello_titulo', 'sello_desc', 'confirmar', 'siguiente', 'ayuda', 'ayuda_corta', 'mapa_etiqueta',
+    'zoom', 'acercar', 'alejar', 'tira', 'tira_hecho', 'tira_actual', 'tira_pendiente', 'puntos_cardinales', 'anuncio_chincheta',
+    'anuncio_sello_marcado', 'anuncio_sello_quitado', 'anuncio_zoom', 'sello_real', 'se_habla', 'y_mas', 'zona_circulo', 'era_real',
+    'bien_visto', 'colado', 'era_inventado', 'oculta', 'puntos_etiqueta', 'cuenta', 'dentro', 'lejos', 'cuenta_sello_real',
+    'cuenta_punto_inventado', 'distancia', 'km', 'credito_una', 'credito_varias', 'credito_aria', 'licencia_aria', 'total',
+    'cuadros_etiqueta', 'ficha_resultado', 'respuesta_punto', 'respuesta_sello', 'respuesta_ausente',
+    // 18c.5.6 y 18d.5.3: traducción de Tatoeba en la revelación (botón, crédito, líneas y anuncios)
+    'ver_traduccion', 'ocultar_traduccion', 'ver_original', 'traduccion_etiqueta', 'traduccion_credito', 'traduccion_credito_aria',
+    'traduccion_indirecta', 'traduccion_inventado', 'anuncio_traduccion', 'anuncio_original', 'sin_traduccion'
+  ],
+  cargando: ['texto', 'texto_mensaje'],
   cuenta_atras: ['aviso'],
   partida: [
     'caso_del_dia', 'caso_archivo', 'marca', 'etiqueta_prueba', 'marcador', 'alt_prueba', 'boton_autentica', 'boton_generada', 'sello_autentica',
@@ -51,7 +70,7 @@ const CLAVES = {
   ],
   resultado: [
     'sello_cerrado', 'nota_imagenes', 'nota_afirmaciones', 'etiqueta_racha', 'etiqueta_mejor_racha',
-    'siguiente_caso', 'nuevo_caso', 'boton_nuevo_caso', 'dijiste', 'nota_archivo', 'nota_caja', 'etiqueta_abiertas'
+    'siguiente_caso', 'nuevo_caso', 'boton_nuevo_caso', 'dijiste', 'nota_archivo', 'nota_caja', 'etiqueta_abiertas', 'nota_mensaje'
   ],
   ya_jugado: ['titulo', 'texto', 'proximo', 'modo', 'texto_archivo'],
   casos: [
@@ -59,7 +78,9 @@ const CLAVES = {
     'estado_sin_caso', 'vacia', 'etiqueta_archivo',
     'estado_caja_abierta', 'estado_caja_bloqueada',
     // 16.8: casos anteriores dentro de cada juego y cajas anteriores
-    'boton_caso', 'boton_aria', 'jugar_anterior', 'titulo_caja', 'vacia_caja'
+    'boton_caso', 'boton_aria', 'jugar_anterior', 'titulo_caja', 'vacia_caja',
+    // 18.8.1: casos anteriores de Mensaje interceptado
+    'titulo_mensaje', 'vacia_mensaje', 'estado_mensaje_jugado'
   ],
   caja: [
     'volver', 'caso', 'caso_archivo', 'chip', 'modo_facil', 'modo_normal', 'modo_extremo', 'desc_facil', 'desc_normal',
@@ -69,31 +90,37 @@ const CLAVES = {
     'estado_bloqueada_texto', 'cuadros_etiqueta', 'cuadros_etiqueta_bloqueada', 'cuadros_etiqueta_bloqueada_uno', 'frases'
   ],
   sin_casos: ['texto', 'sin_lanzamiento'],
-  errores: ['calendario', 'imagenes', 'boton_reintentar'],
-  avisos: ['sin_guardar', 'otra_pestana', 'previsualizacion', 'prueba'],
+  errores: ['calendario', 'imagenes', 'boton_reintentar', 'mapa'],
+  avisos: ['sin_guardar', 'otra_pestana', 'previsualizacion', 'prueba', 'prueba_mensaje'],
   prueba: ['etiqueta', 'opcion'],
   compartir: [
     'boton', 'copiado', 'manual', 'plantilla', 'plantilla_afirmaciones', 'plantilla_archivo', 'plantilla_afirmaciones_archivo',
-    'texto_png', 'descargado_copiado', 'descargado', 'plantilla_caja', 'plantilla_caja_archivo', 'texto_png_caja'
+    'texto_png', 'descargado_copiado', 'descargado', 'plantilla_caja', 'plantilla_caja_archivo', 'texto_png_caja',
+    // 18.8.1: texto y plantillas de Mensaje interceptado
+    'texto_png_mensaje', 'plantilla_mensaje', 'plantilla_mensaje_archivo'
   ],
   tarjeta: [
     'caso', 'caso_archivo', 'pestana_imagenes', 'pestana_afirmaciones', 'tema', 'sello', 'sello_pleno', 'nota', 'racha',
     'racha_uno', 'racha_pleno', 'racha_pleno_uno', 'archivo', 'archivo_pleno', 'web', 'frases_imagenes', 'frases_afirmaciones',
-    'pestana_caja', 'sello_caja_abierta', 'sello_caja_bloqueada', 'caja', 'caja_archivo'
+    'pestana_caja', 'sello_caja_abierta', 'sello_caja_bloqueada', 'caja', 'caja_archivo',
+    // 18.8.1: tarjeta de Mensaje interceptado
+    'pestana_mensaje', 'mensaje', 'mensaje_archivo', 'total_sobre', 'frases_mensaje'
   ],
   creditos: [
     'titulo_pagina', 'titulo', 'intro', 'tipografias', 'imagenes', 'imagenes_intro', 'sin_imagenes',
-    'afirmaciones', 'afirmaciones_texto', 'ver_licencia', 'volver', 'otro_idioma'
+    'afirmaciones', 'afirmaciones_texto', 'ver_licencia', 'volver', 'otro_idioma',
+    // 18.8.1 y 18.10.2: créditos de Mensaje interceptado (mensajes_cambios y mensajes_inventados son claves añadidas, ver el informe)
+    'mensajes', 'mensajes_intro', 'mensajes_cambios', 'mensajes_inventados', 'mensajes_fuentes'
   ],
   pie: [
     'etiqueta', 'sobre', 'como_jugar', 'metodo', 'guia_imagenes', 'guia_desinformacion', 'archivo', 'preguntas',
     'creditos', 'privacidad', 'cookies', 'contacto', 'corto_sobre', 'corto_como_jugar', 'corto_archivo',
     'corto_privacidad', 'corto_guia_imagenes', 'corto_creditos', 'corto_guia_desinformacion', 'corto_contacto', 'aviso_legal', 'consentimiento'
   ],
-  raiz: ['lema', 'jugar'],
+  raiz: ['lema', 'lema_mensaje', 'jugar'],
   paginas: ['saltar', 'menu', 'jugar'],
   seo: [
-    'titulo_raiz', 'descripcion_raiz', 'titulo_juego', 'descripcion_juego', 'titulo_archivo', 'descripcion_archivo',
+    'titulo_raiz', 'descripcion_raiz', 'titulo_juego', 'descripcion_juego', 'descripcion_juego_mensaje', 'titulo_archivo', 'descripcion_archivo',
     'titulo_dia', 'descripcion_dia', 'og_alt', 'titulo_archivo_caja', 'descripcion_archivo_caja'
   ],
   archivo: [
@@ -181,7 +208,20 @@ function rellenoDe(idioma) {
     reto: masLargo(['reto_imagenes', 'reto_afirmaciones', 'reto_caja'].map((k) => T.portada[k])),
     estado: masLargo(Object.values(T.final.estados)),
     sello: masLargo([T.partida.sello_autentica, T.partida.sello_generada, T.afirmaciones.sello_autentica, T.afirmaciones.sello_generada]),
-    voto: masLargo([T.partida.voto_autentica, T.partida.voto_generada, T.afirmaciones.voto_autentica, T.afirmaciones.voto_generada])
+    voto: masLargo([T.partida.voto_autentica, T.partida.voto_generada, T.afirmaciones.voto_autentica, T.afirmaciones.voto_generada]),
+    // 18.8.1: marcadores de Mensaje interceptado (el relleno mide lo peor que puede salir)
+    total: '5.000',
+    puntos: '1.000',
+    km: '4.000',
+    lat: '-89,99° S',
+    lon: '-179,99° O',
+    id: '1234567',
+    autor: 'x'.repeat(20),
+    licencia: 'CC BY 2.0 FR / CC0 1.0',
+    pais: 'x'.repeat(24),
+    paises: 'x'.repeat(40),
+    idioma: 'x'.repeat(24),
+    zoom: '24'
   };
 }
 
@@ -202,7 +242,7 @@ function rellena(idioma, ruta, valor) {
 }
 
 // Las plantillas de compartir y compartir.texto_png(_caja) están exentas de límite (14.3.5, 15.9).
-const esPlantillaCompartir = (ruta) => ruta.startsWith('compartir.plantilla') || /^compartir\.texto_png(_caja)?$/.test(ruta);
+const esPlantillaCompartir = (ruta) => ruta.startsWith('compartir.plantilla') || /^compartir\.texto_png(_caja|_mensaje)?$/.test(ruta);
 
 const rellenadas = (idioma) =>
   cadenas(TEXTOS[idioma]).map(([ruta, valor]) => [ruta, esPlantillaCompartir(ruta) ? valor : rellena(idioma, ruta, valor)]);
@@ -328,7 +368,9 @@ test('38. el inglés y el español no se mezclan en lo que ve el jugador', () =>
     'partida.voto_autentica', 'final.aciertos', 'partida.voto_autentica', 'pie.cookies', 'seo.titulo_raiz', 'seo.descripcion_raiz', 'casos.estado_reto', 'casos.estado_jugado',
     'tarjeta.web', 'tarjeta.nota',
     // 15.9: símbolo con cifras (igual en los dos idiomas) y el modo Normal de la caja.
-    'casos.estado_caja_abierta', 'casos.estado_caja_bloqueada', 'caja.modo_normal']);
+    'casos.estado_caja_abierta', 'casos.estado_caja_bloqueada', 'caja.modo_normal',
+    // 18.8.1: Mensaje interceptado. Mismo símbolo, cifra o palabra en los dos idiomas.
+    'mensaje.km', 'mensaje.zoom', 'mensaje.anuncio_zoom', 'casos.estado_mensaje_jugado']);
   for (const [ruta, valor] of cadenas(TEXTOS.en)) {
     const otra = cadenas(TEXTOS.es).find(([r]) => r === ruta)[1];
     if (valor === otra) assert.ok(iguales.has(ruta) || /^[^a-z]*$/.test(valor), `${ruta} idéntica en en y es: ${valor}`);
@@ -366,6 +408,10 @@ test('39. límites de longitud de 3.1, medidos con el texto rellenado, en cada i
       else if (/^seo\.titulo_/.test(ruta)) assert.ok(largo <= 60, `${idioma}.${ruta} mide ${largo}`);
       else if (/^seo\.descripcion_/.test(ruta)) assert.ok(largo >= 70 && largo <= 155, `${idioma}.${ruta} mide ${largo}`);
       else if (ruta === 'instrucciones.ejemplo') assert.ok(largo <= 80, `${idioma}.${ruta} mide ${largo}`);
+      // 18.8.1 y D-376: mensaje.ayuda en es es el texto literal del encargo (exacto) y pasa de 90; excepción de longitud (≤ 120).
+      else if (ruta === 'mensaje.ayuda' && idioma === 'es') assert.ok(largo <= 120, `${idioma}.${ruta} mide ${largo}`);
+      // 18c.9 y 18d.5.3: la introducción de los créditos de Mensaje (solo con lanzamiento) lleva varias frases; excepción de longitud (≤ 600).
+      else if (ruta === 'creditos.mensajes_intro') assert.ok(largo <= 600, `${idioma}.${ruta} mide ${largo}`);
       else assert.ok(largo <= 90, `${idioma}.${ruta} mide ${largo}`);
     }
     for (const [ruta, limite] of Object.entries(max)) {
@@ -494,7 +540,7 @@ test('final.mensajes_afirmaciones no habla de IA, imágenes ni fotos, y difiere 
 test('"IA" solo aparece como palabra suelta en los sitios permitidos del español', () => {
   const permitidas = [
     /^partida\./, /^portada\.sello_ilustracion$/, /^revelacion\.resumen_generada$/, /^confesion\./, /^tarjeta\.frases_imagenes\[0\]$/,
-    /^final\.mensajes\[/, /^portada\.desc_(reto|corta)_imagenes$/, /^instrucciones\.(frase|pasos)_imagenes/, /^pie\.(guia|corto_guia)_imagenes$/, /^portada\.lema$/, /^raiz\.lema$/, /^seo\./, /^archivo\./
+    /^final\.mensajes\[/, /^portada\.desc_(reto|corta)_imagenes$/, /^instrucciones\.(frase|pasos)_imagenes/, /^pie\.(guia|corto_guia)_imagenes$/, /^portada\.lema$/, /^raiz\.lema(_mensaje)?$/, /^seo\./, /^archivo\./
   ];
   for (const [ruta, valor] of cadenas(TEXTOS.es)) {
     if (/\bIA\b/.test(valor)) assert.ok(permitidas.some((re) => re.test(ruta)), `${ruta}: ${valor}`);
@@ -695,4 +741,155 @@ test('3.5b. tarjetas: botón "Casos anteriores" (valores exactos, sin flecha en 
   assert.equal(TEXTOS.es.portada.tarjeta_caja_proxima, 'Caja n.º 1 · {fecha}');
   assert.equal(rellena('en', 'portada.tarjeta_caja_proxima', TEXTOS.en.portada.tarjeta_caja_proxima), 'Safe No. 1 · Dec 12');
   assert.equal(rellena('es', 'portada.tarjeta_caja_proxima', TEXTOS.es.portada.tarjeta_caja_proxima), 'Caja n.º 1 · 12 dic');
+});
+
+// Claves de Mensaje interceptado (18.8.1) que llevan cifras: las que van a mostrarse con números.
+const RUTA_MENSAJE = /^(mensaje\.|portada\.(tarjeta_mensaje|estado_mensaje)|casos\.(titulo_mensaje|vacia_mensaje|estado_mensaje)|instrucciones\.(\w*mensaje)|tarjeta\.(mensaje|total_sobre|frases_mensaje|pestana_mensaje)|compartir\.(texto_png_mensaje|plantilla_mensaje)|creditos\.mensajes|avisos\.prueba_mensaje|errores\.mapa|resultado\.nota_mensaje)/;
+
+test('536. Mensaje interceptado (18.8.1): valores exactos, conteos, límites y formato de miles (1.000 en es, 1,000 en en)', () => {
+  // Literales del encargo (frases por total, texto compartido y chip).
+  assert.deepEqual(TEXTOS.en.tarjeta.frases_mensaje, [
+    'Better stick to a translator', 'Lost among languages', 'Meh, nothing special',
+    'Not bad at all', 'Language expert', 'You should work as a translator'
+  ]);
+  assert.deepEqual(TEXTOS.es.tarjeta.frases_mensaje, [
+    'Mejor usa el traductor', 'Perdido en los idiomas', 'Meh, sin más',
+    'No se te da mal', 'Experto en idiomas', 'Deberías trabajar como traductor'
+  ]);
+  assert.equal(TEXTOS.en.compartir.texto_png_mensaje, 'Where is it from? {url}');
+  assert.equal(TEXTOS.es.compartir.texto_png_mensaje, '¿De dónde viene? {url}');
+  assert.equal(TEXTOS.en.tarjeta.pestana_mensaje, 'INTERCEPTED MESSAGE');
+  assert.equal(TEXTOS.es.tarjeta.pestana_mensaje, 'MENSAJE INTERCEPTADO');
+  assert.equal(TEXTOS.en.mensaje.chip, 'Message {i}/5 · {puntos} pts');
+  assert.equal(TEXTOS.es.mensaje.chip, 'Mensaje {i}/5 · {puntos} pts');
+  // Valores exactos de 18.8.1 (es y en) que no cambian.
+  assert.equal(TEXTOS.es.mensaje.consigna, '¿IDIOMA REAL? SEÑALA EN EL MAPA DE DÓNDE VIENE. ¿INVENTADO? MARCA EL SELLO.');
+  assert.equal(TEXTOS.en.mensaje.consigna, 'REAL LANGUAGE? POINT TO WHERE IT COMES FROM ON THE MAP. MADE UP? MARK THE STAMP.');
+  assert.equal(TEXTOS.es.mensaje.sello_titulo, 'FALSIFICACIÓN');
+  assert.equal(TEXTOS.en.mensaje.sello_titulo, 'FORGERY');
+  assert.equal(TEXTOS.es.mensaje.sello_real, 'IDIOMA REAL');
+  assert.equal(TEXTOS.es.mensaje.bien_visto, '¡Bien visto! Era inventado');
+  assert.equal(TEXTOS.es.mensaje.colado, 'Te la han colado: era inventado');
+  assert.equal(TEXTOS.es.mensaje.confirmar, 'Confirmar origen');
+  assert.equal(TEXTOS.es.mensaje.siguiente, 'Siguiente mensaje →');
+  assert.equal(TEXTOS.es.mensaje.era_real, 'Era real: {idioma}');
+  assert.equal(TEXTOS.es.mensaje.se_habla, 'Se habla en: {paises}');
+  assert.equal(TEXTOS.es.mensaje.credito_una, 'Frase de Tatoeba');
+  assert.equal(TEXTOS.es.mensaje.cuenta, '1.000 × (1 − {km} / 4.000)');
+  assert.equal(TEXTOS.en.mensaje.cuenta, '1,000 × (1 − {km} / 4,000)');
+  assert.equal(TEXTOS.es.mensaje.total, '{total} / 5.000');
+  assert.equal(TEXTOS.en.mensaje.total, '{total} / 5,000');
+  assert.equal(TEXTOS.en.mensaje.km, '{km} km');
+  assert.equal(TEXTOS.es.mensaje.km, '{km} km');
+  assert.equal(TEXTOS.es.creditos.mensajes, 'Mensaje interceptado');
+  assert.equal(TEXTOS.en.creditos.mensajes, 'Intercepted message');
+
+  for (const idioma of IDIOMAS) {
+    const T = TEXTOS[idioma];
+    // Conteos de 18.8.1.
+    assert.equal(T.tarjeta.frases_mensaje.length, 6, idioma);
+    assert.equal(T.instrucciones.pasos_mensaje.length, 4, idioma);
+    assert.equal(T.instrucciones.puntos_mensaje.length, 3, idioma);
+    // Límites de 18.8.1, medidos con el texto rellenado.
+    assert.ok(medida(idioma, 'mensaje.consigna') <= 90, `${idioma} consigna`);
+    assert.ok(medida(idioma, 'mensaje.ayuda_corta') <= 45, `${idioma} ayuda_corta`);
+    assert.ok(medida(idioma, 'mensaje.chip') <= 30, `${idioma} chip`);
+    assert.ok(medida(idioma, 'mensaje.sello_desc') <= 20, `${idioma} sello_desc`);
+    for (const k of ['mensaje.bien_visto', 'mensaje.colado', 'mensaje.era_real', 'mensaje.sello_titulo', 'mensaje.era_inventado']) {
+      assert.ok(medida(idioma, k) <= 40, `${idioma}.${k}`);
+    }
+    for (const f of T.tarjeta.frases_mensaje) assert.ok([...f].length <= 40, `${idioma}: ${f}`);
+    // Ninguna cifra de cuatro dígitos sin separador, y el separador de cada idioma.
+    for (const [ruta, valor] of cadenas(T)) {
+      if (!RUTA_MENSAJE.test(ruta)) continue;
+      assert.equal(/\d{4}/.test(valor), false, `${idioma}.${ruta}: ${valor}`);
+      if (idioma === 'es') assert.equal(/\d,\d{3}\b/.test(valor), false, `${idioma}.${ruta}: ${valor}`);
+      else assert.equal(/\d\.\d{3}\b/.test(valor), false, `${idioma}.${ruta}: ${valor}`);
+    }
+  }
+});
+
+// ---------- Traducción de Tatoeba y contenido (spec 18c y 18d) ----------
+
+const LEER = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
+const valorDe = (T, ruta) => ruta.split('.').reduce((v, k) => v?.[k], T);
+
+// Claves que main.js pinta en la revelación y en la ficha del resultado (18c.5.3, 18d.5.2).
+const CLAVES_TRADUCCION = [
+  'ver_traduccion', 'ocultar_traduccion', 'ver_original', 'traduccion_etiqueta', 'traduccion_credito', 'traduccion_credito_aria',
+  'traduccion_indirecta', 'traduccion_inventado', 'anuncio_traduccion', 'anuncio_original', 'sin_traduccion'
+];
+
+test('584. claves de traducción (18c.5.6 y 18d.5.3): existen en en y es, valores exactos, marcadores y límites', () => {
+  const exactos = {
+    en: { ver_traduccion: 'Show translation', traduccion_inventado: "This text means nothing: it's a forgery.", sin_traduccion: 'No translation available' },
+    es: {
+      ver_traduccion: 'Ver traducción',
+      traduccion_credito: 'Traducción de Tatoeba',
+      traduccion_inventado: 'Este texto no significa nada: es una falsificación.',
+      sin_traduccion: 'Sin traducción disponible'
+    }
+  };
+  for (const idioma of IDIOMAS) {
+    const M = TEXTOS[idioma].mensaje;
+    for (const k of CLAVES_TRADUCCION) assert.equal(typeof M[k], 'string', `${idioma}.mensaje.${k}`);
+    for (const [k, v] of Object.entries(exactos[idioma])) assert.equal(M[k], v, `${idioma}.mensaje.${k}`);
+    for (const k of ['ver_traduccion', 'ocultar_traduccion', 'ver_original']) {
+      assert.ok([...M[k]].length <= 22, `${idioma}.mensaje.${k} mide ${[...M[k]].length} (máx. 22)`);
+    }
+    assert.ok([...M.traduccion_indirecta].length <= 50, `${idioma}.mensaje.traduccion_indirecta`);
+    assert.ok([...M.sin_traduccion].length <= 30, `${idioma}.mensaje.sin_traduccion`);
+    assert.deepEqual(M.traduccion_credito_aria.match(/\{\w+\}/g), ['{id}', '{autor}'], `${idioma}.mensaje.traduccion_credito_aria`);
+    assert.deepEqual(M.traduccion_etiqueta.match(/\{\w+\}/g), null, `${idioma}.mensaje.traduccion_etiqueta`);
+  }
+  assert.equal(TEXTOS.en.mensaje.traduccion_credito_aria, 'Translation {id} by {autor} on Tatoeba (opens in a new tab)');
+  assert.equal(TEXTOS.es.mensaje.traduccion_credito_aria, 'Traducción {id} de {autor} en Tatoeba (se abre en otra pestaña)');
+});
+
+test('584. las claves que usa la plantilla y las que pinta main.js existen en los dos idiomas', () => {
+  const plantilla = LEER('../herramientas/plantillas/juego.html');
+  const rutas = new Set([...plantilla.matchAll(/data-texto(?:-aria)?="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of plantilla.matchAll(/\[\[(?:en:|es:)?([^\]]+)\]\]/g)) rutas.add(m[1]);
+  for (const k of CLAVES_TRADUCCION) rutas.add(`mensaje.${k}`);
+  rutas.add('mensaje.descifrando');
+  for (const idioma of IDIOMAS) {
+    for (const r of rutas) assert.notEqual(valorDe(TEXTOS[idioma], r), undefined, `${idioma}.${r} no existe (plantilla o main.js)`);
+  }
+});
+
+test('585. «Cómo jugar» (en y es): lo nuevo de Mensaje va en solo-mensaje y el aviso de próximamente en sin-mensaje', () => {
+  for (const idioma of IDIOMAS) {
+    const texto = LEER(`../herramientas/contenido/${idioma}/como_jugar.html`);
+    const cuerpo = texto.slice(texto.indexOf('\n-->') + 4);
+    let dentro = null;
+    let abiertas = 0;
+    const lineas = [];
+    for (const linea of cuerpo.split('\n')) {
+      const t = linea.trim();
+      if (t === '<!-- solo-mensaje -->' || t === '<!-- sin-mensaje -->') {
+        assert.equal(dentro, null, `${idioma}: marca anidada`);
+        dentro = t.includes('solo') ? 'solo-mensaje' : 'sin-mensaje';
+        abiertas++;
+      } else if (t === '<!-- /solo-mensaje -->' || t === '<!-- /sin-mensaje -->') {
+        assert.equal(dentro, t.includes('/solo') ? 'solo-mensaje' : 'sin-mensaje', `${idioma}: cierre sin apertura`);
+        dentro = null;
+      } else lineas.push([linea, dentro]);
+    }
+    assert.equal(dentro, null, `${idioma}: marca sin cerrar`);
+    assert.ok(abiertas > 0, `${idioma}: sin marcas`);
+    for (const [linea, tipo] of lineas) {
+      if (/Intercepted message|Mensaje interceptado/.test(linea)) assert.notEqual(tipo, null, `${idioma} fuera de marca: ${linea}`);
+      if (/Show translation|Ver traducción/.test(linea)) assert.equal(tipo, 'solo-mensaje', `${idioma} traducción fuera de solo-mensaje: ${linea}`);
+      if (/coming soon|llegará pronto/.test(linea)) assert.equal(tipo, 'sin-mensaje', `${idioma} próximamente fuera de sin-mensaje: ${linea}`);
+    }
+  }
+});
+
+test('608. sin_traduccion exacto y creditos.mensajes_intro: «de dos a cinco» / «two to five» y «cuando Tatoeba la tiene» / «when Tatoeba has one»', () => {
+  assert.equal(TEXTOS.en.mensaje.sin_traduccion, 'No translation available');
+  assert.equal(TEXTOS.es.mensaje.sin_traduccion, 'Sin traducción disponible');
+  assert.ok(TEXTOS.en.creditos.mensajes_intro.includes('two to five'));
+  assert.ok(TEXTOS.en.creditos.mensajes_intro.includes('when Tatoeba has one'));
+  assert.ok(TEXTOS.es.creditos.mensajes_intro.includes('de dos a cinco'));
+  assert.ok(TEXTOS.es.creditos.mensajes_intro.includes('cuando Tatoeba la tiene'));
 });

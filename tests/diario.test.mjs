@@ -983,15 +983,16 @@ test('478 numeración por reto', () => {
   assert.equal(D.numeroDeReto('caja', '2026-12-19'), 8);
   assert.equal(D.numeroDeReto('imagenes', '2026-12-12'), 42);
   assert.equal(D.numeroDeReto('afirmaciones', '2026-11-01'), 1);
-  assert.equal(D.numeroDeReto('mensaje', '2026-12-12'), null);
+  assert.equal(D.numeroDeReto('mensaje', '2026-12-20'), null);
+  assert.equal(D.numeroDeReto('mensaje', '2026-12-21'), 1);
   assert.equal(D.numeroDeReto('caja', 'basura'), null);
   assert.equal(D.fechaDeReto('caja', 1), '2026-12-12');
   assert.equal(D.fechaDeReto('imagenes', 1), '2026-11-01');
-  assert.equal(D.fechaDeReto('mensaje', 1), null);
+  assert.equal(D.fechaDeReto('mensaje', 1), '2026-12-21');
   assert.equal(D.mesDeReto('caja', 20), '2026-12');
   assert.equal(D.mesDeReto('caja', 21), '2027-01');
   assert.equal(D.mesDeReto('caja', 0), null);
-  assert.equal(D.serieDeReto('mensaje'), null);
+  assert.equal(D.serieDeReto('mensaje'), 'mensajes');
   assert.equal(D.serieDeReto('caja'), 'caja');
   assert.equal(D.serieDeReto('imagenes'), D.serieDeReto('afirmaciones'));
   assert.equal(D.lanzamientoDeReto('caja'), '2026-12-12');
@@ -1003,7 +1004,7 @@ test('479 leerPedido y pedidoValido', () => {
   assert.deepEqual(D.leerPedido('?caso=12'), { reto: 'imagenes', n: 12 });
   assert.deepEqual(D.leerPedido('?reto=caja&caso=3'), { reto: 'caja', n: 3 });
   assert.deepEqual(D.leerPedido('?lang=es&reto=afirmaciones&caso=12'), { reto: 'afirmaciones', n: 12 });
-  for (const q of ['?reto=mensaje&caso=3', '?reto=caja', '?caso=03', '?caso=0', '?caso=x', '', '?reto=&caso=3']) assert.equal(D.leerPedido(q), null, q);
+  for (const q of ['?reto=caja', '?caso=03', '?caso=0', '?caso=x', '', '?reto=&caso=3']) assert.equal(D.leerPedido(q), null, q);
   assert.equal(D.pedidoValido({ reto: 'caja', n: 1 }, 1), false);
   assert.equal(D.pedidoValido({ reto: 'caja', n: 1 }, 2), true);
   assert.equal(D.pedidoValido({ reto: 'caja', n: 1 }, null), false);
@@ -1035,4 +1036,38 @@ test('3.5b. hayCasosAnteriores: solo con n de hoy >= 2 y fuera del modo prueba',
   assert.equal(hayCasosAnteriores(41, true), false);
   assert.equal(hayCasosAnteriores('3'), false);
   assert.equal(hayCasosAnteriores(undefined), false);
+});
+
+test('528 formatearMiles, formatearCoordenada, listaDeMensajes y pedido de mensaje', async () => {
+  const D2 = await import('../js/diario.js');
+  assert.equal(D2.formatearMiles(0, 'es'), '0');
+  assert.equal(D2.formatearMiles(999, 'es'), '999');
+  assert.equal(D2.formatearMiles(1000, 'es'), '1.000');
+  assert.equal(D2.formatearMiles(1000, 'en'), '1,000');
+  assert.equal(D2.formatearMiles(3782, 'es'), '3.782');
+  assert.equal(D2.formatearMiles(3782, 'en'), '3,782');
+  assert.equal(D2.formatearMiles(5000, 'es'), '5.000');
+  assert.equal(D2.formatearMiles(12345, 'es'), '12.345');
+  assert.equal(D2.formatearMiles(1234567, 'en'), '1,234,567');
+  for (const malo of [-1, 1.5, '3', NaN, null]) assert.throws(() => D2.formatearMiles(malo, 'es'), TypeError);
+  assert.equal(D2.formatearCoordenada(40.42, 'lat', 'es'), '40,42° N');
+  assert.equal(D2.formatearCoordenada(-3.7, 'lon', 'es'), '3,70° O');
+  assert.equal(D2.formatearCoordenada(-3.7, 'lon', 'en'), '3.70° W');
+  assert.equal(D2.formatearCoordenada(-33.5, 'lat', 'en'), '33.50° S');
+  assert.equal(D2.formatearCoordenada(10, 'lon', 'es'), '10,00° E');
+  assert.equal(D2.formatearCoordenada(-3.7, 'lon', 'es', { n: 'N', s: 'S', e: 'E', o: 'W' }), '3,70° W');
+  assert.deepEqual(D2.leerPedido('?reto=mensaje&caso=3'), { reto: 'mensaje', n: 3 });
+  assert.deepEqual(
+    D2.listaDeMensajes({ nHoy: 3, lanzamiento: '2026-12-21' }),
+    [
+      { n: 3, fecha: '2026-12-23', hoy: true, mensaje: true },
+      { n: 2, fecha: '2026-12-22', hoy: false, mensaje: true },
+      { n: 1, fecha: '2026-12-21', hoy: false, mensaje: true }
+    ]
+  );
+  for (const malo of [{ nHoy: null, lanzamiento: '2026-12-21' }, { nHoy: 0, lanzamiento: '2026-12-21' }, { nHoy: 2, lanzamiento: null }, { nHoy: 2, lanzamiento: 'x' }, undefined]) {
+    assert.deepEqual(D2.listaDeMensajes(malo), []);
+  }
+  assert.equal(D2.LANZAMIENTOS.mensaje, '2026-12-21');
+  assert.equal(D2.SERIES.mensaje, 'mensajes');
 });

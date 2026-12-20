@@ -45,7 +45,11 @@ export const TEXTOS = {
       tarjeta_caja_proxima: 'Safe No. 1 · {fecha}',
       caja_proxima_aria: 'Opens at midnight, Spanish time.',
       casos_tarjeta: 'Past cases',
-      casos_tarjeta_aria: 'Past cases: {reto}'
+      casos_tarjeta_aria: 'Past cases: {reto}',
+      tarjeta_mensaje: 'Message No. {n}',
+      tarjeta_mensaje_proxima: 'Message No. 1 · {fecha}',
+      estado_mensaje_jugado: 'Filed · {total} pts',
+      estado_mensaje_en_curso: 'In progress · {k}/5'
     },
 
     casos: {
@@ -65,7 +69,10 @@ export const TEXTOS = {
       boton_aria: '{numero}: choose another case',
       jugar_anterior: 'Play a past case',
       titulo_caja: 'Past safes',
-      vacia_caja: 'No earlier safes yet.'
+      vacia_caja: 'No earlier safes yet.',
+      titulo_mensaje: 'Past messages',
+      vacia_mensaje: 'No earlier messages yet.',
+      estado_mensaje_jugado: '✓ {total}'
     },
 
     instrucciones: {
@@ -107,11 +114,28 @@ export const TEXTOS = {
       pestana_imagenes: 'Images',
       pestana_afirmaciones: 'Fact or Fake',
       pestana_caja: 'The Safe',
-      boton_empezar: 'Open the case'
+      boton_empezar: 'Open the case',
+      pestana_mensaje: 'Intercepted message',
+      frase_mensaje: 'Where does each message come from?',
+      membrete_mensaje: 'Briefing · Message No. {n}',
+      membrete_archivo_mensaje: 'Archive · Message No. {n}',
+      pasos_mensaje: [
+        'Five intercepted messages, one at a time.',
+        "Real language? Drop the pin where it's spoken.",
+        'Made up? Mark the FORGERY stamp (key F).',
+        'Up to 1,000 points each: the closer, the more.'
+      ],
+      puntos_mensaje_titulo: 'SCORING',
+      puntos_mensaje: [
+        "Pin inside the language's area: 1,000 points.",
+        'Outside: fewer points the farther away; 4,000 km or more scores 0.',
+        'Stamp on a made-up language: 1,000; on a real one, 0.'
+      ]
     },
 
     cargando: {
-      texto: 'Preparing the case evidence...'
+      texto: 'Preparing the case evidence...',
+      texto_mensaje: 'Unfolding the map...'
     },
 
     cuenta_atras: {
@@ -207,6 +231,80 @@ export const TEXTOS = {
       ]
     },
 
+    // Mensaje interceptado (18.8.1). Las claves con marcadores van con el mismo marcador en es.
+    mensaje: {
+      volver: 'All case files',
+      caso: 'Message No. {n}',
+      caso_archivo: 'Message No. {n} (archive)',
+      chip: 'Message {i}/5 · {puntos} pts',
+      etiqueta_texto: 'Message {i} of 5',
+      ficha_titulo: 'INTERCEPTED TRANSMISSION · {i}/05',
+      alto_secreto: 'TOP SECRET',
+      descifrando: 'Decoding the transmission...',
+      no_disponible: "This transmission can't be read. Try reloading the page.",
+      consigna: 'REAL LANGUAGE? POINT TO WHERE IT COMES FROM ON THE MAP. MADE UP? MARK THE STAMP.',
+      aviso_oculta: 'Leaving the page for more than a few seconds scores 0 for that message.',
+      sello_titulo: 'FORGERY',
+      sello_desc: 'made-up language',
+      confirmar: 'Confirm origin',
+      siguiente: 'Next message →',
+      // Propuesta en: el texto es de 18.8.1 (es exacto) y se acorta para no pasar de 90 caracteres.
+      ayuda: 'Tap the map to drop the pin. Pinch or use + / − to zoom. Move the pin before confirming.',
+      ayuda_corta: 'Tap to drop the pin. Pinch to zoom.',
+      mapa_etiqueta: 'World map. Arrows: move the pin; + and −: zoom; F: stamp; Enter: confirm.',
+      zoom: 'Zoom',
+      acercar: 'Zoom in',
+      alejar: 'Zoom out',
+      tira: 'Points per message',
+      tira_hecho: 'Message {i}: {puntos} points',
+      tira_actual: 'Message {i}: in progress',
+      tira_pendiente: 'Message {i}: pending',
+      puntos_cardinales: { n: 'N', s: 'S', e: 'E', o: 'W' },
+      anuncio_chincheta: 'Pin at {lat}, {lon}',
+      anuncio_sello_marcado: 'FORGERY stamp marked',
+      anuncio_sello_quitado: 'Stamp removed',
+      anuncio_zoom: 'Zoom ×{zoom}',
+      sello_real: 'REAL LANGUAGE',
+      se_habla: 'Spoken in: {paises}',
+      y_mas: '{paises} and {k} more',
+      zona_circulo: 'Spoken in part of {pais}',
+      era_real: 'It was real: {idioma}',
+      bien_visto: 'Well spotted! It was made up',
+      colado: 'You fell for it: it was made up',
+      era_inventado: 'It was made up',
+      oculta: 'You left the page for more than a few seconds: 0 points.',
+      puntos_etiqueta: 'points',
+      cuenta: '1,000 × (1 − {km} / 4,000)',
+      dentro: 'Inside the area: 1,000',
+      lejos: '4,000 km or more: 0',
+      cuenta_sello_real: 'The stamp only scores on made-up texts',
+      cuenta_punto_inventado: 'A pin scores nothing on a made-up text',
+      distancia: '{km} km to the nearest area',
+      km: '{km} km',
+      credito_una: 'Sentence from Tatoeba',
+      credito_varias: 'Sentences from Tatoeba',
+      credito_aria: 'Sentence {id} by {autor} on Tatoeba (opens in a new tab)',
+      licencia_aria: 'License {licencia} (opens in a new tab)',
+      total: '{total} / 5,000',
+      cuadros_etiqueta: '{total} of 5,000 points',
+      ficha_resultado: 'Message {i}/5',
+      respuesta_punto: 'Your pin: {lat}, {lon}',
+      respuesta_sello: 'You marked the stamp',
+      respuesta_ausente: 'No answer: you left the page',
+      // 18c.5.6 y 18d.5.3 (propuesta; el botón y las líneas los pone main.js)
+      ver_traduccion: 'Show translation',
+      ocultar_traduccion: 'Hide translation',
+      ver_original: 'Show original',
+      traduccion_etiqueta: 'Translation:',
+      traduccion_credito: 'Translation from Tatoeba',
+      traduccion_credito_aria: 'Translation {id} by {autor} on Tatoeba (opens in a new tab)',
+      traduccion_indirecta: 'indirect translation, via another language',
+      traduccion_inventado: "This text means nothing: it's a forgery.",
+      anuncio_traduccion: 'Translation shown',
+      anuncio_original: 'Original text shown',
+      sin_traduccion: 'No translation available'
+    },
+
     revelacion: {
       titulo_afirmacion: 'The claim',
       titulo_imagenes: 'The verdict',
@@ -293,6 +391,7 @@ export const TEXTOS = {
       nuevo_caso: 'New case available',
       boton_nuevo_caso: 'Play',
       dijiste: 'You said {voto}',
+      nota_mensaje: 'Tap a message to see it again',
       nota_archivo: 'Archive cases don\'t count toward your streak.'
     },
 
@@ -312,14 +411,16 @@ export const TEXTOS = {
     errores: {
       calendario: 'The case calendar wouldn\'t load. Check your connection.',
       imagenes: 'The evidence wouldn\'t load. Try again.',
-      boton_reintentar: 'Retry'
+      boton_reintentar: 'Retry',
+      mapa: 'The map could not be loaded. Check your connection.'
     },
 
     avisos: {
       sin_guardar: 'This device\'s file is sealed. Today\'s attempt won\'t be recorded.',
       otra_pestana: 'This case is open in another tab. Finish the examination there.',
       previsualizacion: 'Preview of {fecha}: nothing gets saved.',
-      prueba: 'Test mode · Day {n}: nothing gets saved.'
+      prueba: 'Test mode · Day {n}: nothing gets saved.',
+      prueba_mensaje: 'Local test of Intercepted message · Message No. {n} ({fecha}). Saved separately.'
     },
 
     prueba: {
@@ -340,7 +441,10 @@ export const TEXTOS = {
       texto_png: 'Can you beat it? {url}',
       texto_png_caja: 'Can you crack it? {url}',
       descargado_copiado: 'Image downloaded and text copied',
-      descargado: 'Image downloaded'
+      descargado: 'Image downloaded',
+      texto_png_mensaje: 'Where is it from? {url}',
+      plantilla_mensaje: 'identifAI-it Message No. {caso}\n{total}/5,000\n{cuadros}\nStreak: {racha}\n{url}',
+      plantilla_mensaje_archivo: 'identifAI-it Message No. {caso} (archive)\n{total}/5,000\n{cuadros}\n{url}'
     },
 
     tarjeta: {
@@ -363,6 +467,18 @@ export const TEXTOS = {
       racha_pleno_uno: 'PERFECT · STREAK 1 DAY',
       archivo: 'ARCHIVED CASE',
       archivo_pleno: 'PERFECT · ARCHIVED CASE',
+      pestana_mensaje: 'INTERCEPTED MESSAGE',
+      mensaje: 'MESSAGE No. {n} · {fecha}',
+      mensaje_archivo: 'MESSAGE No. {n} (ARCHIVE) · {fecha}',
+      total_sobre: '/ 5,000',
+      frases_mensaje: [
+        'Better stick to a translator',
+        'Lost among languages',
+        'Meh, nothing special',
+        'Not bad at all',
+        'Language expert',
+        'You should work as a translator'
+      ],
       web: 'identifaiit.com',
       frases_imagenes: [
         'You don\'t even know what AI stands for',
@@ -394,7 +510,12 @@ export const TEXTOS = {
       afirmaciones_texto: 'Claims are written for this game from public sources. The fakes are invented and always debunked after you answer.',
       ver_licencia: 'license',
       volver: 'Back to the front page',
-      otro_idioma: 'Español'
+      otro_idioma: 'Español',
+      mensajes: 'Intercepted message',
+      mensajes_intro: 'The real messages are sentences from Tatoeba by their authors (CC BY 2.0 FR; some CC0 1.0). Once you answer, each real message shows its author with a link to the sentence and, when Tatoeba has one, its English or Spanish translation, also from Tatoeba, with its own author and license; some translations are indirect, through a third language. Changes: some messages join two to five sentences by the same author; spacing and Unicode form are normalized. Made-up texts are generated from a statistical model of Tatoeba sentences.',
+      mensajes_cambios: 'Changes: some messages join two to five sentences; spacing and Unicode are normalized.',
+      mensajes_inventados: 'Made-up texts come from a statistical model of Tatoeba sentences.',
+      mensajes_fuentes: 'Data sources'
     },
 
     pie: {
@@ -424,6 +545,8 @@ export const TEXTOS = {
 
     raiz: {
       lema: 'Three cases a day: AI images, fake facts and a safe to crack.',
+      // Con el lanzamiento de Mensaje interceptado (LANZAMIENTOS.mensaje) sustituye a lema.
+      lema_mensaje: 'Four cases a day: AI images, fake facts, a safe to crack and intercepted messages.',
       jugar: 'Play in English'
     },
 
@@ -438,6 +561,8 @@ export const TEXTOS = {
       descripcion_raiz: 'Wordle-style daily game to spot AI images and fake facts. Juego diario tipo Wordle para cazar imágenes de IA y bulos.',
       titulo_juego: 'AI or Real? Daily game to spot AI images | identifAI-it',
       descripcion_juego: 'A daily game with three cases: spot AI images, catch fake facts and crack the safe\'s code. Free, no account.',
+      // Con el lanzamiento de Mensaje interceptado sustituye a descripcion_juego (HTML generado y main.js).
+      descripcion_juego_mensaje: 'A daily game with four cases: spot AI images, catch fake facts, crack the safe\'s code and trace intercepted messages. Free, no account.',
       titulo_archivo: 'Case archive',
       descripcion_archivo: 'Every closed case: five images with their answers and prompts, five claims with their truth, and the safe codes. New days join it every day.',
       titulo_dia: 'Case #{n} · {tema}: answers',
@@ -545,7 +670,11 @@ export const TEXTOS = {
       tarjeta_caja_proxima: 'Caja n.º 1 · {fecha}',
       caja_proxima_aria: 'Se activa a medianoche, hora de España.',
       casos_tarjeta: 'Casos anteriores',
-      casos_tarjeta_aria: 'Casos anteriores de {reto}'
+      casos_tarjeta_aria: 'Casos anteriores de {reto}',
+      tarjeta_mensaje: 'Mensaje n.º {n}',
+      tarjeta_mensaje_proxima: 'Mensaje n.º 1 · {fecha}',
+      estado_mensaje_jugado: 'Archivado · {total} pts',
+      estado_mensaje_en_curso: 'En curso · {k}/5'
     },
 
     casos: {
@@ -565,7 +694,10 @@ export const TEXTOS = {
       boton_aria: '{numero}: elegir otro caso',
       jugar_anterior: 'Jugar un caso anterior',
       titulo_caja: 'Cajas anteriores',
-      vacia_caja: 'Aún no hay cajas anteriores.'
+      vacia_caja: 'Aún no hay cajas anteriores.',
+      titulo_mensaje: 'Mensajes anteriores',
+      vacia_mensaje: 'Aún no hay mensajes anteriores.',
+      estado_mensaje_jugado: '✓ {total}'
     },
 
     instrucciones: {
@@ -607,11 +739,28 @@ export const TEXTOS = {
       pestana_imagenes: 'Imágenes',
       pestana_afirmaciones: '¿Dato o Bulo?',
       pestana_caja: 'La caja fuerte',
-      boton_empezar: 'Abrir el caso'
+      boton_empezar: 'Abrir el caso',
+      pestana_mensaje: 'Mensaje interceptado',
+      frase_mensaje: '¿De dónde viene cada mensaje?',
+      membrete_mensaje: 'Informe · Mensaje n.º {n}',
+      membrete_archivo_mensaje: 'Archivo · Mensaje n.º {n}',
+      pasos_mensaje: [
+        'Cinco mensajes interceptados, uno a uno.',
+        '¿Idioma real? Clava la chincheta donde se habla.',
+        '¿Inventado? Marca el sello FALSIFICACIÓN (tecla F).',
+        'Hasta 1.000 puntos cada uno: cuanto más cerca, más.'
+      ],
+      puntos_mensaje_titulo: 'PUNTUACIÓN',
+      puntos_mensaje: [
+        'Chincheta dentro de la zona del idioma: 1.000 puntos.',
+        'Fuera: menos cuanto más lejos; a 4.000 km o más, 0.',
+        'Sello en un idioma inventado: 1.000; en uno real, 0.'
+      ]
     },
 
     cargando: {
-      texto: 'Preparando las pruebas del caso...'
+      texto: 'Preparando las pruebas del caso...',
+      texto_mensaje: 'Desplegando el mapa...'
     },
 
     cuenta_atras: {
@@ -707,6 +856,80 @@ export const TEXTOS = {
       ]
     },
 
+    // Mensaje interceptado (18.8.1). Las claves con marcadores van con el mismo marcador en en.
+    mensaje: {
+      volver: 'Todos los expedientes',
+      caso: 'Mensaje n.º {n}',
+      caso_archivo: 'Mensaje n.º {n} (archivo)',
+      chip: 'Mensaje {i}/5 · {puntos} pts',
+      etiqueta_texto: 'Mensaje {i} de 5',
+      ficha_titulo: 'TRANSMISIÓN INTERCEPTADA · {i}/05',
+      alto_secreto: 'ALTO SECRETO',
+      descifrando: 'Descifrando la transmisión...',
+      no_disponible: 'Esta transmisión no se puede leer. Prueba a recargar la página.',
+      consigna: '¿IDIOMA REAL? SEÑALA EN EL MAPA DE DÓNDE VIENE. ¿INVENTADO? MARCA EL SELLO.',
+      aviso_oculta: 'Salir de la página más de unos segundos deja ese mensaje a 0.',
+      sello_titulo: 'FALSIFICACIÓN',
+      sello_desc: 'idioma inventado',
+      confirmar: 'Confirmar origen',
+      siguiente: 'Siguiente mensaje →',
+      // Exacto (literal del encargo, D-376): pasa de 90 caracteres; la excepción de longitud (≤ 120) está en tests/textos.test.mjs.
+      ayuda: 'Toca el mapa para clavar la chincheta. Pellizca o usa + / − para acercarte. Puedes moverla antes de confirmar.',
+      ayuda_corta: 'Toca para clavar. Pellizca para acercarte.',
+      mapa_etiqueta: 'Mapamundi. Flechas: mover la chincheta; + y −: zoom; F: sello; Intro: confirmar.',
+      zoom: 'Zoom',
+      acercar: 'Acercar',
+      alejar: 'Alejar',
+      tira: 'Puntos por mensaje',
+      tira_hecho: 'Mensaje {i}: {puntos} puntos',
+      tira_actual: 'Mensaje {i}: en curso',
+      tira_pendiente: 'Mensaje {i}: pendiente',
+      puntos_cardinales: { n: 'N', s: 'S', e: 'E', o: 'O' },
+      anuncio_chincheta: 'Chincheta en {lat}, {lon}',
+      anuncio_sello_marcado: 'Sello FALSIFICACIÓN marcado',
+      anuncio_sello_quitado: 'Sello quitado',
+      anuncio_zoom: 'Zoom ×{zoom}',
+      sello_real: 'IDIOMA REAL',
+      se_habla: 'Se habla en: {paises}',
+      y_mas: '{paises} y {k} más',
+      zona_circulo: 'Se habla en una zona de {pais}',
+      era_real: 'Era real: {idioma}',
+      bien_visto: '¡Bien visto! Era inventado',
+      colado: 'Te la han colado: era inventado',
+      era_inventado: 'Era inventado',
+      oculta: 'Saliste de la página más de unos segundos: 0 puntos.',
+      puntos_etiqueta: 'puntos',
+      cuenta: '1.000 × (1 − {km} / 4.000)',
+      dentro: 'Dentro de la zona: 1.000',
+      lejos: 'A 4.000 km o más: 0',
+      cuenta_sello_real: 'El sello solo puntúa en los inventados',
+      cuenta_punto_inventado: 'La chincheta no puntúa en un inventado',
+      distancia: '{km} km hasta la zona más cercana',
+      km: '{km} km',
+      credito_una: 'Frase de Tatoeba',
+      credito_varias: 'Frases de Tatoeba',
+      credito_aria: 'Frase {id} de {autor} en Tatoeba (se abre en otra pestaña)',
+      licencia_aria: 'Licencia {licencia} (se abre en otra pestaña)',
+      total: '{total} / 5.000',
+      cuadros_etiqueta: '{total} de 5.000 puntos',
+      ficha_resultado: 'Mensaje {i}/5',
+      respuesta_punto: 'Tu chincheta: {lat}, {lon}',
+      respuesta_sello: 'Marcaste el sello',
+      respuesta_ausente: 'Sin respuesta: saliste de la página',
+      // 18c.5.6 y 18d.5.3 (propuesta; el botón y las líneas los pone main.js)
+      ver_traduccion: 'Ver traducción',
+      ocultar_traduccion: 'Ocultar traducción',
+      ver_original: 'Ver original',
+      traduccion_etiqueta: 'Traducción:',
+      traduccion_credito: 'Traducción de Tatoeba',
+      traduccion_credito_aria: 'Traducción {id} de {autor} en Tatoeba (se abre en otra pestaña)',
+      traduccion_indirecta: 'traducción indirecta, a través de otro idioma',
+      traduccion_inventado: 'Este texto no significa nada: es una falsificación.',
+      anuncio_traduccion: 'Traducción a la vista',
+      anuncio_original: 'Texto original a la vista',
+      sin_traduccion: 'Sin traducción disponible'
+    },
+
     revelacion: {
       titulo_afirmacion: 'La afirmación',
       titulo_imagenes: 'El veredicto',
@@ -793,6 +1016,7 @@ export const TEXTOS = {
       nuevo_caso: 'Nuevo caso disponible',
       boton_nuevo_caso: 'Jugar',
       dijiste: 'Dijiste {voto}',
+      nota_mensaje: 'Toca un mensaje para volver a verlo',
       nota_archivo: 'Los casos del archivo no cuentan para la racha.'
     },
 
@@ -812,14 +1036,16 @@ export const TEXTOS = {
     errores: {
       calendario: 'No se pudo cargar el calendario de casos. Revisa tu conexión.',
       imagenes: 'Las pruebas no se han cargado. Inténtalo de nuevo.',
-      boton_reintentar: 'Reintentar'
+      boton_reintentar: 'Reintentar',
+      mapa: 'No se pudo cargar el mapa. Revisa tu conexión.'
     },
 
     avisos: {
       sin_guardar: 'Expediente sellado en este equipo. El intento de hoy no se registrará.',
       otra_pestana: 'Este caso está abierto en otra pestaña. Termina el examen allí.',
       previsualizacion: 'Vista previa del {fecha}: no se guarda nada.',
-      prueba: 'Modo prueba · Día {n}: no se guarda nada.'
+      prueba: 'Modo prueba · Día {n}: no se guarda nada.',
+      prueba_mensaje: 'Prueba local de Mensaje interceptado · Mensaje n.º {n} ({fecha}). Se guarda aparte.'
     },
 
     prueba: {
@@ -840,7 +1066,10 @@ export const TEXTOS = {
       texto_png: '¿Puedes superarlo? {url}',
       texto_png_caja: '¿Puedes abrirla? {url}',
       descargado_copiado: 'Imagen descargada y texto copiado',
-      descargado: 'Imagen descargada'
+      descargado: 'Imagen descargada',
+      texto_png_mensaje: '¿De dónde viene? {url}',
+      plantilla_mensaje: 'identifAI-it Mensaje n.º {caso}\n{total}/5.000\n{cuadros}\nRacha: {racha}\n{url}',
+      plantilla_mensaje_archivo: 'identifAI-it Mensaje n.º {caso} (archivo)\n{total}/5.000\n{cuadros}\n{url}'
     },
 
     tarjeta: {
@@ -863,6 +1092,18 @@ export const TEXTOS = {
       racha_pleno_uno: 'PLENO · RACHA 1 DÍA',
       archivo: 'CASO DEL ARCHIVO',
       archivo_pleno: 'PLENO · CASO DEL ARCHIVO',
+      pestana_mensaje: 'MENSAJE INTERCEPTADO',
+      mensaje: 'MENSAJE N.º {n} · {fecha}',
+      mensaje_archivo: 'MENSAJE N.º {n} (ARCHIVO) · {fecha}',
+      total_sobre: '/ 5.000',
+      frases_mensaje: [
+        'Mejor usa el traductor',
+        'Perdido en los idiomas',
+        'Meh, sin más',
+        'No se te da mal',
+        'Experto en idiomas',
+        'Deberías trabajar como traductor'
+      ],
       web: 'identifaiit.com',
       frases_imagenes: [
         'No sabes ni qué significa IA',
@@ -894,7 +1135,12 @@ export const TEXTOS = {
       afirmaciones_texto: 'Afirmaciones escritas para este juego con fuentes públicas. Los bulos son inventados y se desmienten tras responder.',
       ver_licencia: 'licencia',
       volver: 'Volver a la portada',
-      otro_idioma: 'English'
+      otro_idioma: 'English',
+      mensajes: 'Mensaje interceptado',
+      mensajes_intro: 'Los mensajes reales son frases de Tatoeba de sus autores (CC BY 2.0 FR; algunas, CC0 1.0). Al responder, cada mensaje real muestra su autor con un enlace a la frase y, cuando Tatoeba la tiene, su traducción al inglés o al español, también de Tatoeba, con su autor y su licencia; algunas traducciones son indirectas, a través de un tercer idioma. Cambios: algunos mensajes unen de dos a cinco frases del mismo autor; se normalizan los espacios y la forma Unicode. Los textos inventados salen de un modelo estadístico de frases de Tatoeba.',
+      mensajes_cambios: 'Cambios: algunos mensajes unen de dos a cinco frases; se normalizan espacios y Unicode.',
+      mensajes_inventados: 'Los textos inventados salen de un modelo estadístico de frases de Tatoeba.',
+      mensajes_fuentes: 'Fuentes de datos'
     },
 
     pie: {
@@ -924,6 +1170,7 @@ export const TEXTOS = {
 
     raiz: {
       lema: 'Tres casos al día: imágenes de IA, bulos y una caja fuerte.',
+      lema_mensaje: 'Cuatro casos al día: imágenes de IA, bulos, una caja fuerte y mensajes interceptados.',
       jugar: 'Jugar en español'
     },
 
@@ -938,6 +1185,7 @@ export const TEXTOS = {
       descripcion_raiz: 'Wordle-style daily game to spot AI images and fake facts. Juego diario tipo Wordle para cazar imágenes de IA y bulos.',
       titulo_juego: 'Juego para identificar imágenes de IA y bulos | identifAI-it',
       descripcion_juego: 'Juego diario con tres casos: detecta imágenes de IA, caza bulos y descifra el código de la caja fuerte. Gratis, sin cuentas.',
+      descripcion_juego_mensaje: 'Juego diario con cuatro casos: detecta imágenes de IA, caza bulos, descifra la caja fuerte y localiza mensajes interceptados. Gratis, sin cuentas.',
       titulo_archivo: 'Archivo de casos',
       descripcion_archivo: 'Todos los casos cerrados: cinco imágenes con su respuesta, cinco afirmaciones con su verdad y los códigos de la caja fuerte. Cada día, uno más.',
       titulo_dia: 'Caso n.º {n} · {tema}: soluciones',

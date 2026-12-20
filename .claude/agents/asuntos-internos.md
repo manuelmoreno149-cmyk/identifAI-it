@@ -31,3 +31,7 @@ Lee CLAUDE.md y docs/ESPECIFICACION.md, y revisa el código contra sus criterios
 
 - [3.4] La caja fuerte: revisar sobre todo los criterios 438, 447, 453, 454 y 461 de la spec 15.12 (fuga del código).
 - [3.4b] Criterios 438, 447, 453, 454, 461, 472, 473 y 477 de la spec 15.12.
+
+- [3.7] Mensaje interceptado: revisar sobre todo los criterios 530, 541, 544 y 538–540 de la spec 18.13 (fugas y nada publicado sin fecha).
+
+- [3.8] Criterios 571, 574 y 585 de la spec 18c.13.

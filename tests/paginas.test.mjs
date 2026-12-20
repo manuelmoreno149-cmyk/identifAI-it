@@ -808,7 +808,7 @@ test('archivo: sin casos archivados lleva noindex y con casos no, en los dos idi
 test('paquete: script paginas sin dependencias nuevas', () => {
   const p = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
   assert.equal(p.scripts.paginas, 'node herramientas/paginas.mjs');
-  assert.deepEqual(Object.keys(p.dependencies ?? {}).concat(Object.keys(p.devDependencies ?? {})), ['sharp']);
+  assert.deepEqual(Object.keys(p.dependencies ?? {}).concat(Object.keys(p.devDependencies ?? {})), ['sharp', 'subset-font']);
 });
 
 test('datosDelDia descifra el día pedido y falla (sin datos a medias) si algo no se puede descifrar', () => {
@@ -939,7 +939,7 @@ test('469 JSON-LD WebSite del juego y de la raíz con description; títulos y de
   assert.equal(ld('index.html').description, TEXTOS.en.seo.descripcion_raiz);
   for (const idioma of IDIOMAS) {
     const T = TEXTOS[idioma];
-    assert.equal(ld(`${idioma}/index.html`).description, T.seo.descripcion_juego);
+    assert.equal(ld(`${idioma}/index.html`).description, T.seo.descripcion_juego_mensaje);
     assert.equal(ld(`${idioma}/index.html`)['@type'], 'WebSite');
     const p = html(mapa, `${ruta(idioma, 'archivo_dia', 1)}index.html`);
     const desc = T.seo.descripcion_dia.replace('{n}', '1').replace('{tema}', temaDe(1)[idioma]);
@@ -981,3 +981,64 @@ test('el juego generado y la plantilla no llevan datos de data/caja/, y data/caj
     }
   }
 });
+
+test('538 contenido condicionado de Mensaje interceptado: sin lanzamiento no sale nada; con él, sin marcas y con descripcion_mensaje', () => {
+  const ahoraMs = ms('2026-12-02T12:15:00Z');
+  const sin = generarSitio({ entradas: ENTRADAS_REPO, ahoraMs, lanzamientos: { imagenes: '2026-11-01' } });
+  const con = generarSitio({ entradas: ENTRADAS_REPO, ahoraMs, lanzamientos: { imagenes: '2026-11-01', mensaje: '2027-01-10' } });
+  for (const [r, texto] of sin) {
+    assert.ok(!/Tatoeba|solo-mensaje|identifaiit\.mensaje|identifaiit\.prueba\.mensaje/.test(texto), `sin lanzamiento: ${r}`);
+  }
+  assert.deepEqual([...sin.keys()], [...con.keys()]);
+  assert.equal(html(sin, 'sitemap.xml'), html(con, 'sitemap.xml'), 'el sitemap no cambia');
+  for (const idioma of ['en', 'es']) {
+    for (const clave of ['como_jugar', 'preguntas', 'privacidad', 'cookies', 'sobre']) {
+      const r = `${ruta(idioma, clave)}index.html`;
+      assert.ok(sin.has(r), r);
+      assert.ok(!/solo-mensaje/.test(html(con, r)), `marcas fuera: ${r}`);
+      assert.ok(html(con, r).length > html(sin, r).length, `con lanzamiento lleva más contenido: ${r}`);
+    }
+    const r = `${ruta(idioma, 'como_jugar')}index.html`;
+    const desc = (m) => /<meta name="description" content="([^"]*)">/.exec(html(m, r))[1];
+    assert.notEqual(desc(sin), desc(con));
+    assert.match(desc(con), /ensaje|essage/);
+    assert.ok(!/ensaje interceptado|ntercepted message/i.test(desc(sin)));
+  }
+  paginasPrueba();
+});
+
+function paginasPrueba() {
+  const cabecera = '<!--\ntitulo: Titulo\ndescripcion: Una descripcion normal que tiene un largo suficiente para pasar el control de setenta caracteres.\nh1: Uno\ntipo: pagina\n-->\n';
+  for (const malo of ['<p>a</p>\n<!-- solo-mensaje -->\n<p>b</p>', '<p>a</p>\n<!-- /solo-mensaje -->', '<!-- solo-mensaje -->\n<!-- solo-mensaje -->\n<!-- /solo-mensaje -->\n<!-- /solo-mensaje -->']) {
+    for (const lanzado of [false, true]) {
+      const r = analizarContenido(cabecera + malo, 'x.html', lanzado);
+      assert.equal(r.errores.length, 1, malo);
+      assert.match(r.errores[0], /solo-mensaje/);
+    }
+  }
+  const ok = cabecera + '<p>a</p>\n<!-- solo-mensaje -->\n<p>b</p>\n<!-- /solo-mensaje -->\n<p>c</p>';
+  assert.deepEqual(analizarContenido(ok, 'x.html', false).errores, []);
+  assert.ok(!analizarContenido(ok, 'x.html', false).cuerpo.includes('<p>b</p>'));
+  assert.ok(analizarContenido(ok, 'x.html', true).cuerpo.includes('<p>b</p>'));
+  const conDesc = ok.replace('h1:', 'descripcion_mensaje: Otra descripcion distinta que tambien tiene el largo suficiente para el control de caracteres.\nh1:');
+  assert.match(analizarContenido(conDesc, 'x.html', false).meta.descripcion, /^Una descripcion normal/);
+  assert.match(analizarContenido(conDesc, 'x.html', true).meta.descripcion, /^Otra descripcion distinta/);
+  assert.equal(analizarContenido(conDesc, 'x.html', true).meta.descripcion_mensaje, undefined);
+  assert.equal(analizarContenido(conDesc.replace(/descripcion_mensaje: .*/, 'descripcion_mensaje: corta'), 'x.html', false).errores.length, 1);
+  // 568: sin-mensaje es el reverso de solo-mensaje; titulo_mensaje y h1_mensaje sustituyen a titulo y h1 solo con lanzamiento.
+  const sinM = cabecera + '<p>a</p>\n<!-- sin-mensaje -->\n<p>b</p>\n<!-- /sin-mensaje -->\n<p>c</p>';
+  assert.deepEqual(analizarContenido(sinM, 'x.html', false).errores, []);
+  assert.ok(analizarContenido(sinM, 'x.html', false).cuerpo.includes('<p>b</p>'));
+  assert.ok(!analizarContenido(sinM, 'x.html', true).cuerpo.includes('<p>b</p>'));
+  assert.ok(!/sin-mensaje/.test(analizarContenido(sinM, 'x.html', false).cuerpo));
+  for (const malo of ['<!-- sin-mensaje -->\n<!-- solo-mensaje -->\n<!-- /solo-mensaje -->\n<!-- /sin-mensaje -->', '<!-- sin-mensaje -->\n<p>a</p>', '<!-- /sin-mensaje -->', '<!-- sin-mensaje -->\n<p>a</p>\n<!-- /solo-mensaje -->']) {
+    const r = analizarContenido(cabecera + malo, 'x.html', true);
+    assert.equal(r.errores.length, 1, malo);
+    assert.match(r.errores[0], /mensaje/);
+  }
+  const conTit = ok.replace('titulo: Titulo', 'titulo: Titulo\ntitulo_mensaje: Titulo nuevo').replace('h1: Uno', 'h1: Uno\nh1_mensaje: Uno nuevo');
+  assert.deepEqual([analizarContenido(conTit, 'x.html', false).meta.titulo, analizarContenido(conTit, 'x.html', false).meta.h1], ['Titulo', 'Uno']);
+  assert.deepEqual([analizarContenido(conTit, 'x.html', true).meta.titulo, analizarContenido(conTit, 'x.html', true).meta.h1], ['Titulo nuevo', 'Uno nuevo']);
+  assert.equal(analizarContenido(conTit, 'x.html', true).meta.titulo_mensaje, undefined);
+  assert.equal(analizarContenido(ok.replace('h1: Uno', 'h1: Uno\nh1_mensaje:'), 'x.html', false).errores.length, 1);
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Miniatura inventada para las pruebas -->
+<udhr iso639-3='xxa' xml:lang='xxa' key='xxa' n='Prueba' dir='ltr' iso15924='Latn' xmlns="http://efele.net/udhr">
+   <title>Título general</title>
+   <preamble>
+      <title>Preámbulo</title>
+      <para>Texto del preámbulo que no debe salir.</para>
+   </preamble>
+   <article number="1">
+      <title>Artículo 1</title>
+      <para>Uno &amp; dos &lt;tres&gt; &#x41;&#66;
+         con   varios espacios.</para>
+   </article>
+   <article number="2">
+      <title>Artículo 2</title>
+      <orderedlist>
+         <listitem><para>Primer punto del artículo dos.</para></listitem>
+         <listitem tag="b)"><para>Segundo punto<sup>1</sup> del artículo dos.</para></listitem>
+      </orderedlist>
+   </article>
+   <article number="31">
+      <title>Artículo 31</title>
+      <para>Fuera de rango.</para>
+   </article>
+   <note><para>Nota al final que no debe salir.</para></note>
+</udhr>

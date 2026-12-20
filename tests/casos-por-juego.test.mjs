@@ -45,7 +45,7 @@ test('483. ELEGIR_CASO por reto desde instrucciones, resultado y ya-jugado', () 
     assert.equal(transicion(e, { tipo: 'ELEGIR_CASO', reto: 'caja', n: 2 }), e);
   }
   const e = { ...base, pantalla: 'instrucciones' };
-  assert.equal(transicion(e, { tipo: 'ELEGIR_CASO', reto: 'mensaje', n: 2 }), e);
+  assert.equal(transicion(e, { tipo: 'ELEGIR_CASO', reto: 'otro', n: 2 }), e);
 });
 
 test('484. VOLVER_PORTADA en archivo recarga hoy; sin archivo, portada', () => {
@@ -84,7 +84,8 @@ test('485. almacén de la caja: se descartan las partidas anteriores al 2026-12-
 
 test('486. urlDeCaso con reto, tarjeta y texto de la caja con número de caja', () => {
   assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'caja'), 'https://identifaiit.com/es/?reto=caja&caso=3');
-  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'mensaje'), 'https://identifaiit.com/es/');
+  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'mensaje'), 'https://identifaiit.com/es/?reto=mensaje&caso=3');
+  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'otro'), 'https://identifaiit.com/es/');
   const pi = pistas('9081', '1234');
   const caja = { final: 'abierta', usados: 1, max: 8, pistas: [[pi.exactas, pi.desplazadas, pi.ausentes]] };
   for (const [idioma, pestana, caso] of [
@@ -106,12 +107,12 @@ test('486. urlDeCaso con reto, tarjeta y texto de la caja con número de caja', 
 test('3.5b. ELEGIR_CASO desde la portada: entra por el reto de la tarjeta', () => {
   const portada = cargar({ imagenes: CASO_IMG, caja: CASO_CAJA }, { archivo: false });
   assert.equal(portada.pantalla, 'portada');
-  for (const reto of ['imagenes', 'afirmaciones', 'caja']) {
+  for (const reto of ['imagenes', 'afirmaciones', 'caja', 'mensaje']) {
     const r = transicion(portada, { tipo: 'ELEGIR_CASO', reto, n: 1 });
     assert.equal(r.pantalla, 'iniciando');
     assert.equal(r.reto, reto);
   }
-  assert.equal(transicion(portada, { tipo: 'ELEGIR_CASO', reto: 'mensaje', n: 1 }), portada);
+  assert.equal(transicion(portada, { tipo: 'ELEGIR_CASO', reto: 'otro', n: 1 }), portada);
 });
 
 test('3.5b. etiqueta accesible del botón de cada tarjeta lleva el nombre del juego', () => {

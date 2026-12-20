@@ -16,7 +16,8 @@ import {
   desofuscarFicha,
   desofuscarAfirmacion,
   desofuscarAclaracion,
-  fechaDeReto
+  fechaDeReto,
+  LANZAMIENTOS
 } from '../js/diario.js';
 import { desofuscarCodigo } from '../js/caja.js';
 
@@ -257,7 +258,15 @@ export function rellenar(plantilla, valores) {
 const lf = (t) => String(t).replace(/\r\n?/g, '\n');
 const conSaltoFinal = (t) => `${t.replace(/\n+$/, '')}\n`;
 
-function textoDe(idioma, clave) {
+// Claves con variante `<clave>_mensaje` que sustituye a la clave cuando hay lanzamiento de Mensaje interceptado [18.11.2].
+// Lista cerrada: otras claves `*_mensaje` (cargando.texto_mensaje, casos.vacia_mensaje...) son textos propios del reto, no variantes.
+const CLAVES_CON_VARIANTE_MENSAJE = Object.freeze(new Set(['raiz.lema', 'seo.descripcion_juego']));
+function textoDe(idioma, clave, mensaje = false) {
+  if (mensaje && CLAVES_CON_VARIANTE_MENSAJE.has(clave)) {
+    let alt = TEXTOS[idioma];
+    for (const parte of `${clave}_mensaje`.split('.')) alt = alt?.[parte];
+    if (typeof alt === 'string') return alt;
+  }
   let v = TEXTOS[idioma];
   for (const parte of clave.split('.')) v = v?.[parte];
   if (typeof v !== 'string') throw new Error(`Texto inexistente o no es una cadena: ${idioma}.${clave}`);
@@ -275,11 +284,11 @@ const CLAVES_ENLACE = new Set(['juego', ...PAGINAS]);
  *  - [[grupo.clave]], [[en:grupo.clave]], [[es:grupo.clave]]: TEXTOS escapado.
  * Lo insertado no se vuelve a analizar.
  */
-function llenar(plantilla, { idioma, carpeta, valores = {}, soloJuego = false }) {
+function llenar(plantilla, { idioma, carpeta, valores = {}, soloJuego = false, mensaje = false }) {
   return plantilla.replace(/\{\{([^{}]+)\}\}|\[\[([^[\]]+)\]\]/g, (_, marca, texto) => {
     if (texto !== undefined) {
       const m = /^(en|es):(.+)$/.exec(texto);
-      return escaparHtml(m ? textoDe(m[1], m[2]) : textoDe(idioma, texto));
+      return escaparHtml(m ? textoDe(m[1], m[2], mensaje) : textoDe(idioma, texto, mensaje));
     }
     const partes = marca.split(':');
     if (partes[0] === 'enlace') {
@@ -362,12 +371,52 @@ const CAMPOS_ARTICULO = ['publicado', 'modificado'];
 const RE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const largo = (s) => [...s].length;
 
-export function analizarContenido(texto, rutaArchivo = 'contenido') {
+// Marcas de contenido condicionado a Mensaje interceptado: solo-mensaje (solo con lanzamiento) y sin-mensaje (solo sin él).
+const MARCAS = ['solo-mensaje', 'sin-mensaje'];
+
+/**
+ * Contenido condicionado de Mensaje interceptado [18.11.2, 18c.10.1]: entre <!-- solo-mensaje --> y <!-- /solo-mensaje -->,
+ * sin lanzamiento se quita el bloque (marcas incluidas) y con él solo las marcas; entre <!-- sin-mensaje --> y
+ * <!-- /sin-mensaje --> es al revés. Lanza un Error con la línea si no están emparejadas o se anidan (ni dentro de sí mismas
+ * ni un tipo dentro del otro).
+ */
+export function resolverMarcasMensaje(texto, lanzado) {
+  const salida = [];
+  let abierta = null; // {tipo, linea}
+  const lineas = lf(texto).split('\n');
+  lineas.forEach((linea, k) => {
+    const t = linea.trim();
+    const m = MARCAS.map((tipo) => [tipo, t === `<!-- ${tipo} -->` ? 'abre' : t === `<!-- /${tipo} -->` ? 'cierra' : null]).find(([, x]) => x !== null);
+    if (!m) {
+      const mala = MARCAS.find((tipo) => linea.includes(tipo));
+      if (mala) throw new Error(`línea ${k + 1}: marca ${mala} mal escrita (debe ir sola en su línea).`);
+      if (abierta === null || (abierta.tipo === 'solo-mensaje' ? lanzado : !lanzado)) salida.push(linea);
+      return;
+    }
+    const [tipo, accion] = m;
+    if (accion === 'abre') {
+      if (abierta !== null) throw new Error(`línea ${k + 1}: marca ${tipo} anidada (${abierta.tipo} abre en la línea ${abierta.linea}).`);
+      abierta = { tipo, linea: k + 1 };
+    } else {
+      if (abierta === null || abierta.tipo !== tipo) throw new Error(`línea ${k + 1}: cierre de ${tipo} sin apertura.`);
+      abierta = null;
+    }
+  });
+  if (abierta !== null) throw new Error(`línea ${abierta.linea}: apertura de ${abierta.tipo} sin cierre.`);
+  return salida.join('\n');
+}
+
+export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LANZAMIENTOS.mensaje !== undefined) {
   const errores = [];
   const err = (m) => errores.push(`${rutaArchivo}: ${m}`);
   try {
     if (typeof texto !== 'string') return { meta: {}, cuerpo: '', errores: [`${rutaArchivo}: el contenido no es un texto.`] };
-    const t = lf(texto).replace(/^\uFEFF/, '');
+    let t = lf(texto).replace(/^\uFEFF/, '');
+    try {
+      t = resolverMarcasMensaje(t, lanzado);
+    } catch (e) {
+      return { meta: {}, cuerpo: '', errores: [`${rutaArchivo}: ${e.message}`] };
+    }
     const m = /^<!--\n([\s\S]*?)\n-->\n?([\s\S]*)$/.exec(t);
     if (!m) return { meta: {}, cuerpo: '', errores: [`${rutaArchivo}: falta la cabecera de metadatos entre <!-- y -->.`] };
     const meta = {};
@@ -379,6 +428,22 @@ export function analizarContenido(texto, rutaArchivo = 'contenido') {
       }
       if (Object.hasOwn(meta, campo[1])) err(`campo repetido: ${campo[1]}.`);
       meta[campo[1]] = campo[2].trim();
+    }
+    // descripcion_mensaje [18.8.2]: opcional; con lanzamiento sustituye a descripcion, sin él se ignora.
+    const descMensaje = meta.descripcion_mensaje;
+    delete meta.descripcion_mensaje;
+    if (descMensaje !== undefined) {
+      if (descMensaje === '' || largo(descMensaje) < 70 || largo(descMensaje) > 155) err(`descripcion_mensaje mide ${largo(descMensaje)} caracteres (debe medir entre 70 y 155).`);
+      else if (lanzado) meta.descripcion = descMensaje;
+    }
+    // titulo_mensaje y h1_mensaje (18c.10.1): como descripcion_mensaje, con las mismas comprobaciones que titulo y h1.
+    for (const [campo, destino] of [['titulo_mensaje', 'titulo'], ['h1_mensaje', 'h1']]) {
+      const v = meta[campo];
+      delete meta[campo];
+      if (v === undefined) continue;
+      if (v === '') err(`${campo} está vacío.`);
+      else if (destino === 'titulo' && largo(v + SUFIJO_TITULO) > 60) err(`${campo} con el sufijo mide ${largo(v + SUFIJO_TITULO)} caracteres (máximo 60).`);
+      else if (lanzado) meta[destino] = v;
     }
     const cuerpo = m[2].trim();
     const base = path.basename(String(rutaArchivo)).replace(/\.html$/, '');
@@ -609,15 +674,15 @@ function cuerpoDeContenido(cuerpo, { idioma, carpeta, ejemplos }) {
     .replace(/\{\{ejemplos\}\}\n?/g, () => (ejemplos ? `${ejemplos}\n` : ''));
 }
 
-function analizarOFalla(texto, rutaArchivo) {
-  const a = analizarContenido(texto, rutaArchivo);
+function analizarOFalla(texto, rutaArchivo, ajustes = AJUSTES_NULOS) {
+  const a = analizarContenido(texto, rutaArchivo, ajustes.mensaje === true);
   if (a.errores.length > 0) throw new Error(a.errores.join('\n'));
   return a;
 }
 
 // Página de contenido (claves de CLAVES_CONTENIDO salvo el índice del archivo).
 export function generarPaginaContenido({ idioma, clave, texto, plantillas, ejemplos = '', ajustes = AJUSTES_NULOS }) {
-  const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/${clave}.html`);
+  const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/${clave}.html`, ajustes);
   const carpeta = ruta(idioma, clave);
   const articulo = a.meta.tipo === 'articulo';
   const cuerpo = `<h1>${escaparHtml(a.meta.h1)}</h1>\n${cuerpoDeContenido(a.cuerpo, { idioma, carpeta, ejemplos })}`;
@@ -653,22 +718,24 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS }) {
   const T = TEXTOS[idioma];
   const otro = idioma === 'en' ? 'es' : 'en';
   const carpeta = ruta(idioma, 'juego');
+  const descripcion = textoDe(idioma, 'seo.descripcion_juego', ajustes.mensaje === true);
   const cab = cabecera({
     idioma,
     titulo: T.seo.titulo_juego,
-    descripcion: T.seo.descripcion_juego,
+    descripcion,
     ruta: carpeta,
     alternativas: { en: 'en/', es: 'es/' },
     xDefault: '',
     pref: prefijo(1),
     css: ['variables', 'base', 'componentes'],
-    jsonld: jsonLdWebSite(idioma, T.seo.descripcion_juego),
+    jsonld: jsonLdWebSite(idioma, descripcion),
     editor: ajustes.editor
   });
   const html = llenar(plantillas.juego, {
     idioma,
     carpeta,
     soloJuego: true,
+    mensaje: ajustes.mensaje === true,
     valores: {
       idioma,
       cabecera: cab,
@@ -684,7 +751,9 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS }) {
       otro_nombre: NOMBRE_IDIOMA[otro]
     }
   });
-  return conSaltoFinal(ponerAriaLabels(html, idioma));
+  // Con lanzamiento, la tarjeta de Mensaje interceptado ya no sale desactivada de fábrica: main.js la deja «Próximamente» solo hasta el día 1 [18.1.1].
+  const activa = ajustes.mensaje === true ? html.replace(/(data-reto-boton="mensaje") aria-disabled="true" data-proxima="si"/, '$1') : html;
+  return conSaltoFinal(ponerAriaLabels(activa, idioma));
 }
 
 // Pie de la raíz [13.7.4]: las seis líneas de siempre y, solo si toca, aviso legal y consentimiento.
@@ -714,7 +783,7 @@ export function generarRaiz({ plantillas, ajustes = AJUSTES_NULOS }) {
     jsonld: jsonLdWebSite(['en', 'es'], T.seo.descripcion_raiz),
     editor: ajustes.editor
   });
-  return conSaltoFinal(llenar(plantillas.raiz, { idioma: 'en', carpeta: '', valores: { cabecera: cab, pie_raiz: pieRaiz(ajustes) } }));
+  return conSaltoFinal(llenar(plantillas.raiz, { idioma: 'en', carpeta: '', mensaje: ajustes.mensaje === true, valores: { cabecera: cab, pie_raiz: pieRaiz(ajustes) } }));
 }
 
 export function generarNoEncontrada({ plantillas, editor = null }) {
@@ -939,7 +1008,7 @@ export function generarArchivoDia({ idioma, datos, anterior = null, siguiente = 
 export function generarIndiceArchivo({ idioma, dias, texto, plantillas, ajustes = AJUSTES_NULOS }) {
   const T = TEXTOS[idioma];
   const e = escaparHtml;
-  const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/archivo.html`);
+  const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/archivo.html`, ajustes);
   const carpeta = ruta(idioma, 'archivo');
   let lista;
   if (dias.length === 0) {
@@ -1013,12 +1082,12 @@ export function generarEjemplos({ idioma, ejemplos, carpeta }) {
  * entradas: {plantillas, contenido: {en: {clave: texto}, es: {...}}, calendario, meses}.
  * limiteN: solo se archivan días con n <= limiteN (lo usa validar para no fallar por un día que la Action aún no ha añadido).
  */
-export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscadores = DESOFUSCADORES }) {
+export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscadores = DESOFUSCADORES, lanzamientos = LANZAMIENTOS }) {
   if (!Number.isFinite(ahoraMs)) throw new TypeError('generarSitio necesita ahoraMs.');
   const { plantillas, contenido, calendario, meses } = entradas;
   const cajas = entradas.cajas ?? [];
   const filasCaja = cajasTerminadas({ cajas, ahoraMs, desofuscadores });
-  const ajustes = ajustesDe(entradas);
+  const ajustes = { ...ajustesDe(entradas), mensaje: lanzamientos?.mensaje !== undefined };
   const { editor } = ajustes;
   const archivados = diasArchivables({ calendario, meses, ahoraMs }).filter((d) => d.n <= limiteN);
   const cache = new Map();
@@ -1046,7 +1115,7 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
     mapa.set(`${ruta(idioma, 'juego')}index.html`, generarJuego({ idioma, plantillas, ajustes }));
     // Preparado: el aviso legal se analiza (sus errores son errores) pero no se genera [13.7.3].
     if (!ajustes.publicable && typeof contenido[idioma]?.aviso_legal === 'string') {
-      analizarOFalla(contenido[idioma].aviso_legal, `herramientas/contenido/${idioma}/aviso_legal.html`);
+      analizarOFalla(contenido[idioma].aviso_legal, `herramientas/contenido/${idioma}/aviso_legal.html`, ajustes);
     }
     for (const clave of [...CLAVES_CONTENIDO, ...(ajustes.publicable ? ['aviso_legal'] : [])]) {
       const texto = contenido[idioma]?.[clave];
@@ -1126,6 +1195,27 @@ export function comprobarAtributos(rutaPagina, html, { juego = false } = {}) {
           err(`class="${valor}" contiene una clase que empieza por dato.`);
         }
       }
+    }
+  }
+  return errores;
+}
+
+// Nombres neutros de Mensaje interceptado [18.11.4, punto 4]: ningún id, clase ni data-* (nombre o valor) las dice.
+export const PALABRAS_MENSAJE = Object.freeze(['invent', 'falsific', 'forger', 'madeup', 'made-up']);
+export const palabraDeMensaje = (texto) => PALABRAS_MENSAJE.find((w) => String(texto).toLowerCase().includes(w)) ?? null;
+
+/** Errores de nombres no neutros (PALABRAS_MENSAJE) en id, class y data-* de un HTML, y data-verdad si `sinVerdad`. */
+export function comprobarPalabrasMensaje(rutaPagina, html, { sinVerdad = false } = {}) {
+  const errores = [];
+  const err = (m) => errores.push(`${rutaPagina}: ${m}`);
+  for (const t of etiquetasDe(html)) {
+    for (const [nombre, valor] of t.attrs) {
+      if (nombre === 'data-verdad' && sinVerdad) err('data-verdad no puede estar en la plantilla (solo lo pone main.js).');
+      if (nombre !== 'id' && nombre !== 'class' && !nombre.startsWith('data-')) continue;
+      const pn = nombre.startsWith('data-') ? palabraDeMensaje(nombre) : null;
+      if (pn) err(`el atributo ${nombre} contiene "${pn}".`);
+      const pv = palabraDeMensaje(desescaparHtml(valor));
+      if (pv) err(`${nombre}="${valor}" contiene "${pv}".`);
     }
   }
   return errores;

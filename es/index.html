@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://pagead2.googlesyndication.com https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>Juego para identificar imágenes de IA y bulos | identifAI-it</title>
-<meta name="description" content="Juego diario con tres casos: detecta imágenes de IA, caza bulos y descifra el código de la caja fuerte. Gratis, sin cuentas.">
+<meta name="description" content="Juego diario con cuatro casos: detecta imágenes de IA, caza bulos, descifra la caja fuerte y localiza mensajes interceptados. Gratis, sin cuentas.">
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "ddb95841742f462589f1845666d5e0e9"}'></script><!-- End Cloudflare Web Analytics -->
 <meta name="google-adsense-account" content="ca-pub-2898222854856077">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2898222854856077" crossorigin="anonymous"></script>
@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="identifAI-it">
 <meta property="og:title" content="Juego para identificar imágenes de IA y bulos | identifAI-it">
-<meta property="og:description" content="Juego diario con tres casos: detecta imágenes de IA, caza bulos y descifra el código de la caja fuerte. Gratis, sin cuentas.">
+<meta property="og:description" content="Juego diario con cuatro casos: detecta imágenes de IA, caza bulos, descifra la caja fuerte y localiza mensajes interceptados. Gratis, sin cuentas.">
 <meta property="og:url" content="https://identifaiit.com/es/">
 <meta property="og:image" content="https://identifaiit.com/img/og/portada-es.png">
 <meta property="og:image:width" content="1200">
@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="../css/variables.css">
 <link rel="stylesheet" href="../css/base.css">
 <link rel="stylesheet" href="../css/componentes.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"identifAI-it","alternateName":["identifaiit","IdentifAI-it","identifai it","IdentifAI"],"url":"https://identifaiit.com/","inLanguage":"es","description":"Juego diario con tres casos: detecta imágenes de IA, caza bulos y descifra el código de la caja fuerte. Gratis, sin cuentas."}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"identifAI-it","alternateName":["identifaiit","IdentifAI-it","identifai it","IdentifAI"],"url":"https://identifaiit.com/","inLanguage":"es","description":"Juego diario con cuatro casos: detecta imágenes de IA, caza bulos, descifra la caja fuerte y localiza mensajes interceptados. Gratis, sin cuentas."}</script>
 <script type="module" src="../js/main.js"></script>
 </head>
 <body data-pagina="juego">
@@ -150,7 +150,7 @@
       </div>
 
       <div class="reto-tarjeta" data-reto-tarjeta="mensaje">
-      <button type="button" class="reto" data-reto-boton="mensaje" aria-disabled="true" aria-labelledby="reto-mensaje-nombre" aria-describedby="reto-mensaje-desc reto-mensaje-estado">
+      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="mensaje" aria-labelledby="reto-mensaje-nombre" aria-describedby="reto-mensaje-numero reto-mensaje-desc reto-mensaje-estado reto-mensaje-aviso">
         <span class="reto-ilustracion" aria-hidden="true">
           <svg class="ilustracion-mapa" viewBox="0 0 300 220" focusable="false">
             <ellipse cx="152" cy="204" rx="120" ry="8" fill="#000" opacity="0.35"/>
@@ -173,11 +173,15 @@
             <circle cx="173" cy="91" r="4" fill="#f0a39e"/>
           </svg>
         </span>
+        <span class="reto-numero" id="reto-mensaje-numero"></span>
         <span class="reto-nombre" id="reto-mensaje-nombre" data-texto="portada.reto_mensaje">Mensaje interceptado</span>
         <span class="reto-desc" id="reto-mensaje-desc"><span class="largo" data-texto="portada.desc_reto_mensaje">¿Idioma real o inventado? Señala de dónde viene.</span><span class="corto" data-texto="portada.desc_corta_mensaje">¿Real o inventado?</span></span>
-        <span class="reto-estado" id="reto-mensaje-estado" data-texto="portada.proximamente">PRÓXIMAMENTE</span>
+        <span class="reto-estado" id="reto-mensaje-estado"></span>
+        <span class="solo-lectores" id="reto-mensaje-aviso"></span>
+        <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Abrir expediente</span><span class="corto" data-texto="portada.abrir_corto">Abrir</span><span class="icono-flecha"></span></span>
         <span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">PRÓXIMAMENTE</span>
       </button>
+      <button type="button" id="reto-mensaje-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="mensaje" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Casos anteriores</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
       </div>
 
     </div>
@@ -215,6 +219,7 @@
         <span data-reto-nombre="imagenes" data-texto="instrucciones.pestana_imagenes">Imágenes</span>
         <span data-reto-nombre="afirmaciones" data-texto="instrucciones.pestana_afirmaciones">¿Dato o Bulo?</span>
         <span data-reto-nombre="caja" data-texto="instrucciones.pestana_caja">La caja fuerte</span>
+        <span data-reto-nombre="mensaje" data-texto="instrucciones.pestana_mensaje">Mensaje interceptado</span>
       </p>
       <button type="button" id="instrucciones-casos-boton" class="boton-casos" data-accion="abrir-casos" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden>
         <span class="boton-texto" id="instrucciones-casos-texto"></span>
@@ -228,11 +233,13 @@
           <span data-reto-nombre="imagenes" data-texto="portada.reto_imagenes">Imágenes</span>
           <span data-reto-nombre="afirmaciones" data-texto="portada.reto_afirmaciones">¿Dato o Bulo?</span>
           <span data-reto-nombre="caja" data-texto="portada.reto_caja">La caja fuerte</span>
+          <span data-reto-nombre="mensaje" data-texto="portada.reto_mensaje">Mensaje interceptado</span>
         </h2>
         <p id="instrucciones-frase">
           <span data-reto-nombre="imagenes" data-texto="instrucciones.frase_imagenes">Cinco fotos. Decide cuáles son reales y cuáles hizo una máquina.</span>
           <span data-reto-nombre="afirmaciones" data-texto="instrucciones.frase_afirmaciones">¿Una verdad o una mentira ingeniosa?</span>
           <span data-reto-nombre="caja" data-texto="instrucciones.frase_caja">Un código. Cada intento deja una pista.</span>
+          <span data-reto-nombre="mensaje" data-texto="instrucciones.frase_mensaje">¿De dónde viene cada mensaje?</span>
         </p>
         <ol id="instrucciones-pasos"></ol>
         <!-- Ejemplo de pistas de la caja (15.7.2): lo compone main.js con span.pista-icono[data-pista] y span.solo-lectores -->
@@ -286,6 +293,21 @@
             <span class="ejemplo-boton" data-texto="afirmaciones.boton_generada">BULO</span>
           </div>
         </div>
+        <div id="instrucciones-reglas-mensaje" hidden>
+          <h3 data-texto="instrucciones.reglas">NORMAS DE LA CASA</h3>
+          <div class="instrucciones-aviso-mensaje">
+            <span class="aviso-icono" aria-hidden="true"></span>
+            <p class="aviso-titulo" data-texto="instrucciones.aviso_titulo">No te muevas del caso</p>
+            <p id="instrucciones-aviso-mensaje" data-texto="mensaje.aviso_oculta">Salir de la página más de unos segundos deja ese mensaje a 0.</p>
+          </div>
+          <p class="instrucciones-puntos-titulo" data-texto="instrucciones.puntos_mensaje_titulo">PUNTUACIÓN</p>
+          <ul id="instrucciones-puntos-mensaje"></ul>
+          <div id="instrucciones-ejemplo-mensaje" aria-hidden="true">
+            <span class="ejemplo-papel"></span>
+            <span class="ejemplo-chincheta"></span>
+            <span class="ejemplo-sello" data-texto="mensaje.sello_titulo">FALSIFICACIÓN</span>
+          </div>
+        </div>
         <button type="button" class="boton boton-primario" data-accion="empezar">
           <span class="boton-texto" data-texto="instrucciones.boton_empezar">Abrir el caso</span>
         </button>
@@ -298,7 +320,7 @@
   <section class="pantalla" id="pantalla-cargando" hidden>
     <div class="centrado">
       <div class="lupa-giro" aria-hidden="true"></div>
-      <p role="status" tabindex="-1" data-foco data-texto="cargando.texto">Preparando las pruebas del caso...</p>
+      <p role="status" tabindex="-1" data-foco><span data-reto-nombre="imagenes" data-texto="cargando.texto">Preparando las pruebas del caso...</span><span data-reto-nombre="mensaje" data-texto="cargando.texto_mensaje">Desplegando el mapa...</span></p>
     </div>
   </section>
 
@@ -489,6 +511,79 @@
     </div>
   </section>
 
+  <!-- Mensaje interceptado (18.6.3, R24): la ficha de papel y el mapa; la revelacion va en la misma pantalla -->
+  <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" data-traduccion="no" data-compacta="0" data-desborde="no" hidden>
+    <header class="mensaje-cabecera">
+      <button type="button" class="boton-volver" data-accion="volver-portada"><span class="boton-volver-flecha" aria-hidden="true">←</span><span class="boton-texto" data-texto="mensaje.volver">Todos los expedientes</span></button>
+      <h2 id="mensaje-titulo"><span id="mensaje-titulo-reto" data-texto="portada.reto_mensaje">Mensaje interceptado</span> · <span id="mensaje-titulo-caso"></span></h2>
+      <p id="mensaje-chip"></p>
+    </header>
+    <div id="mensaje-cuerpo">
+      <div id="mensaje-zona-ficha">
+        <p id="mensaje-etiqueta" class="solo-lectores" tabindex="-1" data-foco></p>
+        <p id="mensaje-aviso" data-texto="mensaje.aviso_oculta" hidden>Salir de la página más de unos segundos deja ese mensaje a 0.</p>
+        <article id="mensaje-ficha" aria-labelledby="mensaje-etiqueta">
+          <header class="mensaje-ficha-cabecera" aria-hidden="true">
+            <p id="mensaje-ficha-titulo"></p>
+            <p class="mensaje-ficha-secreto" data-texto="mensaje.alto_secreto">ALTO SECRETO</p>
+          </header>
+          <!-- Caja de medida (18c.5.3): su alto lo da la composicion, no el tamano de letra de lo que lleva -->
+          <div id="mensaje-ficha-cuerpo">
+            <p id="mensaje-texto" dir="auto" translate="no" class="notranslate"></p>
+            <div id="mensaje-traduccion" hidden>
+              <p id="mensaje-traduccion-texto"><span class="solo-lectores" data-texto="mensaje.traduccion_etiqueta">Traducción:</span> <span id="mensaje-traduccion-frase"></span></p>
+              <p id="mensaje-traduccion-credito"></p>
+            </div>
+            <p id="mensaje-traduccion-nula" hidden></p>
+            <p id="mensaje-traduccion-aviso" hidden></p>
+          </div>
+          <p id="mensaje-cargando" data-texto="mensaje.descifrando" hidden>Descifrando la transmisión...</p>
+          <button type="button" id="mensaje-traduccion-boton" class="mensaje-traduccion-boton" data-accion="mensaje-traduccion" aria-expanded="false" aria-controls="mensaje-traduccion" hidden><span class="boton-texto" id="mensaje-traduccion-boton-texto"></span></button>
+          <p class="mensaje-ficha-sello" aria-hidden="true" data-texto="mensaje.sello_titulo">FALSIFICACIÓN</p>
+        </article>
+        <p id="mensaje-consigna" data-texto="mensaje.consigna">¿IDIOMA REAL? SEÑALA EN EL MAPA DE DÓNDE VIENE. ¿INVENTADO? MARCA EL SELLO.</p>
+        <div id="mensaje-revelacion" role="status" aria-live="polite" hidden>
+          <p id="mensaje-revelacion-banda"></p>
+          <p id="mensaje-revelacion-sello"></p>
+          <p id="mensaje-revelacion-titulo"></p>
+          <p id="mensaje-revelacion-zona"></p>
+          <p id="mensaje-revelacion-nota"></p>
+          <p id="mensaje-revelacion-puntos"><span id="mensaje-puntos"></span> <span id="mensaje-puntos-etiqueta" data-texto="mensaje.puntos_etiqueta">puntos</span></p>
+          <p id="mensaje-cuenta"></p>
+          <p id="mensaje-distancia"></p>
+          <p id="mensaje-credito"></p>
+        </div>
+      </div>
+      <div id="mensaje-zona-mapa">
+        <div id="mensaje-mapa" tabindex="0" role="application" data-texto-aria="mensaje.mapa_etiqueta" aria-label="Mapamundi. Flechas: mover la chincheta; + y −: zoom; F: sello; Intro: confirmar." aria-describedby="mensaje-ayuda">
+          <canvas id="mensaje-lienzo" aria-hidden="true"></canvas>
+          <span id="mensaje-chincheta" aria-hidden="true" hidden></span>
+          <div id="mensaje-zoom" role="group" data-texto-aria="mensaje.zoom" aria-label="Zoom">
+            <button type="button" data-accion="mensaje-acercar" data-texto-aria="mensaje.acercar" aria-label="Acercar" aria-keyshortcuts="+">+</button>
+            <button type="button" data-accion="mensaje-alejar" data-texto-aria="mensaje.alejar" aria-label="Alejar" aria-keyshortcuts="-">−</button>
+          </div>
+        </div>
+        <p id="mensaje-ayuda"><span class="largo" data-texto="mensaje.ayuda">Toca el mapa para clavar la chincheta. Pellizca o usa + / − para acercarte. Puedes moverla antes de confirmar.</span><span class="corto" data-texto="mensaje.ayuda_corta">Toca para clavar. Pellizca para acercarte.</span></p>
+        <ol id="mensaje-tira" data-texto-aria="mensaje.tira" aria-label="Puntos por mensaje">
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">1</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">2</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">3</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">4</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+          <li data-estado="pendiente"><span class="mensaje-tira-numero">5</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
+        </ol>
+      </div>
+      <div id="mensaje-acciones">
+        <button type="button" id="mensaje-sello" class="mensaje-sello" data-accion="mensaje-sello" aria-pressed="false" aria-keyshortcuts="F">
+          <span class="mensaje-sello-titulo" data-texto="mensaje.sello_titulo">FALSIFICACIÓN</span>
+          <span class="mensaje-sello-desc" data-texto="mensaje.sello_desc">idioma inventado</span>
+        </button>
+        <button type="button" class="boton boton-primario" data-accion="mensaje-confirmar" aria-keyshortcuts="Enter" disabled><span class="boton-texto" data-texto="mensaje.confirmar">Confirmar origen</span></button>
+        <button type="button" class="boton boton-primario" data-accion="siguiente" aria-keyshortcuts="Enter" hidden><span class="boton-texto" id="mensaje-siguiente-texto"></span></button>
+      </div>
+    </div>
+    <p id="mensaje-anuncio" class="solo-lectores" aria-live="polite"></p>
+  </section>
+
   <!-- Resultado -->
   <section class="pantalla" id="pantalla-resultado" hidden>
     <div class="cinta-peligro" aria-hidden="true"></div>
@@ -512,6 +607,7 @@
         <span data-reto-nombre="imagenes" data-texto="resultado.nota_imagenes">Toca una foto para ver su ficha</span>
         <span data-reto-nombre="afirmaciones" data-texto="resultado.nota_afirmaciones">Toca una afirmación para releer la verdad</span>
         <span data-reto-nombre="caja" data-texto="resultado.nota_caja">Compara tus intentos con el código</span>
+        <span data-reto-nombre="mensaje" data-texto="resultado.nota_mensaje">Toca un mensaje para volver a verlo</span>
       </p>
     </div>
     <!-- Pie: rachas y cuenta atras a la izquierda, botones a la derecha -->
@@ -592,6 +688,23 @@
     <div id="ficha-aclaracion" hidden>
       <p id="ficha-aclaracion-texto"></p>
       <ul id="ficha-detalles"></ul>
+    </div>
+    <div id="ficha-mensaje" hidden>
+      <p id="ficha-mensaje-texto" dir="auto" translate="no" class="notranslate"></p>
+      <button type="button" id="ficha-mensaje-traduccion-boton" class="mensaje-traduccion-boton" data-accion="ficha-mensaje-traduccion" aria-expanded="false" aria-controls="ficha-mensaje-traduccion" hidden><span class="boton-texto"></span></button>
+      <div id="ficha-mensaje-traduccion" hidden>
+        <p id="ficha-mensaje-traduccion-texto"><span class="solo-lectores" data-texto="mensaje.traduccion_etiqueta">Traducción:</span> <span id="ficha-mensaje-traduccion-frase"></span></p>
+        <p id="ficha-mensaje-traduccion-credito"></p>
+      </div>
+      <p id="ficha-mensaje-traduccion-nula" hidden></p>
+      <p id="ficha-mensaje-traduccion-aviso" hidden></p>
+      <p id="ficha-mensaje-sello"></p>
+      <p id="ficha-mensaje-titulo"></p>
+      <p id="ficha-mensaje-zona"></p>
+      <p id="ficha-mensaje-nota"></p>
+      <p id="ficha-mensaje-respuesta"></p>
+      <p id="ficha-mensaje-puntos"></p>
+      <p id="ficha-mensaje-credito"></p>
     </div>
     <button type="button" id="ficha-cerrar" class="boton" data-accion="cerrar-ficha">
       <span class="boton-texto" data-texto="ficha.cerrar">Cerrar</span>

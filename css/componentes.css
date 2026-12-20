@@ -513,24 +513,9 @@
   background-color: var(--color-papel-2);
 }
 
-.reto[data-reto-boton="mensaje"] .reto-ilustracion > svg {
+.reto[data-reto-boton="mensaje"][aria-disabled="true"] .reto-ilustracion > svg {
   opacity: 0.55;
   filter: grayscale(0.6) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
-}
-
-/* "PROXIMAMENTE" se ve una sola vez, en el sello grande: el estado de la tarjeta 04 (aria-describedby)
-   queda solo para lectores de pantalla y no ocupa el hueco del boton */
-.reto[data-reto-boton="mensaje"] .reto-estado {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-  box-shadow: none;
 }
 
 /* Sello centrado sobre la ilustracion (vertical y horizontal) */
@@ -560,8 +545,7 @@
 
 /* Numero del caso o de la caja (16.4.2): una linea, con elipsis si el tema es largo.
    Lo rellena main.js; vacio no ocupa sitio, salvo en la tarjeta 04, que reserva la misma linea */
-.reto-numero,
-.reto[data-reto-boton="mensaje"]::before {
+.reto-numero {
   grid-area: exp;
   min-width: 0;
   font-family: var(--fuente-datos);
@@ -574,12 +558,17 @@
   color: var(--color-sello);
 }
 
-.reto[data-reto-boton="mensaje"]::before {
-  content: "\00a0";
-}
-
 .reto-numero:empty {
   display: none;
+}
+
+/* Tarjeta 04 sin numero (antes del lanzamiento): reserva la misma linea que las otras para alinear */
+.reto[data-reto-boton="mensaje"] .reto-numero:empty {
+  display: block;
+}
+
+.reto[data-reto-boton="mensaje"] .reto-numero:empty::before {
+  content: "\00a0";
 }
 
 /* Caja desactivada ("Caja n.º 1 · 12 dic"): cabe en una linea con letra algo menor y, si aun asi no cabe,
@@ -636,8 +625,8 @@
   display: none;
 }
 
-.reto[data-reto-boton="mensaje"] .reto-sello-proximo,
-.reto[data-proxima="si"] .reto-sello-proximo {
+.reto[data-proxima="si"] .reto-sello-proximo,
+.reto[data-reto-boton="mensaje"][aria-disabled="true"] .reto-sello-proximo {
   display: block;
 }
 
@@ -800,8 +789,7 @@
     align-self: stretch;
   }
 
-  .reto-numero,
-  .reto[data-reto-boton="mensaje"]::before {
+  .reto-numero {
     font-size: clamp(0.8125rem, 2.2dvh, 1rem);
     letter-spacing: 0.06em;
   }
@@ -1206,7 +1194,8 @@
 /* Titulos de la segunda pagina: METHOD OF INVESTIGATION / METHOD OF ENTRY / HOUSE RULES */
 #instrucciones-modos legend,
 #instrucciones-modos-caja legend,
-#instrucciones-reglas h3 {
+#instrucciones-reglas h3,
+#instrucciones-reglas-mensaje h3 {
   padding: 0;
   margin-bottom: clamp(3px, 0.8dvh, 8px);
   font-family: var(--fuente-datos);
@@ -1336,7 +1325,8 @@
 }
 
 /* Normas de Fact or Fake: el aviso, la etiqueta y la ficha de ejemplo, que crece hasta llenar el hueco */
-#instrucciones-reglas {
+#instrucciones-reglas,
+#instrucciones-reglas-mensaje {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -1344,12 +1334,14 @@
   gap: clamp(4px, 1dvh, 10px);
 }
 
-#instrucciones-reglas h3 {
+#instrucciones-reglas h3,
+#instrucciones-reglas-mensaje h3 {
   flex: none;
   margin-bottom: 0;
 }
 
-#instrucciones-aviso-caja {
+#instrucciones-aviso-caja,
+.instrucciones-aviso-mensaje {
   flex: none;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1383,7 +1375,8 @@
   color: var(--color-sello);
 }
 
-#instrucciones-aviso {
+#instrucciones-aviso,
+#instrucciones-aviso-mensaje {
   grid-area: texto;
   font-size: 0.75rem;
   line-height: 1.2;
@@ -1488,7 +1481,8 @@
     font-size: 0.8125rem;
   }
 
-  #instrucciones-aviso {
+  #instrucciones-aviso,
+#instrucciones-aviso-mensaje {
     font-size: 0.8125rem;
   }
 
@@ -1512,7 +1506,8 @@
     line-height: 1.2;
   }
 
-  #instrucciones-aviso-caja {
+  #instrucciones-aviso-caja,
+.instrucciones-aviso-mensaje {
     padding-block: 4px;
   }
 
@@ -1520,7 +1515,8 @@
     font-size: 0.875rem;
   }
 
-  #instrucciones-aviso {
+  #instrucciones-aviso,
+#instrucciones-aviso-mensaje {
     line-height: 1.15;
   }
 
@@ -1617,7 +1613,8 @@
   /* Pagina derecha */
   #instrucciones-modos legend,
   #instrucciones-modos-caja legend,
-  #instrucciones-reglas h3 {
+  #instrucciones-reglas h3,
+#instrucciones-reglas-mensaje h3 {
     padding-right: 2.5rem;
     font-size: 0.875rem;
   }
@@ -1640,7 +1637,8 @@
     font-size: clamp(0.875rem, 1.1vw, 1rem);
   }
 
-  #instrucciones-aviso-caja {
+  #instrucciones-aviso-caja,
+.instrucciones-aviso-mensaje {
     column-gap: 14px;
     padding: 10px 14px;
   }
@@ -1654,7 +1652,8 @@
     font-size: clamp(1.125rem, 1.5vw, 1.375rem);
   }
 
-  #instrucciones-aviso {
+  #instrucciones-aviso,
+#instrucciones-aviso-mensaje {
     font-size: clamp(0.9375rem, 1.1vw, 1rem);
     line-height: 1.3;
   }
@@ -1718,12 +1717,14 @@
     font-size: 1rem;
   }
 
-  #instrucciones-aviso {
+  #instrucciones-aviso,
+#instrucciones-aviso-mensaje {
     font-size: 0.8125rem;
     line-height: 1.2;
   }
 
-  #instrucciones-aviso-caja {
+  #instrucciones-aviso-caja,
+.instrucciones-aviso-mensaje {
     padding-block: 6px;
   }
 
@@ -1785,7 +1786,8 @@
 
   #instrucciones-modos legend,
   #instrucciones-modos-caja legend,
-  #instrucciones-reglas h3 {
+  #instrucciones-reglas h3,
+#instrucciones-reglas-mensaje h3 {
     margin-bottom: 1px;
     padding-right: 0;
     font-size: 0.6875rem;
@@ -1814,7 +1816,8 @@
     font-size: 0.6875rem;
   }
 
-  #instrucciones-aviso-caja {
+  #instrucciones-aviso-caja,
+.instrucciones-aviso-mensaje {
     column-gap: 8px;
     padding: 3px 8px;
   }
@@ -1828,7 +1831,8 @@
     font-size: 0.8125rem;
   }
 
-  #instrucciones-aviso {
+  #instrucciones-aviso,
+#instrucciones-aviso-mensaje {
     font-size: 0.6875rem;
     line-height: 1.15;
   }
@@ -1959,7 +1963,8 @@
 
 #app[data-reto="imagenes"] [data-reto-nombre="imagenes"],
 #app[data-reto="afirmaciones"] [data-reto-nombre="afirmaciones"],
-#app[data-reto="caja"] [data-reto-nombre="caja"] {
+#app[data-reto="caja"] [data-reto-nombre="caja"],
+#app[data-reto="mensaje"] [data-reto-nombre="mensaje"] {
   display: inline;
 }
 
@@ -5932,6 +5937,1746 @@
   #app #resultado-pie .acciones .boton-casos-anterior {
     height: 32px;
     min-height: 32px;
+  }
+}
+
+/* ==========================================================================
+   Mensaje interceptado (spec 18.6, R24): instrucciones, pantalla `mensaje`, resultado y ficha.
+   Estados SIEMPRE por atributos: #pantalla-mensaje[data-fase|data-eleccion|data-cargando|data-verdad],
+   #mensaje-revelacion[data-tramo], #mensaje-tira li[data-estado], .miniatura[data-tramo].
+   Tres composiciones: movil (por defecto), ordenador (>= 900 x 560) y apaisado bajo (alto < 560).
+   ========================================================================== */
+
+/* ---------- Instrucciones (18.6.2) ---------- */
+.instrucciones-puntos-titulo {
+  flex: none;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-sello);
+}
+
+#instrucciones-puntos-mensaje {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: clamp(0.8125rem, min(3.6vw, 2.1dvh), 0.9375rem);
+  line-height: 1.25;
+}
+
+#instrucciones-puntos-mensaje li {
+  position: relative;
+  padding-left: 1rem;
+}
+
+#instrucciones-puntos-mensaje li::before {
+  content: "\2022";
+  position: absolute;
+  left: 0.15rem;
+  color: var(--color-sello);
+}
+
+/* Ficha de muestra sin texto de ningun idioma: papel con lineas, chincheta y sello. Crece hasta llenar el hueco */
+#instrucciones-ejemplo-mensaje {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin-block: 3px;
+  overflow: hidden;
+}
+
+.ejemplo-papel {
+  position: absolute;
+  inset: 6% 20% 6% 6%;
+  max-height: 9rem;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 0.9rem, rgba(74, 63, 42, 0.55) 0.9rem calc(0.9rem + 1px)),
+    url("../img/ui/papel.svg") repeat top left / 240px 240px,
+    var(--color-papel-claro);
+  box-shadow: 0 0 0 1px rgba(74, 63, 42, 0.5), 0 3px 8px rgba(0, 0, 0, 0.35);
+  transform: rotate(-1.5deg);
+}
+
+.ejemplo-chincheta {
+  position: absolute;
+  top: 16%;
+  right: 24%;
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle at 35% 30%, #f6a39b 0 14%, var(--color-chincheta) 45%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+}
+
+.ejemplo-sello {
+  position: absolute;
+  right: 4%;
+  bottom: 12%;
+  padding: 0 0.4em;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-sello);
+  background: rgba(233, 220, 192, 0.94);
+  border: 3px solid var(--color-sello);
+  border-radius: var(--radio-1);
+  transform: rotate(-10deg);
+}
+
+@media (max-height: 640px) {
+  #instrucciones-ejemplo-mensaje {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 420px) {
+  .instrucciones-puntos-titulo {
+    font-size: 0.6875rem;
+  }
+
+  #instrucciones-puntos-mensaje {
+    gap: 1px;
+    font-size: 0.6875rem;
+    line-height: 1.15;
+  }
+}
+
+/* ---------- Pantalla `mensaje`: movil (una columna) ---------- */
+#pantalla-mensaje:not([hidden]) {
+  --mapa-min: 140px;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 6px;
+  padding-block: 6px;
+  overflow: hidden;
+}
+
+#pantalla-mensaje[data-fase="revelacion"] {
+  --mapa-min: 120px;
+}
+
+.mensaje-cabecera {
+  flex: none;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "volver titulo"
+    "volver chip";
+  align-items: center;
+  column-gap: var(--espacio-3);
+  row-gap: 2px;
+}
+
+.mensaje-cabecera .boton-volver {
+  grid-area: volver;
+  justify-content: center;
+  min-width: var(--tactil-min);
+}
+
+#mensaje-titulo {
+  grid-area: titulo;
+  min-width: 0;
+  font-size: clamp(1rem, 4.4vw, 1.375rem);
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--color-papel);
+}
+
+#mensaje-titulo-reto {
+  text-transform: uppercase;
+}
+
+#mensaje-titulo-caso {
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 0.875em;
+  color: var(--color-ambar);
+}
+
+/* Chip ambar con texto oscuro: #0b0f17 sobre #f2a93b = 9:1 */
+#mensaje-chip {
+  grid-area: chip;
+  justify-self: start;
+  max-width: 100%;
+  padding: 0 0.7em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--fuente-datos);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: #0b0f17;
+  background: var(--color-ambar);
+  border-radius: 999px;
+}
+
+#mensaje-chip:empty {
+  visibility: hidden;
+}
+
+@media (max-width: 599px) {
+  .mensaje-cabecera .boton-volver {
+    padding: 0 var(--espacio-2);
+  }
+
+  .mensaje-cabecera .boton-volver .boton-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+#mensaje-cuerpo {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* El alto de la ficha lo da la composicion (fr), nunca su contenido (18c.5.3) */
+  grid-template-rows: minmax(0, 1fr) minmax(min-content, 1fr) auto;
+  grid-template-areas:
+    "ficha"
+    "mapa"
+    "acciones";
+  gap: 6px;
+}
+
+#pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+  grid-template-rows: minmax(0, 1.25fr) minmax(min-content, 1fr) auto;
+}
+
+/* Movil con la traduccion en lugar del original: la ficha toma el alto del mapa hasta su minimo */
+#pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+  grid-template-rows: minmax(0, 1fr) min-content auto;
+}
+
+#mensaje-zona-ficha {
+  grid-area: ficha;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 3px 5px;
+  overflow: hidden; /* la pagina nunca se desplaza; el desborde solo se admite dentro de la caja de medida */
+}
+
+#mensaje-aviso {
+  flex: none;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--color-texto);
+  background: rgba(155, 28, 28, 0.22);
+  border-left: 3px solid var(--color-sello-vivo);
+  border-radius: var(--radio-1);
+}
+
+/* Ficha de papel girada -1 grado. Nada de ella lleva clase o atributo del idioma ni del tipo */
+#mensaje-ficha {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px 10px;
+  overflow: hidden;
+  color: var(--color-mensaje-tinta);
+  background: url("../img/ui/papel.svg") repeat top left / 240px 240px, var(--color-mensaje-papel);
+  border-radius: var(--radio-1);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transform: rotate(-1deg);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.mensaje-ficha-cabecera {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding-bottom: 4px;
+  font-family: var(--fuente-datos);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px dashed rgba(74, 63, 42, 0.6);
+}
+
+#mensaje-ficha-titulo {
+  color: var(--color-mensaje-gris);
+}
+
+.mensaje-ficha-secreto {
+  padding: 0 0.4em;
+  color: var(--color-sello);
+  border: 1.5px solid var(--color-sello);
+  border-radius: var(--radio-1);
+  transform: rotate(2deg);
+}
+
+/* Texto del mensaje: la familia es una constante (la cara 'mensaje-actual' la carga main.js). Sin lang */
+#mensaje-texto {
+  /* Variables que lee main.js (18c.5.3): rango de la letra y lineas recortadas en la revelacion (0 = sin recorte) */
+  --letra-max: 17px;
+  --letra-min: 13px;
+  --recorte: 3;
+  min-width: 0;
+  font-family: "mensaje-actual", "Noto Serif", Georgia, serif;
+  font-size: var(--letra-max);
+  line-height: var(--interlineado-mensaje);
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-tinta);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#pantalla-mensaje[data-verdad="generada"] #mensaje-texto {
+  color: var(--color-mensaje-gris);
+}
+
+#mensaje-cargando {
+  flex: none;
+  min-height: 4.5em;
+  font-family: var(--fuente-datos);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-mensaje-gris);
+}
+
+/* Sello rojo "Falsificacion" que cae sobre el texto: con el boton marcado o al revelar un inventado */
+.mensaje-ficha-sello {
+  --giro: -12deg;
+  display: none;
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: 55%;
+  width: fit-content;
+  max-width: 94%;
+  margin: calc(-0.6em - 4px) auto 0;
+  padding: 0 0.4em;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: clamp(1.375rem, 7vw, 2.75rem);
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: var(--color-sello);
+  border: 4px solid var(--color-sello);
+  border-radius: var(--radio-1);
+  opacity: 0.88;
+  transform: rotate(var(--giro));
+  pointer-events: none;
+}
+
+#pantalla-mensaje[data-fase="responder"][data-eleccion="sello"] .mensaje-ficha-sello,
+#pantalla-mensaje[data-fase="revelacion"][data-verdad="generada"] .mensaje-ficha-sello {
+  display: block;
+  animation: estampar var(--duracion-sello) var(--curva-estampa) both;
+}
+
+#mensaje-consigna {
+  display: none;
+  flex: none;
+  font-family: var(--fuente-datos);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--color-mensaje-consigna);
+}
+
+#pantalla-mensaje[data-fase="revelacion"] #mensaje-consigna {
+  display: none;
+}
+
+/* Revelacion: sello, nombre y puntos sobre el fondo oscuro; en el movil el texto se limita a 3 lineas */
+#pantalla-mensaje[data-fase="revelacion"] #mensaje-texto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--recorte);
+  line-clamp: var(--recorte);
+  overflow: hidden;
+}
+
+#mensaje-revelacion {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "banda banda"
+    "sello puntos"
+    "titulo puntos"
+    "zona puntos"
+    "nota nota"
+    "cuenta cuenta"
+    "distancia distancia"
+    "credito credito";
+  column-gap: 12px;
+  align-items: start;
+  padding: 4px 4px 0;
+}
+
+#mensaje-revelacion > p:empty {
+  display: none;
+}
+
+#mensaje-revelacion > p:not(:empty) {
+  margin-top: 3px;
+}
+
+#mensaje-revelacion-banda {
+  grid-area: banda;
+  padding: 2px 8px;
+  font-family: var(--fuente-datos);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--color-sello-vivo);
+  background: rgba(155, 28, 28, 0.2);
+  border: 1px dashed var(--color-sello-vivo);
+  border-radius: var(--radio-1);
+}
+
+#mensaje-revelacion-sello {
+  --giro: -3deg;
+  grid-area: sello;
+  justify-self: start;
+  padding: 0 0.5em;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-verdad);
+  background: var(--color-mensaje-papel);
+  border: 3px solid var(--color-verdad);
+  border-radius: var(--radio-1);
+  transform: rotate(var(--giro));
+  animation: estampar var(--duracion-sello) var(--curva-estampa) both;
+}
+
+#pantalla-mensaje[data-verdad="generada"] #mensaje-revelacion-sello {
+  color: var(--color-sello);
+  border-color: var(--color-sello);
+}
+
+#mensaje-revelacion-titulo {
+  grid-area: titulo;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  color: var(--color-papel);
+}
+
+#mensaje-revelacion-titulo::first-letter {
+  text-transform: uppercase;
+}
+
+#mensaje-revelacion-zona {
+  grid-area: zona;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: var(--color-texto);
+}
+
+#mensaje-revelacion-nota {
+  grid-area: nota;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: var(--color-texto-suave);
+}
+
+#mensaje-revelacion-puntos {
+  grid-area: puntos;
+  align-self: center;
+  text-align: right;
+}
+
+#mensaje-puntos {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 2.5rem;
+  line-height: 1;
+  color: var(--color-texto);
+}
+
+#mensaje-puntos-etiqueta {
+  display: block;
+  font-family: var(--fuente-datos);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--color-texto-suave);
+}
+
+#mensaje-revelacion[data-tramo="alto"] #mensaje-puntos {
+  color: var(--color-puntos-alto);
+}
+
+#mensaje-revelacion[data-tramo="medio"] #mensaje-puntos {
+  color: var(--color-puntos-medio);
+}
+
+#mensaje-revelacion[data-tramo="bajo"] #mensaje-puntos {
+  color: var(--color-puntos-bajo);
+}
+
+#mensaje-cuenta,
+#mensaje-distancia {
+  font-family: var(--fuente-datos);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--color-texto-suave);
+}
+
+#mensaje-cuenta {
+  grid-area: cuenta;
+}
+
+#mensaje-distancia {
+  grid-area: distancia;
+}
+
+#mensaje-credito {
+  grid-area: credito;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--color-texto-suave);
+}
+
+#mensaje-credito a {
+  color: var(--color-ambar);
+  text-underline-offset: 2px;
+}
+
+/* Mapa, ayuda y tira */
+#mensaje-zona-mapa {
+  grid-area: mapa;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#mensaje-mapa {
+  position: relative;
+  flex: 1 1 0;
+  min-height: var(--mapa-min);
+  overflow: hidden;
+  background: var(--color-mapa-fondo);
+  border: 1px solid #2b3039;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#pantalla-mensaje[data-cargando="si"] #mensaje-mapa {
+  cursor: progress;
+}
+
+#pantalla-mensaje[data-fase="revelacion"] #mensaje-mapa {
+  cursor: grab;
+}
+
+#mensaje-mapa:focus-visible {
+  outline-offset: -4px;
+}
+
+#mensaje-lienzo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Chincheta: el origen del span es la PUNTA (main.js / mapa.js la sitúan con translate); la cabeza queda encima */
+#mensaje-chincheta {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+#mensaje-chincheta::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: -27px;
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle at 35% 30%, #f6a39b 0 14%, var(--color-chincheta) 45%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+#mensaje-chincheta::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -10px;
+  width: 2px;
+  height: 10px;
+  background: var(--color-mapa-linea);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+#mensaje-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#mensaje-zoom button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-family: var(--fuente-datos);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--color-mapa-linea);
+  background: rgba(11, 15, 23, 0.85);
+  border: 1px solid #4b515d;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+
+#mensaje-zoom button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  #mensaje-zoom button:not(:disabled):hover {
+    border-color: var(--color-ambar);
+  }
+}
+
+#mensaje-ayuda {
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--color-mensaje-consigna);
+}
+
+#mensaje-ayuda .largo {
+  display: none;
+}
+
+#mensaje-tira {
+  flex: none;
+  display: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#mensaje-tira li {
+  min-width: 0;
+  min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0;
+  color: var(--color-tira-pendiente-texto);
+  background: var(--color-tira-pendiente);
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+
+.mensaje-tira-numero {
+  font-family: var(--fuente-datos);
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  color: var(--color-mensaje-consigna);
+}
+
+.mensaje-tira-puntos {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.1;
+}
+
+#mensaje-tira li[data-estado="hecho"] {
+  color: #fff;
+  background: var(--color-tira-hecho);
+}
+
+#mensaje-tira li[data-estado="hecho"] .mensaje-tira-numero {
+  color: #fff;
+}
+
+#mensaje-tira li[data-estado="actual"] {
+  background: var(--color-superficie);
+  border-color: var(--color-ambar);
+}
+
+#mensaje-tira li[data-estado="actual"] .mensaje-tira-puntos {
+  color: var(--color-ambar);
+}
+
+/* Acciones: sello y "Confirmar origen" en una fila; "Siguiente mensaje" solo en la revelacion */
+#mensaje-acciones {
+  grid-area: acciones;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 3px 4px;
+}
+
+#mensaje-acciones > [data-accion="siguiente"] {
+  grid-column: 1 / -1;
+}
+
+#mensaje-acciones .boton {
+  min-height: 48px;
+  padding: 4px 10px;
+  font-size: 1.125rem;
+}
+
+#mensaje-acciones [data-accion="mensaje-confirmar"] {
+  color: #fff;
+  background: var(--color-sello);
+  border-color: #5e1010;
+}
+
+#mensaje-acciones [data-accion="mensaje-confirmar"]:disabled {
+  opacity: 0.45;
+}
+
+.mensaje-sello {
+  position: relative;
+  min-height: 48px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  text-align: center;
+  color: var(--color-sello);
+  background: var(--color-mensaje-papel);
+  border: 4px dashed var(--color-sello);
+  border-radius: var(--radio-1);
+  box-shadow: var(--sombra-boton);
+  transform: rotate(-1.5deg);
+}
+
+.mensaje-sello:active {
+  transform: rotate(-1.5deg) translateY(2px);
+}
+
+.mensaje-sello:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mensaje-sello-titulo {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mensaje-sello-desc {
+  font-family: var(--fuente-datos);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+/* Marcado: relleno rojo suave, borde continuo y un tampon con aspa */
+.mensaje-sello[aria-pressed="true"] {
+  background: var(--color-sello-suave);
+  border-style: solid;
+}
+
+.mensaje-sello[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  top: -14px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
+  background: url("../img/ui/aspa.svg") no-repeat center / 70%, var(--color-mensaje-papel);
+  border: 2px solid var(--color-sello);
+  border-radius: 50%;
+}
+
+@media (hover: hover) {
+  .mensaje-sello:not(:disabled):hover {
+    background: var(--color-sello-suave);
+  }
+}
+
+/* Movil alto (390 x 844): hay sitio para la tira de casillas */
+@media (max-width: 899px) and (min-height: 700px) {
+  #mensaje-tira {
+    display: grid;
+  }
+}
+
+/* ---------- Ordenador (>= 900 x 560): dos columnas 40 / 60 ---------- */
+@media (min-width: 900px) and (min-height: 560px) {
+  #pantalla-mensaje:not([hidden]) {
+    --texto-mensaje: 25px;
+    --texto-mensaje-min: 18px;
+    max-width: 100rem;
+    gap: 12px;
+    padding: 12px 24px;
+  }
+
+  .mensaje-cabecera {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "volver titulo chip";
+    column-gap: 16px;
+  }
+
+  #mensaje-titulo {
+    font-size: 1.75rem;
+  }
+
+  #mensaje-chip {
+    justify-self: end;
+    font-size: 1rem;
+    line-height: 1.9;
+  }
+
+  #mensaje-cuerpo {
+    grid-template-columns: 2fr 3fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "ficha mapa"
+      "acciones mapa";
+    gap: 12px 24px;
+  }
+
+  #mensaje-zona-ficha {
+    gap: 10px;
+    padding: 6px 8px;
+  }
+
+  #mensaje-aviso {
+    font-size: 0.875rem;
+  }
+
+  #mensaje-ficha {
+    padding: 14px 22px 18px;
+    gap: 10px;
+  }
+
+  .mensaje-ficha-cabecera {
+    font-size: 0.8125rem;
+  }
+
+  /* Ordenador: sin recorte (0) y traduccion debajo del original si cabe */
+  #pantalla-mensaje {
+    --traduccion-debajo: 1;
+  }
+
+  #mensaje-texto {
+    --letra-max: 25px;
+    --letra-min: 18px;
+    --recorte: 0;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"] #mensaje-texto {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo,
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  #mensaje-consigna {
+    display: block;
+    font-size: 0.875rem;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"] #mensaje-consigna {
+    display: none;
+  }
+
+  #mensaje-revelacion-sello {
+    font-size: 1.25rem;
+  }
+
+  #mensaje-revelacion-titulo {
+    font-size: clamp(1.75rem, 3.6dvh, 2.5rem);
+  }
+
+  #mensaje-revelacion-zona,
+  #mensaje-revelacion-nota {
+    font-size: 1rem;
+  }
+
+  #mensaje-puntos {
+    font-size: clamp(2.5rem, 6dvh, 3.5rem);
+  }
+
+  #mensaje-credito {
+    font-size: 0.8125rem;
+  }
+
+  #mensaje-zona-mapa {
+    gap: 8px;
+  }
+
+  #mensaje-mapa {
+    min-height: 0;
+  }
+
+  #mensaje-ayuda {
+    white-space: normal;
+  }
+
+  #mensaje-ayuda .largo {
+    display: inline;
+  }
+
+  #mensaje-ayuda .corto {
+    display: none;
+  }
+
+  #mensaje-tira {
+    display: grid;
+    gap: 10px;
+  }
+
+  #mensaje-tira li {
+    min-height: 52px;
+  }
+
+  .mensaje-tira-puntos {
+    font-size: 1.25rem;
+  }
+
+  #mensaje-acciones {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  #mensaje-acciones .boton {
+    min-height: 56px;
+    font-size: 1.375rem;
+  }
+
+  .mensaje-sello {
+    min-height: 52px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 0.5em;
+  }
+
+  .mensaje-sello-titulo {
+    font-size: 1.25rem;
+  }
+
+  .mensaje-sello-desc {
+    font-size: 0.875rem;
+  }
+
+  .mensaje-sello-desc::before {
+    content: "\00b7\00a0";
+  }
+}
+
+/* ---------- Apaisado bajo (alto < 560, ancho > alto; 640 x 360): 40 / 60, cabecera compacta ---------- */
+@media (max-height: 559px) and (orientation: landscape) {
+  #pantalla-mensaje:not([hidden]) {
+    --texto-mensaje: 15px;
+    --texto-mensaje-min: 11px;
+    max-width: 72rem;
+    gap: 4px;
+    padding: 4px 10px;
+  }
+
+  .mensaje-cabecera {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "volver titulo chip";
+    column-gap: 10px;
+  }
+
+  #mensaje-titulo {
+    font-size: 1rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  #mensaje-chip {
+    justify-self: end;
+    font-size: 0.75rem;
+  }
+
+  #mensaje-cuerpo {
+    grid-template-columns: 2fr 3fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "ficha mapa"
+      "acciones mapa";
+    gap: 4px 12px;
+  }
+
+  #mensaje-zona-ficha {
+    gap: 4px;
+    padding: 2px 4px;
+  }
+
+  #mensaje-aviso {
+    padding: 2px 6px;
+    font-size: 0.6875rem;
+    line-height: 1.15;
+  }
+
+  #mensaje-ficha {
+    gap: 3px;
+    padding: 5px 10px 6px;
+  }
+
+  .mensaje-ficha-cabecera {
+    padding-top: 3px;
+    padding-bottom: 2px;
+    font-size: 0.625rem;
+  }
+
+  /* El sello girado no se recorta por arriba con la ficha de papel (overflow: hidden) */
+  .mensaje-ficha-secreto {
+    line-height: 1.15;
+    transform: rotate(1deg);
+  }
+
+  #mensaje-texto {
+    --letra-max: 15px;
+    --letra-min: 11px;
+    --recorte: 2;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo,
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Con la traduccion en lugar del original, la ficha gana ancho (el mapa sigue siendo la mayor parte) */
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .mensaje-ficha-sello {
+    font-size: 1.25rem;
+    border-width: 3px;
+  }
+
+  #mensaje-revelacion {
+    column-gap: 8px;
+    padding-top: 2px;
+  }
+
+  #mensaje-revelacion > p:not(:empty) {
+    margin-top: 1px;
+  }
+
+  #mensaje-revelacion-banda,
+  #mensaje-revelacion-nota,
+  #mensaje-revelacion-zona,
+  #mensaje-cuenta,
+  #mensaje-distancia {
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  #mensaje-revelacion-sello {
+    font-size: 0.75rem;
+    border-width: 2px;
+  }
+
+  #mensaje-revelacion-titulo {
+    font-size: 1.25rem;
+  }
+
+  #mensaje-puntos {
+    font-size: 2rem;
+  }
+
+  #mensaje-puntos-etiqueta {
+    font-size: 0.625rem;
+  }
+
+  #mensaje-credito {
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  #mensaje-zona-mapa {
+    gap: 4px;
+  }
+
+  #mensaje-mapa {
+    min-height: 0;
+  }
+
+  #mensaje-ayuda,
+  #mensaje-consigna {
+    display: none;
+  }
+
+  #mensaje-tira {
+    display: grid;
+    gap: 4px;
+  }
+
+  #mensaje-tira li {
+    min-height: 28px;
+    flex-direction: row;
+    gap: 4px;
+    padding: 0;
+  }
+
+  .mensaje-tira-puntos {
+    font-size: 0.875rem;
+  }
+
+  #mensaje-acciones {
+    gap: 6px;
+    padding: 2px 3px;
+  }
+
+  #mensaje-acciones .boton {
+    min-height: var(--tactil-min);
+    padding: 2px 6px;
+    font-size: 1rem;
+  }
+
+  .mensaje-sello {
+    min-height: var(--tactil-min);
+    padding: 2px 4px;
+  }
+
+  .mensaje-sello-titulo {
+    font-size: 0.875rem;
+    letter-spacing: 0.04em;
+  }
+
+  .mensaje-sello-desc {
+    display: none;
+  }
+}
+
+/* ---------- Correcciones tras las capturas ---------- */
+
+/* Botones de zoom: en el movil van en fila (94 x 44 px) para dejar libre el borde derecho del mapa.
+   Zona reservada para mapa.js (la chincheta y su encuadre deben evitarla), en px desde el borde sup. dcho.:
+   movil: 8..102 de ancho x 8..52 de alto; ordenador y apaisado bajo: 8..52 de ancho x 8..102 de alto */
+#mensaje-zoom {
+  flex-direction: row;
+}
+
+@media (min-width: 900px) and (min-height: 560px), (max-height: 559px) and (orientation: landscape) {
+  #mensaje-zoom {
+    flex-direction: column;
+  }
+}
+
+/* Ordenador: la ficha crece y todo el bloque de la izquierda se centra, sin hueco muerto */
+@media (min-width: 900px) and (min-height: 560px) {
+  #mensaje-zona-ficha {
+    justify-content: center;
+  }
+
+  #mensaje-ficha {
+    flex: 1 1 0;
+    max-height: 34rem;
+  }
+}
+
+/* Apaisado bajo: el titulo se lee entero (volver solo con la flecha y chip mas pequeno) */
+@media (max-height: 559px) and (orientation: landscape) {
+  .mensaje-cabecera .boton-volver {
+    padding: 0 var(--espacio-2);
+  }
+
+  .mensaje-cabecera .boton-volver .boton-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #mensaje-titulo {
+    font-size: 0.9375rem;
+  }
+
+  #mensaje-chip {
+    padding: 0 0.5em;
+    font-size: 0.6875rem;
+  }
+}
+
+/* Resultado y ya jugado: "2.622 / 5.000" en una linea y la frase siempre visible */
+#app[data-reto="mensaje"] #resultado-aciertos,
+#app[data-reto="mensaje"] #ya-jugado-aciertos {
+  white-space: nowrap;
+}
+
+#app[data-reto="mensaje"] #resultado-aciertos {
+  font-size: clamp(2rem, 7dvh, 3.5rem);
+}
+
+#app[data-reto="mensaje"] #ya-jugado-aciertos {
+  font-size: clamp(2rem, 6dvh, 2.75rem);
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  #app[data-reto="mensaje"] #resultado-franja {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  #app[data-reto="mensaje"] #resultado-aciertos {
+    font-size: 2.5rem;
+  }
+
+  #app[data-reto="mensaje"] #resultado-mensaje {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+/* Instrucciones en movil bajo (360 x 640): se quita lo accesorio para que la lista de puntuacion se vea entera */
+@media (max-height: 759px) and (max-width: 699px) and (orientation: portrait) {
+  #app[data-reto="mensaje"] #instrucciones-titulo {
+    font-size: 1.75rem;
+  }
+
+  #app[data-reto="mensaje"] #instrucciones-firma,
+  #app[data-reto="mensaje"] #instrucciones-reglas-mensaje h3,
+  #app[data-reto="mensaje"] #instrucciones-reglas-mensaje .aviso-titulo,
+  #app[data-reto="mensaje"] .instrucciones-puntos-titulo {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #instrucciones-pasos {
+    gap: 2px;
+    padding-top: 3px;
+  }
+
+  #app[data-reto="mensaje"] #instrucciones-puntos-mensaje {
+    gap: 1px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  #app[data-reto="mensaje"] #instrucciones-aviso-mensaje {
+    font-size: 0.6875rem;
+  }
+}
+
+/* ---------- Resultado y ya jugado (18.6.4): casillas por tramo ---------- */
+.mini-puntos {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: clamp(1.25rem, 24cqw, 2.75rem);
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.miniatura[data-tramo] {
+  color: #fff;
+  border-color: var(--color-mensaje-papel);
+}
+
+.miniatura[data-tramo="alto"] {
+  background: var(--color-tramo-alto);
+}
+
+.miniatura[data-tramo="medio"] {
+  color: var(--color-tinta);
+  background: var(--color-tramo-medio);
+}
+
+.miniatura[data-tramo="bajo"] {
+  background: var(--color-tramo-bajo);
+}
+
+/* ---------- Dialogo de la ficha con un mensaje (18.6.4, R11) ---------- */
+#ficha p:empty {
+  display: none;
+}
+
+#ficha-mensaje {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+}
+
+#ficha-mensaje-texto {
+  padding: 10px 12px;
+  font-family: "mensaje-actual", "Noto Serif", Georgia, serif;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-tinta);
+  background: var(--color-papel-claro);
+  border-left: 4px solid var(--color-sello);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#ficha-mensaje[data-verdad="generada"] #ficha-mensaje-texto {
+  color: var(--color-mensaje-gris);
+}
+
+#ficha-mensaje-sello {
+  align-self: flex-start;
+  padding: 0 0.5em;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-verdad);
+  border: 3px solid var(--color-verdad);
+  border-radius: var(--radio-1);
+  transform: rotate(-2deg);
+}
+
+#ficha-mensaje[data-verdad="generada"] #ficha-mensaje-sello {
+  color: var(--color-sello);
+  border-color: var(--color-sello);
+}
+
+#ficha-mensaje-titulo {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+#ficha-mensaje-titulo::first-letter {
+  text-transform: uppercase;
+}
+
+#ficha-mensaje-zona,
+#ficha-mensaje-nota,
+#ficha-mensaje-respuesta,
+#ficha-mensaje-credito {
+  font-family: var(--fuente-datos);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#ficha-mensaje-credito {
+  font-size: 0.8125rem;
+  color: var(--color-nota);
+}
+
+#ficha-mensaje-credito a {
+  color: var(--color-enlace-papel);
+}
+
+#ficha-mensaje-puntos {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  color: var(--color-sello);
+}
+
+@media (max-height: 420px) {
+  #ficha-mensaje-texto {
+    padding: 6px 10px;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  #ficha-mensaje-titulo {
+    font-size: 1.25rem;
+  }
+}
+
+/* ---------- Traduccion en la ficha (18c.5.3, 18c.6, 18d.5.2) ----------
+   Caja de medida: su alto lo da la composicion (la ficha es 1fr / flex 1 1 0), nunca el tamano de letra de lo que lleva.
+   Asi scrollHeight > clientHeight significa "no cabe". Modos que pone main.js en #pantalla-mensaje:
+   data-traduccion = no | debajo (solo ordenador) | sustituye; data-compacta = 0 | 1 | 2; data-desborde = no | si.
+   Nada de esto lleva clases ni atributos que digan el tipo de mensaje ni si hay traduccion antes de responder. */
+#mensaje-ficha-cuerpo {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  align-content: safe center;
+  row-gap: 6px;
+  padding: 2px 3px;
+  overflow: hidden;
+}
+
+#ficha :focus-visible,
+#mensaje-ficha :focus-visible {
+  outline-color: var(--color-tinta);
+  outline-offset: 1px;
+}
+
+/* Boton "Ver traduccion": area tactil de 44 px; la ficha chica de 28 px se pinta con ::before y los 8 px de arriba y abajo se solapan */
+.mensaje-traduccion-boton {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tactil-min);
+  min-width: var(--tactil-min);
+  margin-block: -8px;
+  padding: 0 16px;
+  font-family: var(--fuente-datos);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  color: var(--color-sello);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.mensaje-traduccion-boton::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radio-1);
+}
+
+.mensaje-traduccion-boton[aria-expanded="true"]::before {
+  background: rgba(155, 28, 28, 0.12);
+}
+
+.mensaje-traduccion-boton .boton-texto {
+  position: relative;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .mensaje-traduccion-boton:hover::before {
+    background: rgba(155, 28, 28, 0.16);
+  }
+}
+
+/* Traduccion, frase fija y aviso: tipografia del cuerpo (nunca la cara del mensaje) */
+#mensaje-traduccion {
+  min-width: 0;
+  display: grid;
+  row-gap: 4px;
+}
+
+#mensaje-traduccion-texto {
+  --letra-max: 16px;
+  --letra-min: 12px;
+  font-family: var(--fuente-cuerpo);
+  font-style: italic;
+  font-size: var(--letra-max);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-traduccion);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#mensaje-traduccion-nula,
+#ficha-mensaje-traduccion-nula {
+  font-family: var(--fuente-cuerpo);
+  font-style: italic;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-traduccion);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#mensaje-traduccion-aviso,
+#ficha-mensaje-traduccion-aviso {
+  font-family: var(--fuente-cuerpo);
+  font-style: normal;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--color-mensaje-gris);
+}
+
+#mensaje-traduccion-credito,
+#ficha-mensaje-traduccion-credito {
+  font-family: var(--fuente-cuerpo);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-gris);
+}
+
+#mensaje-traduccion-credito a,
+#ficha-mensaje-traduccion-credito a {
+  color: var(--color-enlace-papel);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Modos */
+#pantalla-mensaje[data-fase="revelacion"][data-traduccion="debajo"] #mensaje-traduccion {
+  padding-top: 6px;
+  border-top: 1px dashed rgba(74, 63, 42, 0.6);
+}
+
+#pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-texto {
+  display: none;
+}
+
+/* Compactacion de la revelacion (los dos creditos se ven siempre; la distancia sigue en la etiqueta del mapa) */
+#pantalla-mensaje[data-compacta="1"] #mensaje-revelacion-zona,
+#pantalla-mensaje[data-compacta="1"] #mensaje-cuenta,
+#pantalla-mensaje[data-compacta="1"] #mensaje-distancia,
+#pantalla-mensaje[data-compacta="2"] #mensaje-revelacion-zona,
+#pantalla-mensaje[data-compacta="2"] #mensaje-cuenta,
+#pantalla-mensaje[data-compacta="2"] #mensaje-distancia,
+#pantalla-mensaje[data-compacta="2"] .mensaje-ficha-cabecera {
+  display: none;
+}
+
+/* Solo fuera de los tamanos admitidos: la caja se desplaza por dentro, nunca la pagina */
+#pantalla-mensaje[data-desborde="si"] #mensaje-ficha-cuerpo {
+  overflow-y: auto;
+  align-content: start;
+  scrollbar-width: thin;
+}
+
+/* Ordenador: letra mayor */
+@media (min-width: 900px) and (min-height: 560px) {
+  #mensaje-traduccion-texto {
+    --letra-max: 20px;
+    --letra-min: 14px;
+  }
+
+  #mensaje-traduccion-nula {
+    font-size: 1.125rem;
+  }
+
+  #mensaje-traduccion-aviso {
+    font-size: 0.875rem;
+  }
+
+  #mensaje-traduccion-credito {
+    font-size: 0.8125rem;
+  }
+
+  .mensaje-traduccion-boton {
+    font-size: 0.875rem;
+  }
+}
+
+/* Movil estrecho, sin traduccion a la vista: sin relleno vertical en la caja de medida (el CJK de 250 grafemas a 360x640 necesita esas 4 px) */
+@media (max-width: 400px) and (orientation: portrait) {
+  #pantalla-mensaje[data-traduccion="no"] #mensaje-ficha-cuerpo {
+    padding-block: 0;
+  }
+}
+
+/* Apaisado bajo: todo mas apretado */
+@media (max-height: 559px) and (orientation: landscape) {
+  #mensaje-ficha-cuerpo {
+    row-gap: 3px;
+    padding: 1px 2px;
+  }
+
+  #mensaje-traduccion-texto {
+    --letra-max: 14px;
+    --letra-min: 11px;
+    line-height: 1.35;
+  }
+
+  #mensaje-traduccion-nula {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  #mensaje-traduccion-aviso,
+  #mensaje-traduccion-credito {
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  .mensaje-traduccion-boton {
+    padding: 0 12px;
+    font-size: 0.75rem;
+  }
+}
+
+/* Ficha del resultado (dialog#ficha): la traduccion va siempre debajo; el dialogo puede desplazarse por dentro (R11) */
+#ficha-mensaje .mensaje-traduccion-boton {
+  margin-block: -8px;
+}
+
+#ficha-mensaje-traduccion {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 2px 12px;
+  border-left: 4px solid var(--color-papel-2);
+}
+
+#ficha-mensaje-traduccion-texto {
+  font-family: var(--fuente-cuerpo);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--color-mensaje-traduccion);
+}
+
+@media (max-height: 420px) {
+  #ficha-mensaje-traduccion-texto {
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+}
+
+/* ---------- Apaisado bajo (640 x 360): mas sitio para la ficha ---------- */
+/* El sello de un texto inventado cae sobre el original, arriba, y no tapa la frase fija de debajo */
+#pantalla-mensaje[data-fase="revelacion"] .mensaje-ficha-sello {
+  top: 32%;
+}
+
+@media (max-height: 559px) and (orientation: landscape) {
+  /* Respondiendo: ficha y mapa a partes iguales (un texto CJK de 250 grafemas necesita ancho) y aviso mas compacto */
+  #pantalla-mensaje[data-fase="responder"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  #mensaje-aviso {
+    padding: 1px 6px;
+    font-size: 0.625rem;
+    line-height: 1.1;
+  }
+
+  /* Traduccion en lugar del original: la ficha ocupa todo el ancho y el alto de la fila superior, el mapa
+     sigue montado (mismo tamano, para no redimensionarlo) pero oculto y fuera del orden de tabulacion,
+     y "Siguiente mensaje" ocupa toda la fila inferior */
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-cuerpo {
+    grid-template-columns: 2fr 3fr;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-zona-ficha {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-acciones {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-zona-mapa {
+    visibility: hidden;
+  }
+
+  /* Revelacion ancha: sello, nombre y puntos en una fila; el credito original queda en una o dos lineas */
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-revelacion {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "banda banda banda"
+      "sello titulo puntos"
+      "zona zona puntos"
+      "nota nota nota"
+      "cuenta cuenta cuenta"
+      "distancia distancia distancia"
+      "credito credito credito";
+    align-items: center;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-revelacion-sello {
+    margin-right: 0;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-revelacion-titulo {
+    font-size: 1.125rem;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-puntos {
+    font-size: 1.5rem;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-puntos-etiqueta {
+    display: inline;
+    font-size: 0.5625rem;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-revelacion > p:not(:empty) {
+    margin-top: 1px;
+  }
+
+  #pantalla-mensaje[data-fase="revelacion"][data-traduccion="sustituye"] #mensaje-ficha {
+    padding: 4px 8px 4px;
+  }
+}
+
+/* ---------- Movimiento reducido: el sello aparece fijo, sin caida ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .mensaje-ficha-sello,
+  #mensaje-revelacion-sello {
+    animation: none;
   }
 }
 

@@ -45,7 +45,10 @@ import {
   serieDeReto,
   numeroDeReto,
   mesDeReto,
-  LOCALES
+  LOCALES,
+  formatearMiles,
+  formatearCoordenada,
+  listaDeMensajes
 } from './diario.js';
 import {
   CAJA_MODOS,
@@ -65,6 +68,7 @@ import {
   transicion,
   estadoEnLista,
   estadoEnListaCaja,
+  estadoEnListaMensaje,
   contarAciertos,
   estadoDeCodigo,
   votoDicho,
@@ -110,8 +114,50 @@ import {
   registrarIntentoCaja,
   registrarNotasCaja,
   cerrarCajaPasada,
-  partidaCajaDeCaso
+  partidaCajaDeCaso,
+  CLAVE_MENSAJE,
+  CLAVE_MENSAJE_ARCHIVO,
+  CLAVES_PRUEBA_MENSAJE,
+  leerMensajeConRespaldo,
+  actualizarMensaje,
+  leerMensajeArchivoConRespaldo,
+  actualizarMensajeArchivo,
+  registrarInicioMensaje,
+  tomarMensaje,
+  registrarVistaMensaje,
+  registrarSalidaMensaje,
+  limpiarSalidaMensaje,
+  registrarRespuestaMensaje,
+  resolverAusenciaMensaje,
+  cerrarMensajePasado,
+  partidaMensajeDeCaso,
+  resumenPartidaMensaje
 } from './almacen.js';
+import {
+  pruebaMensaje,
+  tramoPuntos,
+  totalMensaje,
+  fraseMensaje,
+  filaMensaje,
+  respondidosMensaje,
+  paisesPrincipales,
+  paisDeCirculo,
+  cargarDiaMensajes,
+  cargarMapa,
+  rutaFuenteMensaje,
+  desofuscarTextoMensaje,
+  desofuscarFichaMensaje,
+  traduccionDe,
+  estadoTraduccion,
+  textoTraduccion,
+  creditoTraduccion,
+  agruparCredito,
+  ajustarLetra,
+  URL_TATOEBA_FRASE,
+  URL_CC_BY_2_FR,
+  URL_CC0
+} from './mensaje.js';
+import { crearMapa, pasoTeclado } from './mapa.js';
 import {
   crearTemporizador,
   esperarPintado,
@@ -129,7 +175,8 @@ import {
   crearPng,
   compartirPng,
   nombrePng,
-  textoCompartirCaja
+  textoCompartirCaja,
+  textoCompartirMensaje
 } from './compartir.js';
 
 const PRUEBAS_ABIERTAS = false; // Modo prueba [D-71]: poner false antes de la fecha de lanzamiento.
@@ -143,14 +190,23 @@ const deRaiz = (ruta) => desdeRaiz(ruta, RAIZ);
 const fechaFija = fechaPrevisualizada(location.search, location.hostname);
 // Modo prueba [D-70]: manda ?fecha=, si es válido en un host local, sobre ?prueba=1.
 const modoPrueba = fechaFija === null && pruebaActiva(location.search, PRUEBAS_ABIERTAS);
-const enMemoria = fechaFija !== null || modoPrueba;
+// Prueba local de Mensaje interceptado [18.1.2]: solo en un host local y mientras el reto no tenga fecha de lanzamiento.
+// Solo js/mensaje.js lee el parámetro.
+const prueba = pruebaMensaje(location.search, location.hostname, LANZAMIENTOS.mensaje !== undefined);
+const lanzamientoMensaje = prueba?.lanzamiento ?? LANZAMIENTOS.mensaje ?? null;
+const enMemoria = fechaFija !== null || modoPrueba || prueba !== null;
 const almacenLocal = enMemoria ? crearAlmacenMemoria() : undefined;
 const almacenSesion = enMemoria ? crearAlmacenMemoria() : undefined;
+// Mensajes: con la prueba, el almacén real del navegador pero con claves aparte; en previsualización, en memoria [18.7.2].
+const almacenMensajeLocal = prueba ? undefined : almacenLocal;
+const almacenMensajeSesion = prueba ? undefined : almacenSesion;
+const claveMensaje = prueba ? CLAVES_PRUEBA_MENSAJE.dia : CLAVE_MENSAJE;
+const claveMensajeArchivo = prueba ? CLAVES_PRUEBA_MENSAJE.archivo : CLAVE_MENSAJE_ARCHIVO;
 let fechaPrueba = null;
 
 // Fecha efectiva: previsualización, día elegido en modo prueba o fecha de Madrid [11.3].
 function hoy() {
-  return fechaFija ?? fechaPrueba ?? fechaMadrid(new Date());
+  return fechaFija ?? prueba?.fecha ?? fechaPrueba ?? fechaMadrid(new Date());
 }
 
 const $ = (id) => document.getElementById(id);
@@ -195,6 +251,21 @@ let sesionCaja = null; // sesión de esta pestaña para la caja (tomarCaja la ha
 let terminadaCajaAqui = false;
 let relojAnimacion = null; // FIN_ANIMACION tras ANIMACION_MS[tipo]
 let falloFijo = false; // movimiento reducido: "Clic · clic · cerrada" se queda hasta la siguiente tecla
+// Mensaje interceptado [18.4.7]
+let datosMensaje = null; // identifaiit.mensaje.v1 (o el de prueba)
+let datosMensajeArchivo = null; // identifaiit.mensaje.archivo.v1 (o el de prueba)
+let nHoyMensaje = lanzamientoMensaje === null ? null : numeroDelDia(hoy(), lanzamientoMensaje);
+let sesionMensaje = null;
+let terminadaMensajeAqui = false;
+let paises = null; // mapa decodificado: una vez por sesión de página
+let mapa = null; // crearMapa, una sola vez
+let caraMensaje = null; // la FontFace 'mensaje-actual' en uso
+let testigoMensaje = 0;
+let testigoMapa = 0;
+let textoMensajeListo = false;
+let mensajeEnDom = false;
+let avisoOcultaDicho = false;
+let relojAnuncioPunto = null;
 
 // Retos de cinco pruebas (Images y Fact or Fake); la caja va aparte.
 const RETOS_PRUEBAS = ['imagenes', 'afirmaciones'];
@@ -332,7 +403,7 @@ function despachar(evento) {
   render(nuevo);
   despuesDeRender(previo, nuevo, evento);
   // Una ausencia solo puede estar abierta durante una pregunta.
-  if (!(nuevo.pantalla === 'caso' && nuevo.fase === 'pregunta')) ausencia = null;
+  if (!(nuevo.pantalla === 'caso' && nuevo.fase === 'pregunta') && !(nuevo.pantalla === 'mensaje' && nuevo.mensaje?.fase === 'responder')) ausencia = null;
 }
 
 // Efectos que deben ocurrir antes de pintar nada (guardar la partida, elegir textos).
@@ -342,10 +413,11 @@ function antesDeRender(previo, nuevo, evento) {
     else aplicar((d) => conAjustes(d, { modo: nuevo.modo }));
   }
   // La caja no se apunta en identifaiit.v3: jugarla no cambia ese almacén ni un byte [D-284].
-  if (evento.tipo === 'ABRIR_RETO' && nuevo.reto !== 'caja') {
+  if (evento.tipo === 'ABRIR_RETO' && nuevo.reto !== 'caja' && nuevo.reto !== 'mensaje') {
     aplicar((d) => conAjustes(d, { reto: nuevo.reto }));
   }
   antesDeRenderCaja(previo, nuevo, evento);
+  antesDeRenderMensaje(previo, nuevo, evento);
   if (evento.tipo === 'VOLVER_PORTADA' && previo.archivo && nuevo.pantalla === 'iniciando') {
     // "Volver" desde un caso anterior lleva a la portada de hoy [16.3.3].
     pedido = null;
@@ -386,7 +458,7 @@ function despuesDeRender(previo, nuevo) {
   }
 
   if (nuevo.pantalla === 'iniciando' && previo.pantalla !== 'iniciando') cargarDia();
-  if (nuevo.pantalla === 'cargando' && previo.pantalla !== 'cargando') hacerPrecarga();
+  if (nuevo.pantalla === 'cargando' && previo.pantalla !== 'cargando' && nuevo.reto !== 'mensaje') hacerPrecarga();
   if (nuevo.pantalla === 'cuenta-atras' && previo.pantalla !== 'cuenta-atras') iniciarCuentaAtras();
   if (esConCuentaAtras(nuevo.pantalla) && previo.pantalla !== nuevo.pantalla) iniciarBucleMedianoche();
 
@@ -399,6 +471,7 @@ function despuesDeRender(previo, nuevo) {
   }
 
   despuesDeRenderCaja(previo, nuevo);
+  despuesDeRenderMensaje(previo, nuevo);
 
   if (nuevo.pantalla === 'caso' && nuevo.fase === 'pregunta') {
     const nuevaPrueba =
@@ -730,9 +803,15 @@ async function cargarDia() {
     const lecturaCajaArchivo = leerCajaArchivoConRespaldo(almacenLocal, almacenSesion);
     datosCajaArchivo =
       lecturaCajaArchivo.disponible || lecturaCajaArchivo.respaldo ? lecturaCajaArchivo.datos : (datosCajaArchivo ?? lecturaCajaArchivo.datos);
+    const lecturaMensaje = leerMensajeConRespaldo(almacenMensajeLocal, almacenMensajeSesion, claveMensaje);
+    datosMensaje = lecturaMensaje.disponible || lecturaMensaje.respaldo ? lecturaMensaje.datos : (datosMensaje ?? lecturaMensaje.datos);
+    const lecturaMensajeArchivo = leerMensajeArchivoConRespaldo(almacenMensajeLocal, almacenMensajeSesion, claveMensajeArchivo);
+    datosMensajeArchivo =
+      lecturaMensajeArchivo.disponible || lecturaMensajeArchivo.respaldo ? lecturaMensajeArchivo.datos : (datosMensajeArchivo ?? lecturaMensajeArchivo.datos);
 
     let casoImagenes = null;
     let casoAfirmaciones = null;
+    let casoMensaje = null; // caso de mensajes abierto (hoy o anterior) con sus bloques ofuscados
     let mesCaja = null; // data/caja/{mes}.json del caso abierto
     let nCajaCaso = null; // número de la caja abierta (hoy o anterior)
     let dia = null;
@@ -765,6 +844,9 @@ async function cargarDia() {
       const peticionCal = cargarCalendario(deRaiz('data/calendario.json'));
       const peticionMes = quiereArchivo ? null : cargarAfirmaciones(dia, undefined, RAIZ);
       const peticionCaja = quiereArchivo ? null : cargarCaja(mesDeFecha(dia), undefined, RAIZ);
+      // Mensajes de hoy: en paralelo con lo demás y solo si hay número (nunca antes de la fecha ni sin lanzamiento) [18.4.7].
+      const nMensajeHoy = lanzamientoMensaje === null ? null : numeroDelDia(dia, lanzamientoMensaje);
+      const peticionMensaje = quiereArchivo ? null : cargarMensajeCaso(nMensajeHoy);
       let cal;
       let mes = null;
       if (quiereArchivo) cal = await peticionCal;
@@ -773,11 +855,17 @@ async function cargarDia() {
       calendario = cal;
       nHoyCasos = numeroDelDia(dia, cal.lanzamiento);
       nHoyCaja = numeroDeReto('caja', dia);
+      nHoyMensaje = nMensajeHoy;
       // Solo se puede abrir un día ya terminado (n < nHoy de su serie); si no vale, se juega hoy [16.3.1].
       if (quiereArchivo) {
-        const deCaja = serieDeReto(pedido.reto) === 'caja';
-        if (pedidoValido(pedido, deCaja ? nHoyCaja : nHoyCasos)) {
-          if (deCaja) {
+        const deMensaje = pedido.reto === 'mensaje';
+        const deCaja = !deMensaje && serieDeReto(pedido.reto) === 'caja';
+        if (pedidoValido(pedido, deMensaje ? nHoyMensaje : deCaja ? nHoyCaja : nHoyCasos)) {
+          if (deMensaje) {
+            casoMensaje = await cargarMensajeCaso(pedido.n);
+            if (mio !== cargaId) return;
+            if (casoMensaje) valido = pedido;
+          } else if (deCaja) {
             mesCaja = await cargarCaja(mesDeReto('caja', pedido.n), undefined, RAIZ);
             if (mio !== cargaId) return;
             if (cajaDeNumero(mesCaja, LANZAMIENTOS.caja, pedido.n)) {
@@ -798,6 +886,7 @@ async function cargarDia() {
           nCajaCaso = null;
           mes = null;
           mesCaja = null;
+          casoMensaje = null;
         }
       }
       if (valido === null) {
@@ -806,6 +895,8 @@ async function cargarDia() {
         casoImagenes = casoDelDia(cal, dia);
         casoAfirmaciones = afirmacionesDelDia(mes, cal.lanzamiento, dia);
         nCajaCaso = nHoyCaja;
+        casoMensaje = await (peticionMensaje ?? cargarMensajeCaso(nHoyMensaje));
+        if (mio !== cargaId) return;
       }
       mesCargado = mes;
       cajaMesCargado = mesCaja;
@@ -846,6 +937,7 @@ async function cargarDia() {
       };
     }
     retos.caja = retoCajaCargado({ mesCaja, nCajaCaso, archivo });
+    retos.mensaje = retoMensajeCargado(casoMensaje, archivo);
     // Con un caso anterior se entra directo en el reto: el pedido o, sin caso ese día, el otro de la serie [16.3.4].
     let abrirReto = abrirAhora && retos[abrirAhora]?.caso ? abrirAhora : null;
     if (archivo && abrirReto === null && valido && serieDeReto(valido.reto) === 'casos') {
@@ -954,7 +1046,10 @@ function pintarSelectorPrueba() {
 function pintarAvisosFecha() {
   const aviso = $('aviso-previsualizacion');
   if (!aviso) return;
-  if (fechaFija) {
+  if (prueba) {
+    aviso.textContent = rellenar(t().avisos.prueba_mensaje, { n: nHoyMensaje ?? '-', fecha: formatearFecha(hoy(), estado.idioma) });
+    aviso.hidden = false;
+  } else if (fechaFija) {
     aviso.textContent = rellenar(t().avisos.previsualizacion, { fecha: formatearFecha(fechaFija, estado.idioma) });
     aviso.hidden = false;
   } else if (modoPrueba && diasPrueba) {
@@ -1154,7 +1249,7 @@ function ponerPasos(reto) {
   const lista = $('instrucciones-pasos');
   if (!lista) return;
   const g = t().instrucciones;
-  const pasos = reto === 'caja' ? g.pasos_caja : reto === 'afirmaciones' ? g.pasos_afirmaciones : g.pasos_imagenes;
+  const pasos = reto === 'caja' ? g.pasos_caja : reto === 'mensaje' ? g.pasos_mensaje : reto === 'afirmaciones' ? g.pasos_afirmaciones : g.pasos_imagenes;
   lista.replaceChildren(
     ...pasos.map((paso) => {
       const li = document.createElement('li');
@@ -1183,6 +1278,7 @@ function temaActual(e) {
 
 // Número de caso o de caja de hoy, por serie [16.1.2].
 function nHoyDe(reto) {
+  if (reto === 'mensaje') return nHoyMensaje; // no depende de SERIES antes del lanzamiento [18.1.3]
   return serieDeReto(reto) === 'caja' ? nHoyCaja : nHoyCasos;
 }
 
@@ -1218,6 +1314,10 @@ function estadoDeCaja(e) {
 
 function renderPortada(e) {
   for (const reto of RETOS) {
+    if (reto === 'mensaje') {
+      pintarTarjetaMensaje(e);
+      continue;
+    }
     const proxima = reto === 'caja' && cajaProxima();
     poner(`reto-${reto}-numero`, numeroDeTarjeta(e, reto));
     poner(`reto-${reto}-estado`, proxima ? t().portada.proximamente : reto === 'caja' ? estadoDeCaja(e) : estadoDeReto(e, reto));
@@ -1236,7 +1336,7 @@ function renderPortada(e) {
 
 // Número del caso cargado de un reto: "Caso n.º 44" / "Caja n.º 3" (también en archivo) [16.5.1].
 function textoNumeroDeCaso(reto, n) {
-  return rellenar(reto === 'caja' ? t().caja.caso : t().casos.boton_caso, { n });
+  return rellenar(reto === 'caja' ? t().caja.caso : reto === 'mensaje' ? t().mensaje.caso : t().casos.boton_caso, { n });
 }
 
 // Desplegable "Caso n.º X ▾" de las instrucciones [16.5.1].
@@ -1272,11 +1372,14 @@ function pintarBotonesCasosTarjetas() {
 function renderInstrucciones(e) {
   const imagenes = e.reto === 'imagenes';
   const caja = e.reto === 'caja';
+  const deMensaje = e.reto === 'mensaje';
   const g = t().instrucciones;
-  // La caja no usa el tema del día [DP-135].
+  // La caja no usa el tema del día [DP-135]; los mensajes tampoco.
   const membrete = caja
     ? (e.archivo ? g.membrete_archivo_caja : g.membrete_caja)
-    : (e.archivo ? g.membrete_archivo : g.membrete);
+    : deMensaje
+      ? (e.archivo ? g.membrete_archivo_mensaje : g.membrete_mensaje)
+      : (e.archivo ? g.membrete_archivo : g.membrete);
   poner('instrucciones-membrete', rellenar(membrete, { n: e.n ?? '', tema: temaActual(e) }));
   ponerPasos(e.reto);
   const modos = $('instrucciones-modos');
@@ -1284,7 +1387,20 @@ function renderInstrucciones(e) {
   const modosCaja = $('instrucciones-modos-caja');
   if (modosCaja) modosCaja.hidden = !caja;
   const reglas = $('instrucciones-reglas');
-  if (reglas) reglas.hidden = imagenes || caja;
+  if (reglas) reglas.hidden = imagenes || caja || deMensaje;
+  const reglasMensaje = $('instrucciones-reglas-mensaje');
+  if (reglasMensaje) {
+    reglasMensaje.hidden = !deMensaje;
+    if (deMensaje) {
+      $('instrucciones-puntos-mensaje')?.replaceChildren(
+        ...g.puntos_mensaje.map((punto) => {
+          const li = document.createElement('li');
+          li.textContent = punto;
+          return li;
+        })
+      );
+    }
+  }
   const ejemplo = $('instrucciones-ejemplo-caja');
   if (ejemplo) {
     ejemplo.hidden = !caja;
@@ -1550,6 +1666,10 @@ function vaciarResultadoCaja() {
 }
 
 function renderResultado(e) {
+  if (e.reto === 'mensaje') {
+    if (e.mensaje) renderResultadoMensaje(e);
+    return;
+  }
   if (e.reto === 'caja') {
     if (e.caja) renderResultadoCaja(e);
     return;
@@ -1617,6 +1737,10 @@ function renderYaJugadoCaja() {
 
 function renderYaJugado() {
   const reto = estado.reto;
+  if (reto === 'mensaje') {
+    renderYaJugadoMensaje();
+    return;
+  }
   if (reto === 'caja') {
     renderYaJugadoCaja();
     return;
@@ -1659,12 +1783,13 @@ function render(e) {
   mostrarPantalla(e.pantalla);
   app.dataset.pantalla = e.pantalla;
   app.dataset.reto = e.reto;
-  app.dataset.modo = e.reto === 'caja' ? e.modoCaja : e.modo;
+  app.dataset.modo = e.reto === 'caja' ? e.modoCaja : e.reto === 'mensaje' ? '' : e.modo;
   app.dataset.archivo = e.archivo ? 'si' : 'no';
   actualizarSelectorIdioma(e.idioma);
 
   if (e.pantalla !== 'caso') limpiarCaso();
   if (e.pantalla !== 'caja') limpiarCaja();
+  if (e.pantalla !== 'mensaje' && mensajeEnDom) limpiarMensaje();
   if (e.pantalla !== 'resultado') {
     $('resultado-revision').replaceChildren();
     vaciarResultadoCaja();
@@ -1677,6 +1802,7 @@ function render(e) {
   if (e.pantalla === 'portada') renderPortada(e);
   if (e.pantalla === 'instrucciones') renderInstrucciones(e);
   if (e.pantalla === 'caso') renderCaso(e);
+  if (e.pantalla === 'mensaje' && e.mensaje) renderMensaje(e);
   if (e.pantalla === 'resultado') renderResultado(e);
   if (e.pantalla === 'ya-jugado') renderYaJugado();
   if (e.pantalla === 'sin-casos') {
@@ -1687,7 +1813,17 @@ function render(e) {
 
   // Foco
   const cambioPantalla = e.pantalla !== ultima.pantalla;
-  if (e.pantalla === 'caso') {
+  const faseUltima = e.pantalla === 'mensaje' && e.mensaje ? e.mensaje.fase : e.fase;
+  const indiceUltimo = e.pantalla === 'mensaje' && e.mensaje ? e.mensaje.indice : e.indice;
+  if (e.pantalla === 'mensaje' && e.mensaje) {
+    if (e.mensaje.fase === 'revelacion') {
+      if (cambioPantalla || ultima.fase !== 'revelacion' || ultima.indice !== indiceUltimo) {
+        ponerFoco($('pantalla-mensaje').querySelector('[data-accion="siguiente"]'));
+      }
+    } else if (cambioPantalla || ultima.fase !== 'responder' || ultima.indice !== indiceUltimo) {
+      ponerFoco($('mensaje-etiqueta'));
+    }
+  } else if (e.pantalla === 'caso') {
     if (e.fase === 'veredicto' && ultima.fase !== 'veredicto') {
       ponerFoco(app.querySelector('[data-accion="siguiente"]'));
     } else if (e.fase === 'pregunta' && (cambioPantalla || ultima.fase !== 'pregunta' || ultima.indice !== e.indice)) {
@@ -1696,7 +1832,7 @@ function render(e) {
   } else if (cambioPantalla) {
     focoDeSeccion(e.pantalla);
   }
-  ultima = { pantalla: e.pantalla, fase: e.fase, indice: e.indice };
+  ultima = { pantalla: e.pantalla, fase: faseUltima, indice: indiceUltimo };
 }
 
 // ---- Ficha (diálogo modal) [D-88, D-89, D-126] ----
@@ -1764,6 +1900,7 @@ function cerrarFicha(conFoco = true) {
 }
 
 $('ficha').addEventListener('close', () => {
+  vaciarFichaMensaje();
   $('ficha-titulo').textContent = '';
   $('ficha-era').textContent = '';
   $('ficha-texto').textContent = '';
@@ -1862,6 +1999,13 @@ function partidaActual() {
     if (!pc) return null;
     return { ...pc.partida, reto, fechaISO: fecha, origen: estado.archivo ? pc.origen : 'dia' };
   }
+  if (reto === 'mensaje') {
+    const pc = estado.archivo
+      ? partidaMensajeDeCaso(datosMensaje, datosMensajeArchivo, fecha)
+      : (datosMensaje?.partidas?.[fecha] ? { partida: datosMensaje.partidas[fecha], origen: 'dia' } : null);
+    if (!pc) return null;
+    return { ...pc.partida, reto, fechaISO: fecha, origen: estado.archivo ? pc.origen : 'dia' };
+  }
   const partida = partidaVista(reto, fecha);
   if (!partida) return null;
   const origen = estado.archivo ? (partidaDeCaso(datos, datosArchivo, reto, fecha)?.origen ?? 'archivo') : 'dia';
@@ -1880,14 +2024,22 @@ function datosCompartidos(partida) {
     deArchivo,
     racha: deArchivo
       ? 0
-      : calcularRacha(partida.reto === 'caja' ? datosCaja.partidas : datos.retos[partida.reto].partidas, partida.fechaISO),
+      : calcularRacha(
+          partida.reto === 'caja' ? datosCaja.partidas : partida.reto === 'mensaje' ? datosMensaje.partidas : datos.retos[partida.reto].partidas,
+          partida.fechaISO
+        ),
     // desde /es/ o /en/ da la dirección del idioma, sin ?lang= ni ?prueba= [DP-81]
     url: deArchivo ? urlDeCaso(urlDelJuego(), partida.n, partida.reto) : urlDelJuego()
   };
 }
 
 function clavePng(partida) {
-  const huella = partida.reto === 'caja' ? JSON.stringify([partida.final, partida.cierre ?? null, partida.pistas]) : partida.resultados;
+  const huella =
+    partida.reto === 'caja'
+      ? JSON.stringify([partida.final, partida.cierre ?? null, partida.pistas])
+      : partida.reto === 'mensaje'
+        ? JSON.stringify(partida.puntos)
+        : partida.resultados;
   return [partida.reto, partida.n, estado.idioma, huella].join('|');
 }
 
@@ -1911,7 +2063,19 @@ function prepararPng() {
   try {
     const { deArchivo, racha } = datosCompartidos(partida);
     const imagenes = partida.reto === 'imagenes';
-    datosPng = partida.reto === 'caja'
+    datosPng = partida.reto === 'mensaje'
+      ? datosTarjeta({
+          reto: 'mensaje',
+          n: partida.n,
+          fechaTexto: formatearFecha(partida.fechaISO, estado.idioma),
+          puntos: partida.puntos,
+          racha,
+          archivo: deArchivo,
+          locale: LOCALES[estado.idioma],
+          idioma: estado.idioma,
+          textos: t().tarjeta
+        })
+      : partida.reto === 'caja'
       ? datosTarjeta({
           reto: 'caja',
           n: partida.n,
@@ -1984,6 +2148,20 @@ async function compartirTexto(partida) {
     else if (r === 'manual') mostrarCompartirManual(mensajeCaja);
     return;
   }
+  if (partida.reto === 'mensaje') {
+    const mensajeTexto = textoCompartirMensaje({
+      plantilla: deArchivo ? g.plantilla_mensaje_archivo : g.plantilla_mensaje,
+      caso: partida.n,
+      puntos: partida.puntos,
+      idioma: estado.idioma,
+      racha,
+      url
+    });
+    const r = await compartir(mensajeTexto);
+    if (r === 'copiado') mostrarAvisoCompartir(t().compartir.copiado);
+    else if (r === 'manual') mostrarCompartirManual(mensajeTexto);
+    return;
+  }
   const plantilla = deArchivo
     ? afirmaciones
       ? g.plantilla_afirmaciones_archivo
@@ -2018,7 +2196,8 @@ async function accionCompartir(boton) {
       return;
     }
     const { deArchivo, url } = datosCompartidos(partida);
-    const texto = rellenar(partida.reto === 'caja' ? t().compartir.texto_png_caja : t().compartir.texto_png, { url });
+    const textoPng = partida.reto === 'caja' ? t().compartir.texto_png_caja : partida.reto === 'mensaje' ? t().compartir.texto_png_mensaje : t().compartir.texto_png;
+    const texto = rellenar(textoPng, { url });
     const resultado = await compartirPng({
       blob,
       nombre: nombrePng({ reto: partida.reto, n: partida.n, archivo: deArchivo }),
@@ -2037,6 +2216,1027 @@ async function accionCompartir(boton) {
     boton?.removeAttribute('aria-busy');
   }
 }
+
+// ---- Mensaje interceptado [18.4.7] ----
+// Almacenes del reto: los reales o, con la prueba local, los de prueba (claves aparte) [18.1.2, 18.7.2].
+function aplicarMensaje(archivo, cambio) {
+  if (archivo) {
+    const r = actualizarMensajeArchivo(cambio, datosMensajeArchivo, almacenMensajeLocal, almacenMensajeSesion, claveMensajeArchivo);
+    datosMensajeArchivo = r.datos;
+    marcarAlmacen(r.guardado);
+  } else {
+    const r = actualizarMensaje(cambio, datosMensaje, almacenMensajeLocal, almacenMensajeSesion, claveMensaje);
+    datosMensaje = r.datos;
+    marcarAlmacen(r.guardado);
+  }
+}
+
+// La partida de mensajes de una fecha: en modo archivo, la del día o la del archivo.
+function partidaMensajeGuardada(archivo, fecha) {
+  if (archivo) return partidaMensajeDeCaso(datosMensaje, datosMensajeArchivo, fecha)?.partida ?? null;
+  return datosMensaje?.partidas?.[fecha] ?? null;
+}
+
+// Caso de mensajes n: sus bloques ofuscados (nunca se descifran aquí). 404 o error -> null (sin caso) [18.4.7, punto 2].
+async function cargarMensajeCaso(n) {
+  if (lanzamientoMensaje === null || !Number.isInteger(n) || n < 1) return null;
+  try {
+    const dia = await cargarDiaMensajes(n, { raiz: RAIZ, carpeta: prueba?.carpeta ?? '' });
+    if (dia === null) {
+      if (prueba) console.info(`Prueba de Mensaje interceptado: falta ${prueba.carpeta}data/mensajes/${n}.json; ejecuta npm run mensajes -- --ejemplo.`);
+      return null;
+    }
+    return { n, fecha: fechaDelDia(lanzamientoMensaje, n), clave: dia.clave, textos: dia.textos, fichas: dia.fichas, traducciones: dia.traducciones };
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+}
+
+function retoMensajeCargado(caso, archivo) {
+  // Al cargar, la partida en curso de un día ya pasado se cierra con los pendientes a 0 [18.2.5].
+  aplicarMensaje(false, (d) => cerrarMensajePasado(d, hoy()));
+  if (!caso) return { caso: null, jugado: false, enCurso: null };
+  const partida = partidaMensajeGuardada(archivo, caso.fecha);
+  return { caso, jugado: partida?.estado === 'terminada', enCurso: resumenPartidaMensaje(partida) };
+}
+
+function pintarTarjetaMensaje(e) {
+  const tarjeta = app.querySelector('#pantalla-portada [data-reto-boton="mensaje"]');
+  const casos = $('reto-mensaje-casos');
+  const { caso } = e.retos.mensaje;
+  const antes = lanzamientoMensaje !== null && (fechaCarga ?? hoy()) < lanzamientoMensaje;
+  let numero = '';
+  let estadoTexto = t().portada.proximamente;
+  let aviso = '';
+  let proxima = true;
+  if (lanzamientoMensaje !== null && antes) {
+    numero = rellenar(t().portada.tarjeta_mensaje_proxima, { fecha: formatearFechaCorta(lanzamientoMensaje, e.idioma) });
+    aviso = t().portada.caja_proxima_aria;
+  } else if (lanzamientoMensaje !== null && caso) {
+    proxima = false;
+    numero = rellenar(t().portada.tarjeta_mensaje, { n: caso.n });
+    estadoTexto = '';
+    const p = partidaMensajeGuardada(e.archivo, caso.fecha);
+    if (p?.estado === 'terminada') {
+      estadoTexto = rellenar(t().portada.estado_mensaje_jugado, { total: formatearMiles(totalMensaje(p.puntos), e.idioma) });
+    } else if (p?.estado === 'en_curso') {
+      estadoTexto = rellenar(t().portada.estado_mensaje_en_curso, { k: respondidosMensaje(p.respuestas) + 1 });
+    }
+  } else if (lanzamientoMensaje !== null) {
+    proxima = false;
+    estadoTexto = e.archivo ? t().portada.estado_sin_caso_archivo : t().portada.estado_sin_caso;
+  }
+  poner('reto-mensaje-numero', numero);
+  poner('reto-mensaje-estado', estadoTexto);
+  poner('reto-mensaje-aviso', aviso);
+  if (tarjeta) {
+    if (proxima || !caso) tarjeta.setAttribute('aria-disabled', 'true');
+    else tarjeta.removeAttribute('aria-disabled');
+    tarjeta.dataset.proxima = proxima ? 'si' : 'no';
+  }
+  if (casos) casos.hidden = !(lanzamientoMensaje !== null && !antes && hayCasosAnteriores(nHoyMensaje, false));
+}
+
+// ---- Fuente del mensaje: una sola cara, 'mensaje-actual' [18.4.7, punto 5] ----
+function quitarCaraMensaje() {
+  if (caraMensaje) {
+    try {
+      document.fonts.delete(caraMensaje);
+    } catch {
+      // sin FontFaceSet: nada que quitar
+    }
+    caraMensaje = null;
+  }
+}
+
+// Carga la fuente del mensaje (máximo 8 s). Si falla o tarda, se pinta con las de reserva [R78]. Nunca pide otra.
+async function cargarCaraMensaje(id, vigente) {
+  quitarCaraMensaje();
+  const ruta = rutaFuenteMensaje(id);
+  if (ruta === null) return;
+  let reloj;
+  try {
+    const cara = new FontFace('mensaje-actual', `url("${deRaiz((prueba?.carpeta ?? '') + ruta)}")`);
+    const limite = new Promise((_, rechazar) => {
+      reloj = setTimeout(() => rechazar(new Error('Fuente del mensaje: tiempo agotado')), 8000);
+    });
+    await Promise.race([cara.load(), limite]);
+    if (!vigente()) return;
+    document.fonts.add(cara);
+    caraMensaje = cara;
+  } catch (e) {
+    console.warn(e);
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
+// ---- Ajuste de la letra de la ficha (18c.6): texto y traducción dentro de #mensaje-ficha-cuerpo, sin desplazar ----
+let ajustando = false;
+let ajusteProgramado = false;
+let ultimaCajaFicha = '';
+
+function valorCss(el, nombre, porDefecto) {
+  const n = parseFloat(getComputedStyle(el).getPropertyValue(nombre));
+  return Number.isFinite(n) ? n : porDefecto;
+}
+
+function ajustarFichaMensaje() {
+  if (ajustando || estado.pantalla !== 'mensaje' || !estado.mensaje) return;
+  const e = estado;
+  const m = e.mensaje;
+  const rev = m.fase === 'revelacion';
+  const seccion = $('pantalla-mensaje');
+  const cuerpo = $('mensaje-ficha-cuerpo');
+  const texto = $('mensaje-texto');
+  const tr = $('mensaje-traduccion-texto');
+  if (!rev && !textoMensajeListo) return;
+  if (cuerpo.clientHeight === 0 && cuerpo.scrollHeight === 0) return;
+  ajustando = true;
+  try {
+    for (const el of [texto, tr]) {
+      el.style.removeProperty('font-size');
+      el.style.removeProperty('line-height');
+    }
+    seccion.dataset.traduccion = 'no';
+    seccion.dataset.compacta = '0';
+    seccion.dataset.desborde = 'no';
+    const poner2 = (el, tam, il) => {
+      el.style.fontSize = `${tam}px`;
+      el.style.lineHeight = String(il);
+    };
+    const cabe = () => cuerpo.scrollHeight <= cuerpo.clientHeight + 1 && cuerpo.scrollWidth <= cuerpo.clientWidth + 1;
+    const estadoTr = rev ? estadoTraduccion(m.ficha, m.traduccion, e.idioma) : 'nada';
+    const vista = estadoTr === 'boton' && m.verTraduccion === true;
+    const maxT = valorCss(texto, '--letra-max', 17);
+    const minT = valorCss(texto, '--letra-min', 13);
+    const recorte = valorCss(texto, '--recorte', 0);
+    let modo = 'no';
+    let compacta = 0;
+    let desborde = false;
+    if (!vista) {
+      if (rev && recorte > 0) {
+        // Móvil y apaisado bajo: la revelación recorta el texto a unas líneas, a la letra mínima.
+        texto.style.fontSize = `${minT}px`;
+      } else {
+        const r = ajustarLetra((tam, il) => (poner2(texto, tam, il), cabe()), { max: maxT, min: minT });
+        poner2(texto, r.tamano, r.interlineado);
+        desborde = !r.cabe;
+      }
+    } else {
+      let hecho = false;
+      if (valorCss(seccion, '--traduccion-debajo', 0) === 1) {
+        seccion.dataset.traduccion = 'debajo';
+        const tamTr = (tam) => Math.max(10, Math.round(0.85 * tam * 2) / 2);
+        const r = ajustarLetra((tam, il) => (poner2(texto, tam, il), poner2(tr, tamTr(tam), il), cabe()), { max: maxT, min: minT, suelo: minT, interlineados: [1.5, 1.4] });
+        if (r.cabe) {
+          poner2(texto, r.tamano, r.interlineado);
+          poner2(tr, tamTr(r.tamano), r.interlineado);
+          modo = 'debajo';
+          hecho = true;
+        }
+      }
+      if (!hecho) {
+        texto.style.removeProperty('font-size');
+        texto.style.removeProperty('line-height');
+        modo = 'sustituye';
+        seccion.dataset.traduccion = 'sustituye';
+        const maxR = valorCss(tr, '--letra-max', 16);
+        const minR = valorCss(tr, '--letra-min', 12);
+        let r = null;
+        for (const nivel of [0, 1, 2]) {
+          compacta = nivel;
+          seccion.dataset.compacta = String(nivel);
+          r = ajustarLetra((tam, il) => (poner2(tr, tam, il), cabe()), { max: maxR, min: minR });
+          if (r.cabe) break;
+        }
+        poner2(tr, r.tamano, r.interlineado);
+        desborde = !r.cabe;
+      }
+    }
+    seccion.dataset.traduccion = modo;
+    seccion.dataset.compacta = String(compacta);
+    seccion.dataset.desborde = desborde ? 'si' : 'no';
+    pintarTextoBotonTraduccion(modo);
+    ultimaCajaFicha = `${cuerpo.clientWidth}x${cuerpo.clientHeight}`;
+  } finally {
+    ajustando = false;
+  }
+}
+
+// Texto del botón según el modo: ver / ocultar (debajo) / ver original (en su lugar).
+function pintarTextoBotonTraduccion(modo) {
+  const m = estado.mensaje;
+  if (!m || m.fase !== 'revelacion') return;
+  const g = t().mensaje;
+  const vista = m.verTraduccion === true;
+  poner('mensaje-traduccion-boton-texto', !vista ? g.ver_traduccion : modo === 'sustituye' ? g.ver_original : g.ocultar_traduccion);
+}
+
+// Reajuste agrupado en un fotograma.
+function programarAjusteFicha() {
+  if (ajusteProgramado) return;
+  ajusteProgramado = true;
+  requestAnimationFrame(() => {
+    ajusteProgramado = false;
+    ajustarFichaMensaje();
+  });
+}
+
+if (typeof ResizeObserver === 'function') {
+  const observadorFicha = new ResizeObserver(() => {
+    const cuerpo = $('mensaje-ficha-cuerpo');
+    if (!cuerpo || `${cuerpo.clientWidth}x${cuerpo.clientHeight}` === ultimaCajaFicha) return;
+    programarAjusteFicha();
+  });
+  observadorFicha.observe($('mensaje-ficha-cuerpo'));
+}
+
+function anunciarMensaje(texto) {
+  const el = $('mensaje-anuncio');
+  if (el) el.textContent = texto;
+}
+
+// El encuadre automático de la revelación no se anuncia (no es una acción del jugador y pisaría los avisos de la traducción).
+let encuadreSinAviso = false;
+let relojEncuadreSinAviso = null;
+function asegurarMapa() {
+  if (mapa || !paises) return mapa;
+  mapa = crearMapa($('mensaje-mapa'), {
+    paises,
+    alPunto: (p) => despachar({ tipo: 'MENSAJE_PUNTO', lat: p.lat, lon: p.lon }),
+    alVista: ({ zoom }) => {
+      const num = String(Math.round(zoom * 10) / 10);
+      if (encuadreSinAviso) {
+        encuadreSinAviso = false;
+        return;
+      }
+      anunciarMensaje(rellenar(t().mensaje.anuncio_zoom, { zoom: estado.idioma === 'es' ? num.replace('.', ',') : num }));
+    },
+    movimientoReducido
+  });
+  mapa.bloquear(true);
+  return mapa;
+}
+
+// Presenta el mensaje actual: carga su fuente, pinta el texto, lo ajusta y avisa al estado (MENSAJE_PINTADO).
+async function presentarMensaje() {
+  const mio = ++testigoMensaje;
+  const indice = estado.mensaje.indice;
+  const texto = estado.mensaje.texto;
+  const el = $('mensaje-texto');
+  textoMensajeListo = false;
+  el.textContent = '';
+  asegurarMapa()?.bloquear(true);
+  const sigue = () => mio === testigoMensaje && estado.pantalla === 'mensaje' && estado.mensaje?.indice === indice && estado.mensaje.fase === 'responder';
+  if (texto) await cargarCaraMensaje(texto.fuente, sigue);
+  if (!sigue()) return;
+  el.textContent = texto ? texto.texto : t().mensaje.no_disponible;
+  textoMensajeListo = true;
+  ajustarFichaMensaje();
+  $('pantalla-mensaje').dataset.cargando = 'no';
+  $('mensaje-cargando').hidden = true;
+  await esperarPintado();
+  if (!sigue()) return;
+  despachar({ tipo: 'MENSAJE_PINTADO', indice });
+  if (!sigue()) return;
+  mapa?.bloquear(false);
+  ponerFoco($('mensaje-etiqueta'));
+  if (indice === 0 && !avisoOcultaDicho) {
+    avisoOcultaDicho = true;
+    anunciarMensaje(t().mensaje.aviso_oculta);
+  }
+}
+
+// En la revelación de una partida reanudada el estado no trae el texto: se vuelve a descifrar el de ese mensaje.
+async function presentarTextoRevelacion() {
+  const mio = ++testigoMensaje;
+  const i = estado.mensaje.indice;
+  const caso = estado.retos.mensaje.caso;
+  const texto = desofuscarTextoMensaje(caso?.textos?.[i], caso?.clave, caso?.n, i);
+  const el = $('mensaje-texto');
+  if (!texto) return;
+  const sigue = () => mio === testigoMensaje && estado.pantalla === 'mensaje' && estado.mensaje?.indice === i && estado.mensaje.fase === 'revelacion';
+  await cargarCaraMensaje(texto.fuente, sigue);
+  if (!sigue()) return;
+  el.textContent = texto.texto;
+  textoMensajeListo = true;
+  ajustarFichaMensaje();
+}
+
+// ---- Nombres, zonas y crédito de una revelación ----
+function nombrePais(codigo, idioma) {
+  try {
+    return new Intl.DisplayNames([LOCALES[idioma]], { type: 'region' }).of(codigo) ?? codigo;
+  } catch {
+    return codigo;
+  }
+}
+
+function textoZona(ficha, idioma) {
+  const g = t().mensaje;
+  if (ficha.p.length > 0) {
+    const { codigos, resto } = paises
+      ? paisesPrincipales(ficha, paises, 4)
+      : { codigos: ficha.p.slice(0, 4), resto: Math.max(0, ficha.p.length - 4) };
+    const lista = codigos.map((c) => nombrePais(c, idioma)).join(', ');
+    return rellenar(g.se_habla, { paises: resto > 0 ? rellenar(g.y_mas, { paises: lista, k: resto }) : lista });
+  }
+  if (ficha.c.length > 0 && paises) {
+    return rellenar(g.zona_circulo, { pais: nombrePais(paisDeCirculo(ficha.c[0], paises), idioma) });
+  }
+  return '';
+}
+
+// Lo que dice una revelación según el caso [18.6.3]; todo son datos o textos del idioma activo.
+function textosRevelacion(ficha, respuesta, puntos, motivo, cercano, idioma) {
+  const g = t().mensaje;
+  const real = ficha.t === 0;
+  const tipo = respuesta?.tipo ?? 'ausente';
+  const km = cercano ? formatearMiles(Math.max(1, Math.round(cercano.km)), idioma) : '';
+  const d = { banda: motivo === 'oculta' ? g.oculta : '', sello: '', titulo: '', zona: '', nota: '', cuenta: '', distancia: '' };
+  if (real) {
+    d.sello = g.sello_real;
+    d.titulo = tipo === 'sello' ? rellenar(g.era_real, { idioma: ficha.l[idioma] }) : ficha.l[idioma];
+    d.zona = textoZona(ficha, idioma);
+    if (tipo === 'sello') d.cuenta = g.cuenta_sello_real;
+    else if (tipo === 'punto' && cercano) {
+      if (cercano.dentro) d.cuenta = g.dentro;
+      else {
+        d.cuenta = puntos === 0 ? g.lejos : rellenar(g.cuenta, { km });
+        d.distancia = rellenar(g.distancia, { km });
+      }
+    }
+  } else {
+    d.sello = g.sello_titulo;
+    d.titulo = tipo === 'sello' ? g.bien_visto : tipo === 'punto' ? g.colado : g.era_inventado;
+    d.nota = ficha.x[idioma];
+    if (tipo === 'punto') d.cuenta = g.cuenta_punto_inventado;
+  }
+  return d;
+}
+
+function enlaceExterno(href, texto, etiqueta) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.textContent = texto;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer external';
+  a.setAttribute('aria-label', etiqueta);
+  return a;
+}
+
+// Crédito con nodos (los autores son datos) [18.10.1, 18d.6]: etiqueta · autores (una frase: el autor es el enlace; varias:
+// el autor como texto y un enlace numerado por frase) · licencia [· aviso de cadena].
+function nodosCredito(etiqueta, frases, claveAria, { cc0, by, indirecta = false }) {
+  const g = t().mensaje;
+  const nodos = [document.createTextNode(`${etiqueta} · `)];
+  agruparCredito(frases).forEach((grupo, k) => {
+    if (k > 0) nodos.push(document.createTextNode(', '));
+    const aria = (f) => rellenar(g[claveAria], { id: f.id, autor: grupo.autor });
+    if (grupo.frases.length === 1) {
+      const f = grupo.frases[0];
+      nodos.push(enlaceExterno(URL_TATOEBA_FRASE + String(f.id), grupo.autor, aria(f)));
+      return;
+    }
+    nodos.push(document.createTextNode(`${grupo.autor} (`));
+    grupo.frases.forEach((f, j) => {
+      if (j > 0) nodos.push(document.createTextNode(', '));
+      nodos.push(enlaceExterno(URL_TATOEBA_FRASE + String(f.id), String(f.posicion), aria(f)));
+    });
+    nodos.push(document.createTextNode(')'));
+  });
+  nodos.push(document.createTextNode(' · '));
+  const licencias = [];
+  if (by) licencias.push(['CC BY 2.0 FR', URL_CC_BY_2_FR]);
+  if (cc0) licencias.push(['CC0 1.0', URL_CC0]);
+  licencias.forEach(([nombre, url], k) => {
+    if (k > 0) nodos.push(document.createTextNode(' / '));
+    nodos.push(enlaceExterno(url, nombre, rellenar(g.licencia_aria, { licencia: nombre })));
+  });
+  if (indirecta) nodos.push(document.createTextNode(` · ${g.traduccion_indirecta}`));
+  return nodos;
+}
+
+// Crédito de la frase original. Solo reales con ficha v2.
+function pintarCredito(el, ficha) {
+  el.replaceChildren();
+  if (ficha.t !== 0 || ficha.v !== 2 || !Array.isArray(ficha.s) || ficha.s.length === 0) return;
+  const g = t().mensaje;
+  el.append(
+    ...nodosCredito(ficha.s.length === 1 ? g.credito_una : g.credito_varias, ficha.s.map(([id, autor]) => ({ id, autor })), 'credito_aria', {
+      cc0: ficha.s.some((x) => x[2] === 1),
+      by: ficha.s.some((x) => x[2] === 0)
+    })
+  );
+}
+
+// Crédito de la traducción [18c.5.4].
+function pintarCreditoTraduccion(el, traduccion, idioma) {
+  el.replaceChildren();
+  const c = creditoTraduccion(traduccion, idioma);
+  if (c === null) return;
+  el.append(
+    ...nodosCredito(t().mensaje.traduccion_credito, c.frases, 'traduccion_credito_aria', {
+      cc0: c.licencia.includes('CC0'),
+      by: c.licencia.includes('CC BY'),
+      indirecta: c.indirecta
+    })
+  );
+}
+
+function ponerOculto(id, valor) {
+  const el = poner(id, valor);
+  if (el) el.hidden = valor === '';
+}
+
+// ---- Pantalla `mensaje` ----
+function renderMensaje(e) {
+  const m = e.mensaje;
+  const g = t().mensaje;
+  const rev = m.fase === 'revelacion';
+  const i = m.indice;
+  const seccion = $('pantalla-mensaje');
+  mensajeEnDom = true;
+  seccion.dataset.fase = rev ? 'revelacion' : 'responder';
+  const tipoRespuesta = rev ? (m.respuestas[i]?.tipo ?? 'ausente') : (m.seleccion?.tipo ?? 'ninguna');
+  seccion.dataset.eleccion = tipoRespuesta === 'punto' || tipoRespuesta === 'sello' ? tipoRespuesta : 'ninguna';
+  const cargando = !rev && !textoMensajeListo;
+  seccion.dataset.cargando = cargando ? 'si' : 'no';
+  $('mensaje-cargando').hidden = !cargando;
+  poner('mensaje-titulo-caso', rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n }));
+  poner('mensaje-chip', rellenar(g.chip, { i: i + 1, puntos: formatearMiles(totalMensaje(m.puntos), e.idioma) }));
+  poner('mensaje-etiqueta', rellenar(g.etiqueta_texto, { i: i + 1 }));
+  poner('mensaje-ficha-titulo', rellenar(g.ficha_titulo, { i: String(i + 1).padStart(2, '0') }));
+  $('mensaje-aviso').hidden = !(i === 0 && !rev);
+  $('mensaje-consigna').hidden = rev;
+  $('mensaje-revelacion').hidden = !rev;
+
+  const sello = $('mensaje-sello');
+  sello.setAttribute('aria-pressed', !rev && m.seleccion?.tipo === 'sello' ? 'true' : 'false');
+  sello.disabled = rev || !m.activo;
+  sello.hidden = rev;
+  const confirmar = seccion.querySelector('[data-accion="mensaje-confirmar"]');
+  confirmar.disabled = rev || !m.activo || m.seleccion === null;
+  confirmar.hidden = rev;
+  const siguiente = seccion.querySelector('[data-accion="siguiente"]');
+  siguiente.hidden = !rev;
+  poner('mensaje-siguiente-texto', i === 4 ? t().partida.boton_ver_resultado : g.siguiente);
+
+  const casillas = $('mensaje-tira').children;
+  for (let k = 0; k < 5; k++) {
+    const hecho = m.puntos[k] !== null && m.puntos[k] !== undefined;
+    const estadoCasilla = hecho ? 'hecho' : k === i ? 'actual' : 'pendiente';
+    const li = casillas[k];
+    li.dataset.estado = estadoCasilla;
+    const puntos = hecho ? formatearMiles(m.puntos[k], e.idioma) : '—';
+    li.querySelector('.mensaje-tira-puntos').textContent = puntos;
+    li.querySelector('.solo-lectores').textContent =
+      estadoCasilla === 'hecho'
+        ? rellenar(g.tira_hecho, { i: k + 1, puntos })
+        : rellenar(estadoCasilla === 'actual' ? g.tira_actual : g.tira_pendiente, { i: k + 1 });
+  }
+
+  if (rev) pintarRevelacion(e);
+  else {
+    vaciarRevelacion();
+    mapa?.ponerChincheta(m.seleccion?.tipo === 'punto' ? m.seleccion : null);
+  }
+  pintarTraduccion(e);
+  ajustarFichaMensaje();
+}
+
+function pintarRevelacion(e) {
+  const m = e.mensaje;
+  const i = m.indice;
+  const ficha = m.ficha;
+  if (!ficha) return;
+  const puntos = m.puntos[i] ?? 0;
+  const d = textosRevelacion(ficha, m.respuestas[i], puntos, m.motivo, m.cercano, e.idioma);
+  $('mensaje-revelacion').dataset.tramo = tramoPuntos(puntos);
+  $('pantalla-mensaje').dataset.verdad = ficha.t === 0 ? 'autentica' : 'generada';
+  ponerOculto('mensaje-revelacion-banda', d.banda);
+  poner('mensaje-revelacion-sello', d.sello);
+  poner('mensaje-revelacion-titulo', d.titulo);
+  ponerOculto('mensaje-revelacion-zona', d.zona);
+  ponerOculto('mensaje-revelacion-nota', d.nota);
+  poner('mensaje-puntos', formatearMiles(puntos, e.idioma));
+  ponerOculto('mensaje-cuenta', d.cuenta);
+  ponerOculto('mensaje-distancia', d.distancia);
+  pintarCredito($('mensaje-credito'), ficha);
+  $('mensaje-credito').hidden = $('mensaje-credito').childNodes.length === 0;
+}
+
+// Traducción, frase fija y aviso bajo el texto [18c.5.3, 18d.5.1]. Solo con la revelación (ficha ya descifrada);
+// en responder todo vacío, oculto y con los atributos neutros.
+function pintarTraduccion(e) {
+  const m = e.mensaje;
+  const g = t().mensaje;
+  const rev = m.fase === 'revelacion';
+  const st = rev ? estadoTraduccion(m.ficha, m.traduccion, e.idioma) : 'nada';
+  const vista = st === 'boton' && m.verTraduccion === true;
+  const seccion = $('pantalla-mensaje');
+  if (!vista) {
+    seccion.dataset.traduccion = 'no';
+    seccion.dataset.compacta = '0';
+  }
+  const boton = $('mensaje-traduccion-boton');
+  boton.hidden = st !== 'boton';
+  boton.setAttribute('aria-expanded', vista ? 'true' : 'false');
+  poner('mensaje-traduccion-boton-texto', st === 'boton' ? (vista ? (seccion.dataset.traduccion === 'sustituye' ? g.ver_original : g.ocultar_traduccion) : g.ver_traduccion) : '');
+  poner('mensaje-traduccion-frase', vista ? textoTraduccion(m.traduccion, e.idioma) : '');
+  if (vista) pintarCreditoTraduccion($('mensaje-traduccion-credito'), m.traduccion, e.idioma);
+  else $('mensaje-traduccion-credito').replaceChildren();
+  $('mensaje-traduccion').hidden = !vista;
+  ponerOculto('mensaje-traduccion-nula', st === 'inventado' ? g.traduccion_inventado : '');
+  ponerOculto('mensaje-traduccion-aviso', st === 'sin' ? g.sin_traduccion : '');
+}
+
+function vaciarRevelacion() {
+  const rev = $('mensaje-revelacion');
+  rev.removeAttribute('data-tramo');
+  $('pantalla-mensaje').removeAttribute('data-verdad');
+  for (const id of ['banda', 'sello', 'titulo', 'zona', 'nota']) poner(`mensaje-revelacion-${id}`, '');
+  for (const id of ['mensaje-puntos', 'mensaje-cuenta', 'mensaje-distancia']) poner(id, '');
+  $('mensaje-credito').replaceChildren();
+}
+
+// Revelación en el mapa: zonas, línea y punto más cercano. Solo tras responder [18.5.4].
+function mostrarRevelacionMapa(e) {
+  const m = e.mensaje;
+  const ficha = m.ficha;
+  if (!ficha || !asegurarMapa()) return;
+  mapa.redimensionar(); // la revelación cambia el reparto de la pantalla: el encuadre se calcula con el tamaño ya nuevo
+  mapa.bloquear(true);
+  const r = m.respuestas[m.indice];
+  const pin = r?.tipo === 'punto' ? { lat: r.lat, lon: r.lon } : null;
+  mapa.ponerChincheta(pin);
+  if (ficha.t === 0) {
+    const fuera = m.cercano && !m.cercano.dentro;
+    encuadreSinAviso = true;
+    clearTimeout(relojEncuadreSinAviso);
+    relojEncuadreSinAviso = setTimeout(() => {
+      encuadreSinAviso = false; // si el encuadre no cambió el zoom, no queda armado para el siguiente
+    }, 1500);
+    mapa.mostrarRevelacion({
+      zonas: { p: ficha.p, c: ficha.c },
+      chincheta: pin,
+      cercano: m.cercano,
+      km: m.cercano?.km,
+      etiqueta: fuera ? rellenar(t().mensaje.km, { km: formatearMiles(Math.max(1, Math.round(m.cercano.km)), e.idioma) }) : undefined
+    });
+  }
+}
+
+function limpiarTraduccionDom() {
+  const tr = $('mensaje-traduccion-texto');
+  tr.style.removeProperty('font-size');
+  tr.style.removeProperty('line-height');
+  poner('mensaje-traduccion-frase', '');
+  $('mensaje-traduccion-credito').replaceChildren();
+  $('mensaje-traduccion').hidden = true;
+  ponerOculto('mensaje-traduccion-nula', '');
+  ponerOculto('mensaje-traduccion-aviso', '');
+  poner('mensaje-traduccion-boton-texto', '');
+  const boton = $('mensaje-traduccion-boton');
+  boton.hidden = true;
+  boton.setAttribute('aria-expanded', 'false');
+}
+
+// Al salir de `mensaje`: nada del mensaje queda en el DOM, ni su fuente, ni su revelación en el mapa [18.4.7, punto 14].
+function limpiarMensaje() {
+  testigoMensaje++;
+  mensajeEnDom = false;
+  textoMensajeListo = false;
+  const seccion = $('pantalla-mensaje');
+  seccion.dataset.fase = 'responder';
+  seccion.dataset.eleccion = 'ninguna';
+  seccion.dataset.cargando = 'no';
+  const texto = $('mensaje-texto');
+  texto.textContent = '';
+  texto.style.removeProperty('font-size');
+  texto.style.removeProperty('line-height');
+  seccion.dataset.traduccion = 'no';
+  seccion.dataset.compacta = '0';
+  seccion.dataset.desborde = 'no';
+  limpiarTraduccionDom();
+  poner('mensaje-etiqueta', '');
+  poner('mensaje-ficha-titulo', '');
+  poner('mensaje-anuncio', '');
+  vaciarRevelacion();
+  quitarCaraMensaje();
+  if (mapa) {
+    mapa.limpiarRevelacion();
+    mapa.ponerChincheta(null);
+    mapa.bloquear(true);
+  }
+  clearTimeout(relojAnuncioPunto);
+}
+
+// Efectos tras pintar: mapa, presentación, revelación y anuncios [18.4.7].
+function despuesDeRenderMensaje(previo, nuevo) {
+  const enMensaje = nuevo.pantalla === 'mensaje' && nuevo.mensaje;
+  if (nuevo.pantalla === 'cargando' && nuevo.reto === 'mensaje' && previo.pantalla !== 'cargando') empezarMensaje();
+  if (!enMensaje) return;
+  const antes = previo.pantalla === 'mensaje' ? previo.mensaje : null;
+  const m = nuevo.mensaje;
+  asegurarMapa();
+  const cambiaMensaje = !antes || antes.indice !== m.indice || antes.fase !== m.fase;
+  if (m.fase === 'responder' && !m.activo && cambiaMensaje) {
+    mapa?.redimensionar();
+    mapa?.limpiarRevelacion();
+    mapa?.ponerChincheta(null);
+    presentarMensaje();
+  }
+  if (m.fase === 'revelacion' && cambiaMensaje) {
+    mostrarRevelacionMapa(nuevo);
+    if (!m.texto && (antes === null || antes.indice !== m.indice)) presentarTextoRevelacion();
+    else textoMensajeListo = true;
+  }
+  if (m.fase === 'revelacion' && !cambiaMensaje && previo.idioma !== nuevo.idioma && m.cercano && !m.cercano.dentro && m.ficha?.t === 0) {
+    mapa?.ponerEtiqueta(rellenar(t().mensaje.km, { km: formatearMiles(Math.max(1, Math.round(m.cercano.km)), nuevo.idioma) }));
+  }
+  if (antes && antes.indice === m.indice && m.fase === 'responder' && antes.fase === 'responder') anunciarSeleccion(antes, m);
+}
+
+function anunciarSeleccion(antes, ahora) {
+  const g = t().mensaje;
+  if (antes.seleccion === ahora.seleccion) return;
+  if (ahora.seleccion?.tipo === 'punto') {
+    clearTimeout(relojAnuncioPunto);
+    const { lat, lon } = ahora.seleccion;
+    relojAnuncioPunto = setTimeout(() => {
+      anunciarMensaje(
+        rellenar(g.anuncio_chincheta, {
+          lat: formatearCoordenada(lat, 'lat', estado.idioma, g.puntos_cardinales),
+          lon: formatearCoordenada(lon, 'lon', estado.idioma, g.puntos_cardinales)
+        })
+      );
+    }, 400);
+  } else if (ahora.seleccion?.tipo === 'sello') {
+    anunciarMensaje(g.anuncio_sello_marcado);
+  } else if (antes.seleccion?.tipo === 'sello') {
+    anunciarMensaje(g.anuncio_sello_quitado);
+  }
+}
+
+// Guardado antes de pintar: vista, respuesta y salida al volver [18.4.7, punto 10].
+function antesDeRenderMensaje(previo, nuevo, evento) {
+  if (previo.pantalla === 'mensaje' && previo.mensaje && evento.tipo === 'VOLVER_PORTADA') {
+    // Con el mensaje presentado y sin responder, volver cuenta como salir: se apunta la hora [18.2.4].
+    if (previo.mensaje.fase === 'responder' && previo.mensaje.activo) {
+      aplicarMensaje(previo.archivo, (d) => registrarSalidaMensaje(d, previo.fecha, Date.now(), sesionMensaje));
+    }
+    return;
+  }
+  if (nuevo.pantalla !== 'mensaje' || !nuevo.mensaje || previo.pantalla !== 'mensaje' || !previo.mensaje) return;
+  const antes = previo.mensaje;
+  const ahora = nuevo.mensaje;
+  const fecha = nuevo.fecha;
+  if (!antes.activo && ahora.activo && ahora.fase === 'responder') {
+    aplicarMensaje(nuevo.archivo, (d) => registrarVistaMensaje(d, fecha, ahora.indice, sesionMensaje));
+  }
+  if (antes.fase === 'responder' && ahora.fase === 'revelacion') {
+    const i = ahora.indice;
+    aplicarMensaje(nuevo.archivo, (d) => registrarRespuestaMensaje(d, fecha, { indice: i, respuesta: ahora.respuestas[i], puntos: ahora.puntos[i] }, sesionMensaje));
+    if (i === 4) terminadaMensajeAqui = true;
+  }
+}
+
+// Empezar o reanudar: ausencia, mapa, intento y MAPA_LISTO [18.4.7, punto 4].
+async function empezarMensaje() {
+  const mio = ++testigoMapa;
+  const caso = estado.retos.mensaje.caso;
+  if (!caso) return;
+  const archivo = estado.archivo;
+  const fecha = caso.fecha;
+  let revelar = null;
+  if (partidaMensajeGuardada(archivo, fecha)?.estado === 'en_curso') {
+    const ahora = Date.now();
+    aplicarMensaje(archivo, (d) => {
+      const r = resolverAusenciaMensaje(d, fecha, ahora);
+      revelar = r.revelar;
+      return r.datos;
+    });
+  }
+  try {
+    paises ??= await cargarMapa({ raiz: RAIZ });
+  } catch (e) {
+    console.error(e);
+    if (mio === testigoMapa && estado.pantalla === 'cargando' && estado.reto === 'mensaje') despachar({ tipo: 'MAPA_ERROR' });
+    return;
+  }
+  if (mio !== testigoMapa || estado.pantalla !== 'cargando' || estado.reto !== 'mensaje') return;
+
+  let registro = partidaMensajeGuardada(archivo, fecha);
+  let enCurso = null;
+  if (registro?.estado === 'terminada') {
+    if (revelar === 4) {
+      // La 5.ª quedó ausente al reanudar: la partida ya está terminada; se ve su revelación con 0 puntos.
+      enCurso = { respuestas: registro.respuestas, puntos: registro.puntos };
+      terminadaMensajeAqui = true;
+    } else {
+      // Otra pestaña la terminó mientras tanto.
+      despachar({ tipo: 'OTRA_PESTANA', reto: 'mensaje' });
+      despachar({ tipo: 'MAPA_LISTO', fecha });
+      return;
+    }
+  } else {
+    if (!registro) {
+      // El intento se gasta aquí, antes de pintar el primer mensaje.
+      aplicarMensaje(archivo, (d) => registrarInicioMensaje(d, { fecha, n: caso.n, sesion: sesionMensaje }));
+      registro = partidaMensajeGuardada(archivo, fecha);
+    }
+    if (registro?.estado === 'terminada') {
+      despachar({ tipo: 'OTRA_PESTANA', reto: 'mensaje' });
+      despachar({ tipo: 'MAPA_LISTO', fecha });
+      return;
+    }
+    if (registro && registro.sesion !== sesionMensaje) {
+      aplicarMensaje(archivo, (d) => tomarMensaje(d, fecha, sesionMensaje));
+      registro = partidaMensajeGuardada(archivo, fecha);
+    }
+    enCurso = resumenPartidaMensaje(registro);
+    terminadaMensajeAqui = false;
+  }
+  avisoOcultaDicho = false;
+  despachar({ tipo: 'MAPA_LISTO', fecha, enCurso, revelar });
+}
+
+// ---- Teclado del mensaje [18.2.3] ----
+function teclaMensaje(e) {
+  const m = estado.mensaje;
+  if (!m || !mapa) return;
+  const tecla = e.key;
+  if (tecla === '+' || tecla === '=' || e.code === 'NumpadAdd') {
+    e.preventDefault();
+    mapa.acercar();
+    return;
+  }
+  if (tecla === '-' || e.code === 'NumpadSubtract') {
+    e.preventDefault();
+    mapa.alejar();
+    return;
+  }
+  const flecha = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[tecla];
+  const foco = document.activeElement;
+  const control = foco?.closest?.('button, a, input, select, textarea, summary, [role="button"]');
+  if (m.fase === 'revelacion') {
+    if (flecha) {
+      e.preventDefault();
+      mapa.desplazarTeclado(flecha[0], flecha[1]);
+    } else if (tecla === 'Enter') {
+      if (control && !control.matches('[data-accion="siguiente"]')) return;
+      e.preventDefault();
+      despachar({ tipo: 'SIGUIENTE' });
+    }
+    return;
+  }
+  if (!m.activo) return;
+  if (flecha) {
+    e.preventDefault();
+    let lat;
+    let lon;
+    if (m.seleccion?.tipo === 'punto') {
+      const paso = pasoTeclado(mapa.zoom());
+      lat = Math.max(-90, Math.min(90, m.seleccion.lat + flecha[1] * paso));
+      lon = m.seleccion.lon + flecha[0] * paso;
+    } else {
+      ({ lat, lon } = mapa.centroVista() ?? { lat: 0, lon: 0 });
+    }
+    despachar({ tipo: 'MENSAJE_PUNTO', lat, lon });
+    if (estado.mensaje?.seleccion?.tipo === 'punto') mapa.asegurarVisible(estado.mensaje.seleccion);
+  } else if (tecla === 'f' || tecla === 'F') {
+    e.preventDefault();
+    despachar({ tipo: 'MENSAJE_SELLO' });
+  } else if (tecla === 'Enter') {
+    if (control && !control.matches('[data-accion="mensaje-confirmar"]')) return;
+    e.preventDefault();
+    if (m.seleccion !== null) despachar({ tipo: 'MENSAJE_CONFIRMAR', paises });
+  }
+}
+
+// Otras pestañas [18.4.7, punto 15]: si toman mi partida o la terminan, paso a ya-jugado.
+function sincronizarMensaje() {
+  const lm = leerMensajeConRespaldo(almacenMensajeLocal, almacenMensajeSesion, claveMensaje);
+  if (lm.disponible) datosMensaje = lm.datos;
+  const la = leerMensajeArchivoConRespaldo(almacenMensajeLocal, almacenMensajeSesion, claveMensajeArchivo);
+  if (la.disponible) datosMensajeArchivo = la.datos;
+  const p = estado.pantalla;
+  const { caso, jugado, enCurso } = estado.retos.mensaje;
+  if (!caso || !(['mensaje', 'portada', 'instrucciones'].includes(p) || (p === 'cargando' && estado.reto === 'mensaje'))) return;
+  const registro = partidaMensajeGuardada(estado.archivo, caso.fecha);
+  if (!registro) return;
+  if (p === 'mensaje' && estado.reto === 'mensaje') {
+    const ajena = registro.sesion !== sesionMensaje;
+    if (ajena || (registro.estado === 'terminada' && !terminadaMensajeAqui)) {
+      despachar({ tipo: 'OTRA_PESTANA', reto: 'mensaje', enCurso: resumenPartidaMensaje(registro) });
+    }
+    return;
+  }
+  if (registro.estado === 'terminada') {
+    if (!jugado) despachar({ tipo: 'OTRA_PESTANA', reto: 'mensaje' });
+  } else if (JSON.stringify(resumenPartidaMensaje(registro)) !== JSON.stringify(enCurso)) {
+    despachar({ tipo: 'OTRA_PESTANA', reto: 'mensaje', enCurso: resumenPartidaMensaje(registro) });
+  }
+}
+
+// ---- Resultado, ya jugado y ficha del reto ----
+function crearMiniaturasMensaje(e) {
+  const lista = $('resultado-revision');
+  lista.replaceChildren();
+  const g = t().mensaje;
+  for (let i = 0; i < 5; i++) {
+    const puntos = e.mensaje.puntos[i] ?? 0;
+    const texto = formatearMiles(puntos, e.idioma);
+    const li = document.createElement('li');
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'miniatura';
+    boton.dataset.accion = 'ver-ficha';
+    boton.dataset.prueba = String(i + 1);
+    boton.dataset.tramo = tramoPuntos(puntos);
+    boton.setAttribute('aria-haspopup', 'dialog');
+    const numero = crearSpan('mini-numero', String(i + 1).padStart(2, '0'), false);
+    const pts = crearSpan('mini-puntos', texto, false);
+    const lector = crearSpan('solo-lectores', rellenar(g.tira_hecho, { i: i + 1, puntos: texto }), false);
+    boton.append(numero, pts, lector);
+    for (const hijo of [numero, pts]) hijo.setAttribute('aria-hidden', 'true');
+    li.append(boton);
+    lista.append(li);
+  }
+}
+
+function renderResultadoMensaje(e) {
+  vaciarResultadoCaja();
+  const g = t().mensaje;
+  const total = totalMensaje(e.mensaje.puntos);
+  $('resultado-sello').textContent = t().resultado.sello_cerrado;
+  $('resultado-reto').textContent = etiquetaResultado([nombreReto('mensaje'), rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n })]);
+  $('resultado-aciertos').textContent = rellenar(g.total, { total: formatearMiles(total, e.idioma) });
+  $('resultado-mensaje').textContent = t().tarjeta.frases_mensaje[fraseMensaje(total)];
+  $('resultado-racha').textContent = String(datosMensaje.racha);
+  $('resultado-mejor-racha').textContent = String(datosMensaje.mejorRacha);
+  $('resultado-racha').closest('.cifra').hidden = e.archivo;
+  $('resultado-mejor-racha').closest('.cifra').hidden = e.archivo;
+  $('resultado-archivo').hidden = !e.archivo;
+  $('resultado-proximo').hidden = e.archivo;
+  $('resultado-nuevo-caso').hidden = true;
+  pintarBotonCasosAnterior('resultado-casos-boton');
+  crearMiniaturasMensaje(e);
+}
+
+function renderYaJugadoMensaje() {
+  const fecha = estado.retos.mensaje.caso?.fecha ?? fechaCarga;
+  const partida = partidaMensajeGuardada(estado.archivo, fecha);
+  if (!partida) return;
+  const archivo = estado.archivo;
+  const enCurso = partida.estado !== 'terminada';
+  const g = t().mensaje;
+  $('ya-jugado-reto').textContent = etiquetaResultado([nombreReto('mensaje'), rellenar(archivo ? g.caso_archivo : g.caso, { n: partida.n })]);
+  $('ya-jugado-texto').textContent = enCurso ? t().avisos.otra_pestana : archivo ? t().ya_jugado.texto_archivo : t().ya_jugado.texto;
+  for (const id of ['ya-jugado-aciertos', 'ya-jugado-cuadros', 'ya-jugado-racha']) {
+    $(id).hidden = enCurso || (archivo && id === 'ya-jugado-racha');
+  }
+  $('ya-jugado-modo').hidden = true;
+  $('ya-jugado-modo').textContent = '';
+  $('ya-jugado-codigo').hidden = true;
+  $('ya-jugado-codigo').textContent = '';
+  $('ya-jugado-archivo').hidden = !archivo || enCurso;
+  $('ya-jugado-cuenta-atras').hidden = archivo;
+  for (const b of $('pantalla-ya-jugado').querySelectorAll('[data-accion="compartir"]')) b.hidden = enCurso;
+  pintarBotonCasosAnterior('ya-jugado-casos-boton', enCurso);
+  if (enCurso) return;
+  const total = formatearMiles(totalMensaje(partida.puntos), estado.idioma);
+  $('ya-jugado-aciertos').textContent = rellenar(g.total, { total });
+  const cuadrosEl = $('ya-jugado-cuadros');
+  cuadrosEl.textContent = filaMensaje(partida.puntos);
+  cuadrosEl.setAttribute('aria-label', rellenar(g.cuadros_etiqueta, { total }));
+  if (!archivo) {
+    $('ya-jugado-racha').textContent = rellenar(t().final.racha, { racha: calcularRacha(datosMensaje.partidas, fecha) });
+  }
+}
+
+// Ficha de una casilla del resultado: se descifra ese texto y esa ficha y no se guardan [18.6.4].
+async function abrirFichaMensaje(i, opener) {
+  if (estado.pantalla !== 'resultado' || estado.reto !== 'mensaje' || fichaAbierta()) return;
+  if (!Number.isInteger(i) || i < 0 || i > 4 || !estado.mensaje) return;
+  const caso = estado.retos.mensaje.caso;
+  if (!caso) return;
+  const texto = desofuscarTextoMensaje(caso.textos?.[i], caso.clave, caso.n, i);
+  const ficha = desofuscarFichaMensaje(caso.fichas?.[i], caso.clave, caso.n, i);
+  const g = t().mensaje;
+  const idioma = estado.idioma;
+  const respuesta = estado.mensaje.respuestas[i];
+  const puntos = estado.mensaje.puntos[i] ?? 0;
+  $('ficha-titulo').textContent = rellenar(g.ficha_resultado, { i: i + 1 });
+  $('ficha-img').hidden = true;
+  $('ficha-afirmacion').hidden = true;
+  $('ficha-era').textContent = '';
+  $('ficha-confesion-titulo').hidden = true;
+  $('ficha-texto').hidden = true;
+  vaciarAclaracion($('ficha-aclaracion'), $('ficha-aclaracion-texto'), $('ficha-detalles'));
+  const bloque = $('ficha-mensaje');
+  bloque.hidden = false;
+  if (ficha) {
+    const d = textosRevelacion(ficha, respuesta, puntos, null, null, idioma);
+    bloque.dataset.verdad = ficha.t === 0 ? 'autentica' : 'generada';
+    $('ficha-mensaje-sello').textContent = d.sello;
+    $('ficha-mensaje-titulo').textContent = d.titulo;
+    $('ficha-mensaje-zona').textContent = d.zona;
+    $('ficha-mensaje-zona').hidden = d.zona === '';
+    $('ficha-mensaje-nota').textContent = d.nota;
+    $('ficha-mensaje-nota').hidden = d.nota === '';
+    pintarCredito($('ficha-mensaje-credito'), ficha);
+    const traduccion = traduccionDe(ficha, caso.traducciones?.[i], caso.clave, caso.n, i);
+    fichaTr = { ficha, traduccion, idioma, vista: false };
+    pintarFichaTraduccion();
+  }
+  const textoRespuesta =
+    respuesta?.tipo === 'punto'
+      ? rellenar(g.respuesta_punto, {
+          lat: formatearCoordenada(respuesta.lat, 'lat', idioma, g.puntos_cardinales),
+          lon: formatearCoordenada(respuesta.lon, 'lon', idioma, g.puntos_cardinales)
+        })
+      : respuesta?.tipo === 'sello'
+        ? g.respuesta_sello
+        : g.respuesta_ausente;
+  $('ficha-mensaje-respuesta').textContent = textoRespuesta;
+  $('ficha-mensaje-puntos').textContent = `${formatearMiles(puntos, idioma)} ${g.puntos_etiqueta}`;
+  botonDeFicha = opener ?? null;
+  $('ficha').showModal();
+  ponerFoco($('ficha-cerrar'));
+  if (texto) {
+    const mio = ++testigoMensaje;
+    await cargarCaraMensaje(texto.fuente, () => mio === testigoMensaje && fichaAbierta());
+    if (mio === testigoMensaje && fichaAbierta()) $('ficha-mensaje-texto').textContent = texto.texto;
+  } else {
+    $('ficha-mensaje-texto').textContent = g.no_disponible;
+  }
+}
+
+// Traducción de la casilla abierta del resultado: siempre debajo; el estado es local y se borra al cerrar [18c.5.3].
+let fichaTr = null;
+
+function pintarFichaTraduccion() {
+  const g = t().mensaje;
+  const f = fichaTr;
+  const st = f ? estadoTraduccion(f.ficha, f.traduccion, f.idioma) : 'nada';
+  const vista = st === 'boton' && f.vista;
+  const boton = $('ficha-mensaje-traduccion-boton');
+  boton.hidden = st !== 'boton';
+  boton.setAttribute('aria-expanded', vista ? 'true' : 'false');
+  boton.querySelector('.boton-texto').textContent = st === 'boton' ? (vista ? g.ocultar_traduccion : g.ver_traduccion) : '';
+  $('ficha-mensaje-traduccion-frase').textContent = vista ? textoTraduccion(f.traduccion, f.idioma) : '';
+  if (vista) pintarCreditoTraduccion($('ficha-mensaje-traduccion-credito'), f.traduccion, f.idioma);
+  else $('ficha-mensaje-traduccion-credito').replaceChildren();
+  $('ficha-mensaje-traduccion').hidden = !vista;
+  const nula = $('ficha-mensaje-traduccion-nula');
+  nula.textContent = st === 'inventado' ? g.traduccion_inventado : '';
+  nula.hidden = nula.textContent === '';
+  const aviso = $('ficha-mensaje-traduccion-aviso');
+  aviso.textContent = st === 'sin' ? g.sin_traduccion : '';
+  aviso.hidden = aviso.textContent === '';
+}
+
+function vaciarFichaMensaje() {
+  fichaTr = null;
+  pintarFichaTraduccion();
+  const bloque = $('ficha-mensaje');
+  if (!bloque) return;
+  bloque.hidden = true;
+  bloque.removeAttribute('data-verdad');
+  for (const id of ['texto', 'sello', 'titulo', 'zona', 'nota', 'respuesta', 'puntos']) {
+    const el = $(`ficha-mensaje-${id}`);
+    el.textContent = '';
+    el.hidden = false;
+  }
+  $('ficha-mensaje-credito').replaceChildren();
+  testigoMensaje++;
+  quitarCaraMensaje();
+}
+
+// Copia bloqueada en el texto (freno casual, como D-102) [18.4.7, punto 13].
+for (const id of ['mensaje-texto', 'ficha-mensaje-texto']) {
+  for (const tipo of ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart']) {
+    $(id)?.addEventListener(tipo, (ev) => ev.preventDefault());
+  }
+}
+
+// El texto vuelve a ajustarse al cambiar el tamaño de la ventana.
+window.addEventListener('resize', () => {
+  if (estado.pantalla === 'mensaje') programarAjusteFicha();
+});
+
+// Cerrar la pestaña o recargar con el mensaje presentado: se apunta la hora, como al ocultarla [18.2.4].
+window.addEventListener('pagehide', () => {
+  if (ausencia !== null) return; // ya se apuntó al ocultarla: no se acorta la ausencia
+  const m = estado.mensaje;
+  if (estado.pantalla === 'mensaje' && m?.fase === 'responder' && m.activo) {
+    aplicarMensaje(estado.archivo, (d) => registrarSalidaMensaje(d, estado.fecha, Date.now(), sesionMensaje));
+  }
+});
 
 // ---- Entrada ----
 const EVENTOS_ACCION = {
@@ -2106,6 +3306,36 @@ app.addEventListener('click', (e) => {
     if (estado.pantalla === 'resultado' || estado.pantalla === 'ya-jugado') accionCompartir(boton);
     return;
   }
+  if (accion === 'mensaje-acercar' || accion === 'mensaje-alejar') {
+    if (estado.pantalla === 'mensaje') (accion === 'mensaje-acercar' ? mapa?.acercar() : mapa?.alejar());
+    return;
+  }
+  if (accion === 'mensaje-sello') {
+    despachar({ tipo: 'MENSAJE_SELLO' });
+    return;
+  }
+  if (accion === 'mensaje-traduccion') {
+    const m = estado.mensaje;
+    if (estado.pantalla !== 'mensaje' || m?.fase !== 'revelacion' || estadoTraduccion(m.ficha, m.traduccion, estado.idioma) !== 'boton') return;
+    despachar({ tipo: 'MENSAJE_TRADUCCION' });
+    anunciarMensaje(estado.mensaje.verTraduccion ? t().mensaje.anuncio_traduccion : t().mensaje.anuncio_original);
+    return;
+  }
+  if (accion === 'ficha-mensaje-traduccion') {
+    if (fichaTr) {
+      fichaTr.vista = !fichaTr.vista;
+      pintarFichaTraduccion();
+    }
+    return;
+  }
+  if (accion === 'mensaje-confirmar') {
+    despachar({ tipo: 'MENSAJE_CONFIRMAR', paises });
+    return;
+  }
+  if (accion === 'ver-ficha' && estado.reto === 'mensaje') {
+    abrirFichaMensaje(Number(boton.dataset.prueba) - 1, boton);
+    return;
+  }
   if (accion === 'ver-ficha') {
     abrirFicha(Number(boton.dataset.prueba) - 1, true, boton);
     return;
@@ -2139,8 +3369,14 @@ app.addEventListener('change', (e) => {
 
 document.addEventListener('keydown', (e) => {
   // Con Ctrl, Alt o Meta no se trata ninguna tecla del juego (Ctrl+F y Ctrl+K son del navegador).
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  // Las flechas del mapa sí se repiten al mantenerlas [18.2.3].
+  if (e.repeat && !(estado.pantalla === 'mensaje' && e.key.startsWith('Arrow'))) return;
   if (fichaAbierta() || casosAbiertos()) return; // con un diálogo abierto no hay atajos (Escape lo cierra de forma nativa)
+  if (estado.pantalla === 'mensaje') {
+    teclaMensaje(e);
+    return;
+  }
   if (estado.pantalla === 'caja') {
     teclaCaja(e);
     return;
@@ -2225,6 +3461,7 @@ function sincronizar() {
   const lecturaArchivo = leerArchivo(almacenLocal);
   if (lecturaArchivo.disponible) datosArchivo = lecturaArchivo.datos;
   sincronizarCaja();
+  sincronizarMensaje();
   const p = estado.pantalla;
   if (p === 'ya-jugado') {
     renderYaJugado();
@@ -2262,6 +3499,19 @@ document.addEventListener('visibilitychange', () => {
     ) {
       ausencia = { perf: performance.now(), fecha: Date.now(), indice: estado.indice };
     }
+    // Mensaje interceptado: además se apunta la salida en el almacén, por si la pestaña se cierra oculta [18.2.4].
+    if (
+      ausencia === null &&
+      estado.reto === 'mensaje' &&
+      estado.pantalla === 'mensaje' &&
+      estado.mensaje?.fase === 'responder' &&
+      estado.mensaje.activo
+    ) {
+      ausencia = { perf: performance.now(), fecha: Date.now(), indice: estado.mensaje.indice };
+      const { fecha: salida } = ausencia;
+      const fechaCaso = estado.fecha;
+      aplicarMensaje(estado.archivo, (d) => registrarSalidaMensaje(d, fechaCaso, salida, sesionMensaje));
+    }
     return;
   }
   // Primero la ausencia (y su guardado); después, lo demás.
@@ -2270,6 +3520,10 @@ document.addEventListener('visibilitychange', () => {
     ausencia = null;
     const ocultoMs = medirOculta(inicio, { perf: performance.now(), fecha: Date.now() });
     despachar({ tipo: 'VOLVIO', ocultoMs, indice: inicio.indice });
+    if (estado.pantalla === 'mensaje' && estado.mensaje?.fase === 'responder') {
+      const fechaCaso = estado.fecha;
+      aplicarMensaje(estado.archivo, (d) => limpiarSalidaMensaje(d, fechaCaso, sesionMensaje));
+    }
   }
   if (['portada', 'instrucciones', 'ya-jugado', 'sin-casos'].includes(estado.pantalla) && hoy() !== fechaCarga) {
     despachar({ tipo: 'MEDIANOCHE' });
@@ -2283,9 +3537,11 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-if (!enMemoria) {
+if (!enMemoria || prueba) {
   window.addEventListener('storage', (e) => {
-    if (e.key !== null && ![CLAVE, CLAVE_ARCHIVO, CLAVE_CAJA, CLAVE_CAJA_ARCHIVO].includes(e.key)) return;
+    // En la prueba local solo existen las dos claves de prueba de los mensajes [18.1.2].
+    const claves = prueba ? [claveMensaje, claveMensajeArchivo] : [CLAVE, CLAVE_ARCHIVO, CLAVE_CAJA, CLAVE_CAJA_ARCHIVO, claveMensaje, claveMensajeArchivo];
+    if (e.key !== null && !claves.includes(e.key)) return;
     sincronizar();
   });
 }
@@ -2338,6 +3594,7 @@ function textoCajaFila(fila) {
 function crearFila(fila) {
   const reto = retoLista ?? estado.reto;
   const deCaja = reto === 'caja';
+  const deMensaje = reto === 'mensaje';
   const li = document.createElement('li');
   const boton = document.createElement('button');
   boton.type = 'button';
@@ -2346,17 +3603,30 @@ function crearFila(fila) {
   boton.dataset.caso = String(fila.n);
   if (fila.n === (pedido?.n ?? nHoyDe(reto))) boton.setAttribute('aria-current', 'true');
   const cabecera = crearSpan('caso-fila-cabecera', undefined, false);
-  const numero = deCaja ? rellenar(t().caja.caso, { n: fila.n }) : rellenar(t().portada.etiqueta_caso, { n: fila.n });
+  const numero = deCaja
+    ? rellenar(t().caja.caso, { n: fila.n })
+    : deMensaje
+      ? rellenar(t().mensaje.caso, { n: fila.n })
+      : rellenar(t().portada.etiqueta_caso, { n: fila.n });
   cabecera.append(crearSpan('caso-fila-numero', numero, false));
   if (fila.hoy) cabecera.append(crearSpan('caso-fila-hoy', t().casos.hoy, false));
   cabecera.append(crearSpan('caso-fila-fecha', formatearFecha(fila.fecha, estado.idioma), false));
-  const tema = crearSpan('caso-fila-tema', deCaja ? '' : (fila.tema?.[estado.idioma] ?? ''), false);
-  if (deCaja || !fila.tema) tema.hidden = true;
+  const tema = crearSpan('caso-fila-tema', deCaja || deMensaje ? '' : (fila.tema?.[estado.idioma] ?? ''), false);
+  if (deCaja || deMensaje || !fila.tema) tema.hidden = true;
   const estados = crearSpan('caso-fila-estados', undefined, false);
   let situacion;
   let textoEstado;
   if (deCaja) {
     ({ situacion, texto: textoEstado } = textoCajaFila(fila));
+  } else if (deMensaje) {
+    const l = estadoEnListaMensaje(datosMensaje?.partidas?.[fila.fecha] ?? null, datosMensajeArchivo?.partidas?.[fila.fecha] ?? null);
+    situacion = l.situacion;
+    textoEstado =
+      l.situacion === 'jugado'
+        ? rellenar(t().casos.estado_mensaje_jugado, { total: formatearMiles(l.total, estado.idioma) })
+        : l.situacion === 'curso'
+          ? t().casos.estado_en_curso
+          : t().casos.estado_sin_jugar;
   } else {
     const s = situacionDeFila(fila, reto);
     situacion = s.situacion;
@@ -2397,13 +3667,16 @@ function abrirCasos(boton) {
   const reto = deTarjeta ?? estado.reto;
   retoLista = reto;
   const deCaja = reto === 'caja';
-  const filas = deCaja
-    ? listaDeCajas({ caja: cajaMesCargado, nHoy: nHoyCaja })
-    : listaDeCasos({ calendario, afirmaciones: mesCargado, nHoy: nHoyCasos });
+  const deMensaje = reto === 'mensaje';
+  const filas = deMensaje
+    ? listaDeMensajes({ nHoy: nHoyMensaje, lanzamiento: lanzamientoMensaje })
+    : deCaja
+      ? listaDeCajas({ caja: cajaMesCargado, nHoy: nHoyCaja })
+      : listaDeCasos({ calendario, afirmaciones: mesCargado, nHoy: nHoyCasos });
   botonCasos = boton ?? null;
   $('casos').dataset.reto = reto;
-  poner('casos-titulo', deCaja ? t().casos.titulo_caja : t().casos.titulo);
-  poner('casos-vacia', deCaja ? t().casos.vacia_caja : t().casos.vacia);
+  poner('casos-titulo', deMensaje ? t().casos.titulo_mensaje : deCaja ? t().casos.titulo_caja : t().casos.titulo);
+  poner('casos-vacia', deMensaje ? t().casos.vacia_mensaje : deCaja ? t().casos.vacia_caja : t().casos.vacia);
   $('casos-lista').replaceChildren(...filas.map(crearFila));
   $('casos-vacia').hidden = filas.length > 1;
   $('casos').showModal();
@@ -2531,7 +3804,7 @@ function cambiarDireccion(idioma) {
 function pintarCabeceraYEnlaces(idioma) {
   document.title = TEXTOS[idioma].seo.titulo_juego;
   const descripcion = document.querySelector('meta[name="description"]');
-  if (descripcion) descripcion.setAttribute('content', TEXTOS[idioma].seo.descripcion_juego);
+  if (descripcion) descripcion.setAttribute('content', LANZAMIENTOS.mensaje !== undefined ? TEXTOS[idioma].seo.descripcion_juego_mensaje : TEXTOS[idioma].seo.descripcion_juego);
   for (const a of document.querySelectorAll('a[data-enlace]')) {
     const ruta = RUTAS[idioma][a.dataset.enlace];
     if (typeof ruta === 'string') a.setAttribute('href', ruta === '' ? './' : ruta);
@@ -2542,7 +3815,7 @@ function pintarCabeceraYEnlaces(idioma) {
 
 // noindex dinámico [10.7.5, DP-83]: lo pone o lo quita según el modo y la pantalla.
 function actualizarRobots(e) {
-  const quiere = debeNoIndexar({ modoPrueba, previsualizacion: fechaFija !== null, pantalla: e.pantalla });
+  const quiere = debeNoIndexar({ modoPrueba, previsualizacion: fechaFija !== null || prueba !== null, pantalla: e.pantalla });
   const actual = document.head.querySelector('meta[name="robots"]');
   if (quiere && !actual) {
     const meta = document.createElement('meta');
@@ -2590,7 +3863,10 @@ function arrancar() {
   datosArchivo = leerArchivoConRespaldo(almacenLocal, almacenSesion).datos;
   datosCaja = leerCajaConRespaldo(almacenLocal, almacenSesion).datos;
   datosCajaArchivo = leerCajaArchivoConRespaldo(almacenLocal, almacenSesion).datos;
+  datosMensaje = leerMensajeConRespaldo(almacenMensajeLocal, almacenMensajeSesion, claveMensaje).datos;
+  datosMensajeArchivo = leerMensajeArchivoConRespaldo(almacenMensajeLocal, almacenMensajeSesion, claveMensajeArchivo).datos;
   sesionCaja = sesionAleatoria();
+  sesionMensaje = sesionAleatoria();
   // Manda la dirección (<html lang> lo pone el generador) [10.3, 10.4.4]. Visitar una dirección no cambia la preferencia.
   const idiomaPagina = idiomaValido(document.documentElement.lang) ? document.documentElement.lang : 'en';
   const lang = decidirLangEnPagina({ idiomaPagina, search: location.search, href: location.href });

@@ -123,7 +123,7 @@ test('361. archivo y ELEGIR_CASO', () => {
     assert.equal(transicion(e, { tipo: 'ELEGIR_CASO', reto: 'caja', n: 2 }), e, pantalla);
   }
   const inst = { ...conArchivo, pantalla: 'instrucciones' };
-  assert.equal(transicion(inst, { tipo: 'ELEGIR_CASO', reto: 'mensaje', n: 2 }), inst);
+  assert.equal(transicion(inst, { tipo: 'ELEGIR_CASO', reto: 'otro', n: 2 }), inst);
   const idioma = transicion(conArchivo, { tipo: 'CAMBIAR_IDIOMA', idioma: 'en' });
   assert.equal(idioma.archivo, true);
   assert.equal(idioma.n, 3);
@@ -267,7 +267,7 @@ test('364. con localStorage roto, el archivo va a sessionStorage', () => {
 // ---- 365. compartir ----
 test('365. urlDeCaso y plantillas de archivo', () => {
   assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'caja'), 'https://identifaiit.com/es/?reto=caja&caso=3');
-  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'mensaje'), 'https://identifaiit.com/es/');
+  assert.equal(urlDeCaso('https://identifaiit.com/es/', 3, 'mensaje'), 'https://identifaiit.com/es/?reto=mensaje&caso=3');
   assert.equal(urlDeCaso('https://identifaiit.com/es/', 3), 'https://identifaiit.com/es/');
   for (const n of [0, '1', null, 1.5, -2]) assert.equal(urlDeCaso('https://identifaiit.com/es/', n, 'imagenes'), 'https://identifaiit.com/es/');
 
