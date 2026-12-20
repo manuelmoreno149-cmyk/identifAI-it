@@ -12,7 +12,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { desofuscarFichaMensaje, desofuscarTextoMensaje, ofuscarTextoMensaje, textoMensajeValido } from '../js/mensaje.js';
+import { desofuscarFichaMensaje, desofuscarTextoMensaje, desofuscarTraduccionMensaje, ofuscarTextoMensaje, ofuscarFichaMensaje, ofuscarTraduccionMensaje, textoMensajeValido } from '../js/mensaje.js';
 import { proyectar, vistaInicial, aPantalla } from '../js/mapa.js';
 import { TEXTOS } from '../js/textos.js';
 
@@ -21,13 +21,15 @@ const DIA1 = path.join(RAIZ, 'capturas/mensajes/ejemplo/data/mensajes/1.json');
 const GRABAR = process.env.CAPTURAS !== '0';
 const DIR_INTERFAZ = path.join(RAIZ, 'capturas/mensajes/interfaz');
 const DIR_PNG = path.join(RAIZ, 'capturas/mensajes/png');
-const TAMANOS = [
+const TODOS_LOS_TAMANOS = [
   [360, 640],
   [390, 844],
   [640, 360],
   [1280, 720],
   [1920, 1080]
 ];
+// TAMANOS=390x844,640x360 limita los tamaños (por defecto, los cinco) [18c.13, 583].
+const TAMANOS = process.env.TAMANOS ? process.env.TAMANOS.split(',').map((x) => x.split('x').map(Number)) : TODOS_LOS_TAMANOS;
 const FECHA = '2026-12-21';
 
 // ---- Playwright (opcional) ----
@@ -410,7 +412,7 @@ test('prueba local: tarjeta activa, instrucciones, aviso y partida completa con 
       assert.equal(r.puntos.replace(/\D/g, ''), '1000');
       assert.equal(r.cuenta, g.dentro);
       assert.ok(r.zona.length > 0);
-      assert.equal(r.enlaces.length, 3 + 1, 'tres frases y una licencia');
+      assert.equal(r.enlaces.length, fichas[1].s.length + new Set(fichas[1].s.map((x) => x[2])).size, 'un enlace por frase y uno por licencia (el crédito agrupa por autor)');
       assert.ok(r.enlaces.every((e) => e.target === '_blank' && /noopener/.test(e.rel) && /noreferrer/.test(e.rel)));
       assert.ok(r.enlaces[0].href.startsWith('https://tatoeba.org/en/sentences/show/'));
       assert.ok(r.enlaces.at(-1).href.startsWith('https://creativecommons.org/licenses/by/2.0/fr/'));
@@ -485,7 +487,7 @@ test('prueba local: tarjeta activa, instrucciones, aviso y partida completa con 
       assert.equal(ficha.verdad, 'autentica');
       assert.equal(ficha.titulo, fichas[1].l[idioma]);
       assert.ok(ficha.respuesta.includes('°'));
-      assert.equal(ficha.enlaces, 4);
+      assert.equal(ficha.enlaces, fichas[1].s.length + new Set(fichas[1].s.map((x) => x[2])).size);
       await page.keyboard.press('Escape');
       await page.waitForSelector('#ficha:not([open])', { state: 'attached' });
       assert.equal(await page.evaluate(() => document.getElementById('ficha-mensaje-texto').textContent), '');
@@ -968,10 +970,10 @@ function textoDe(base, n = 250) {
 }
 const TEXTOS_EXTREMOS = () => [
   ['latino', textoDe('Wolkenkratzerstrassenbahnhaltestelle und die grosse Brücke über den Fluss ')],
+  ['latino-ancho', textoDe('Wolkenkratzerstrassenbahnhaltestelle mmmm WWWW ')],
   ['cjk', textoDe('漢字測試文本、日本語のテキストと한국어 문장 ')],
   ['arabe', textoDe('مرحبا بالعالم، هذه رسالة معترضة طويلة جدا ')],
-  ['devanagari', textoDe('नमस्ते दुनिया, यह एक लंबा संदेश है। ')],
-  ['latino-2', textoDe('Aliquam erat volutpat, sed do eiusmod tempor. ')]
+  ['devanagari', textoDe('नमस्ते दुनिया, यह एक लंबा संदेश है। ')]
 ];
 
 test('textos de 250 grafemas (latino, CJK, árabe, devanagari) a 360x640 y 640x360, e inventado con chincheta', { skip: saltar, timeout: 400000 }, async () => {
@@ -997,11 +999,13 @@ test('textos de 250 grafemas (latino, CJK, árabe, devanagari) a 360x640 y 640x3
             await listo(page);
             const m = await page.evaluate(() => {
               const e = document.getElementById('mensaje-texto');
-              return { txt: e.textContent, sh: e.scrollHeight, ch: e.clientHeight, sw: e.scrollWidth, cw: e.clientWidth };
+              const c = document.getElementById('mensaje-ficha-cuerpo');
+              return { txt: e.textContent, sh: c.scrollHeight, ch: c.clientHeight, sw: c.scrollWidth, cw: c.clientWidth, desborde: document.getElementById('pantalla-mensaje').dataset.desborde, tam: parseFloat(getComputedStyle(e).fontSize) };
             });
             assert.equal(m.txt, tx, `${etiqueta} ${nombre}: se pinta el texto entero`);
-            const reservaCjk = nombre === 'cjk' && ancho === 640; // reserva R13: puede deslizar por dentro de la ficha
-            if (!reservaCjk) assert.ok(m.sh <= m.ch + 1 && m.sw <= m.cw + 1, `${etiqueta} ${nombre}: el texto desborda su caja (${JSON.stringify(m)})`);
+            assert.ok(m.sh <= m.ch + 1 && m.sw <= m.cw + 1, `${etiqueta} ${nombre}: el texto desborda su caja (${JSON.stringify(m)})`);
+            assert.equal(m.desborde, 'no', `${etiqueta} ${nombre}: data-desborde`);
+            assert.ok(m.tam >= 10, `${etiqueta} ${nombre}: letra de ${m.tam} px`);
             sinDesbordes(await medidas(page), `${etiqueta} ${nombre}`);
             await foto(page, `texto-${nombre}`, { motor, ancho, alto, idioma });
             if (i === 0) {
@@ -1174,5 +1178,531 @@ test('553 medianoche: la partida del 22 a medias, al cargar el 23 (page.clock 23
     } finally {
       await ctx.close().catch(() => {});
     }
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Traducción en la revelación y ajuste de letra (18c, 18d; criterios 574 a 582 y 604 a 606). Solo Chromium.
+// ---------------------------------------------------------------------------------------------
+// Por defecto solo 390x844 y 640x360 (18c.13); con TAMANOS=… se usan los que se pidan (los grandes, para la traducción «debajo»).
+const TAMANOS_TRAD = process.env.TAMANOS ? TAMANOS : TAMANOS.filter(([w, h]) => (w === 390 && h === 844) || (w === 640 && h === 360));
+const esMovilOApaisado = (ancho, alto) => !(ancho >= 900 && alto >= 560);
+const trLote = hayLote ? [0, 1, 2, 3, 4].map((i) => desofuscarTraduccionMensaje(dia1.traducciones[i], dia1.clave, 1, i)) : [];
+const unir = (tr, idioma) => tr[idioma].map((e) => e[0]).join(' ');
+const entradaTr = (texto, id, autor, cc0 = 0, via = null) => [texto, id, autor, cc0, via];
+
+// Día fabricado: casos [{texto, fuente?, ficha, traduccion}] en las 5 posiciones; se sirve en lugar del 1.json del lote.
+function diaFabricado(casos) {
+  const dia = JSON.parse(fs.readFileSync(DIA1, 'utf8'));
+  casos.forEach((c, i) => {
+    dia.textos[i] = ofuscarTextoMensaje({ fuente: c.fuente ?? textos[i].fuente, texto: c.texto ?? textos[i].texto }, dia.clave, 1, i);
+    dia.fichas[i] = ofuscarFichaMensaje(c.ficha ?? fichas[i], dia.clave, 1, i);
+    dia.traducciones[i] = ofuscarTraduccionMensaje(c.traduccion ?? trLote[i], dia.clave, 1, i);
+  });
+  return dia;
+}
+
+async function paginaConDia(nav, { ancho, alto, idioma, dia = null, query = '' }) {
+  const ctx = await nav.newContext({ viewport: { width: ancho, height: alto }, acceptDownloads: true, locale: idioma === 'es' ? 'es-ES' : 'en-US' });
+  if (dia) {
+    await ctx.route(/\/capturas\/mensajes\/ejemplo\/data\/mensajes\/1\.json$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dia) }));
+  }
+  return pagina(nav, { ancho, alto, idioma, contexto: ctx, query });
+}
+
+// Lo que se ve de la ficha y su traducción.
+async function verFicha(page) {
+  return page.evaluate(() => {
+    const g = (id) => document.getElementById(id);
+    const vis = (el) => Boolean(el) && !el.hidden && el.getClientRects().length > 0 && el.getBoundingClientRect().height > 0;
+    const cs = (el) => getComputedStyle(el);
+    const s = g('pantalla-mensaje');
+    const c = g('mensaje-ficha-cuerpo');
+    const cr = c.getBoundingClientRect();
+    const dentro = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.top >= cr.top - 1 && r.bottom <= cr.bottom + 1 && r.left >= cr.left - 1 && r.right <= cr.right + 1;
+    };
+    const boton = g('mensaje-traduccion-boton');
+    const frase = g('mensaje-traduccion-frase');
+    const nula = g('mensaje-traduccion-nula');
+    const aviso = g('mensaje-traduccion-aviso');
+    const credTr = g('mensaje-traduccion-credito');
+    const credOr = g('mensaje-credito');
+    const enlaces = (el) => [...el.querySelectorAll('a')].map((a) => ({ href: a.href, texto: a.textContent, target: a.target, aria: a.getAttribute('aria-label') }));
+    const br = boton.getBoundingClientRect();
+    const sig = s.querySelector('[data-accion="siguiente"]');
+    const sel = s.querySelector('[data-accion="mensaje-confirmar"]');
+    const sell = g('mensaje-sello');
+    const alto = (el) => (vis(el) ? el.getBoundingClientRect().height : null);
+    return {
+      modo: s.dataset.traduccion,
+      compacta: s.dataset.compacta,
+      desborde: s.dataset.desborde,
+      cuerpo: { sh: c.scrollHeight, ch: c.clientHeight, sw: c.scrollWidth, cw: c.clientWidth },
+      pagina: { sh: document.scrollingElement.scrollHeight, ih: innerHeight, sw: document.scrollingElement.scrollWidth, iw: innerWidth },
+      texto: { visible: vis(g('mensaje-texto')), contenido: g('mensaje-texto').textContent, tam: parseFloat(cs(g('mensaje-texto')).fontSize), dentro: vis(g('mensaje-texto')) ? dentro(g('mensaje-texto')) : true },
+      boton: vis(boton)
+        ? { texto: g('mensaje-traduccion-boton-texto').textContent, exp: boton.getAttribute('aria-expanded'), alto: br.height, ancho: br.width, arriba: br.top, abajo: br.bottom, izq: br.left, der: br.right }
+        : null,
+      botonOculto: boton.hidden,
+      botonTextoOculto: g('mensaje-traduccion-boton-texto').textContent,
+      frase: { texto: frase.textContent, visible: vis(frase), italic: cs(frase).fontStyle, color: cs(frase).color, tam: parseFloat(cs(g('mensaje-traduccion-texto')).fontSize), dentro: vis(frase) ? dentro(g('mensaje-traduccion')) : true },
+      credTr: { texto: credTr.textContent, visible: vis(credTr), enlaces: enlaces(credTr), dentro: vis(credTr) ? dentro(credTr) : true },
+      credOr: {
+        visible: vis(credOr),
+        enlaces: enlaces(credOr),
+        dentro: (() => {
+          const r = credOr.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= innerHeight && r.width > 0;
+        })()
+      },
+      nula: { texto: nula.textContent, visible: vis(nula), italic: cs(nula).fontStyle, dentro: vis(nula) ? dentro(nula) : true },
+      aviso: { texto: aviso.textContent, hidden: aviso.hidden, visible: vis(aviso), italic: cs(aviso).fontStyle, color: cs(aviso).color, dentro: vis(aviso) ? dentro(aviso) : true },
+      altoSiguiente: alto(sig),
+      altoConfirmar: alto(sel),
+      altoSello: alto(sell),
+      anuncio: g('mensaje-anuncio').textContent
+    };
+  });
+}
+
+const luminancia = (rgb) => {
+  const [r, g, b] = rgb
+    .match(/\d+(\.\d+)?/g)
+    .map(Number)
+    .slice(0, 3)
+    .map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contraste = (a, b) => {
+  const [x, y] = [luminancia(a), luminancia(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const PAPEL = 'rgb(233, 220, 192)';
+
+// Comprobaciones comunes de composición (579): sin scroll, sin desborde, botones enteros y letra >= 10 px.
+function problemasDeComposicion(v, etiqueta) {
+  const p = [];
+  if (v.pagina.sh > v.pagina.ih) p.push(`${etiqueta}: la página desliza (${v.pagina.sh} > ${v.pagina.ih})`);
+  if (v.pagina.sw > v.pagina.iw) p.push(`${etiqueta}: la página desliza en horizontal`);
+  if (v.desborde !== 'no') p.push(`${etiqueta}: data-desborde=${v.desborde} (modo ${v.modo}, compacta ${v.compacta})`);
+  if (v.cuerpo.sh > v.cuerpo.ch + 1 || v.cuerpo.sw > v.cuerpo.cw + 1) p.push(`${etiqueta}: la caja de medida desborda ${JSON.stringify(v.cuerpo)}`);
+  if (v.texto.visible && v.texto.tam < 10) p.push(`${etiqueta}: texto a ${v.texto.tam} px`);
+  if (v.frase.visible && v.frase.tam < 10) p.push(`${etiqueta}: traducción a ${v.frase.tam} px`);
+  if (v.boton && (v.boton.alto < 43.5 || v.boton.abajo > v.pagina.ih + 0.5 || v.boton.arriba < -0.5)) p.push(`${etiqueta}: botón de traducción ${JSON.stringify(v.boton)}`);
+  for (const [n, alto] of [['siguiente', v.altoSiguiente], ['confirmar', v.altoConfirmar], ['sello', v.altoSello]]) {
+    if (alto !== null && alto < 43.5) p.push(`${etiqueta}: botón ${n} de ${alto} px`);
+  }
+  if (!v.texto.dentro || !v.frase.dentro || !v.credTr.dentro || !v.nula.dentro || !v.aviso.dentro) p.push(`${etiqueta}: algo se sale de la caja de medida`);
+  return p;
+}
+
+async function fotoTrad(page, estadoNombre, { ancho, alto, idioma }) {
+  await foto(page, `traduccion-${estadoNombre}`, { motor: 'chromium', ancho, alto, idioma });
+}
+
+test('574 a 578 y 582: traducción del lote (real, inventado, ausente), sin fugas antes de responder y sin rastro en el almacén', { skip: saltar, timeout: 300000 }, async () => {
+  if (!chromium) return;
+  const defectos = [];
+  for (const [ancho, alto] of TAMANOS_TRAD) {
+    for (const idioma of IDIOMAS) {
+      const etiqueta = `${ancho}x${alto} ${idioma}`;
+      const g = t(idioma).mensaje;
+      const page = await pagina(chromium, { ancho, alto, idioma });
+      try {
+        await abrirPartida(page);
+        // 574: en responder no hay nada de la traducción ni la frase fija en el DOM.
+        const claros = [unir(trLote[1], 'en'), unir(trLote[1], 'es'), t('en').mensaje.traduccion_inventado, t('es').mensaje.traduccion_inventado];
+        const sinFugas = async (nombre) => {
+          const html = await page.evaluate(() => document.documentElement.outerHTML);
+          for (const c of claros) assert.equal(html.includes(c.slice(0, 40)), false, `${etiqueta} ${nombre}: la traducción o la frase fija está en el DOM antes de responder`);
+          const v = await verFicha(page);
+          assert.equal(v.frase.texto, '', `${etiqueta} ${nombre}: frase vacía`);
+          assert.equal(v.credTr.texto, '');
+          assert.equal(v.nula.texto, '');
+          assert.equal(v.aviso.texto, '');
+          assert.equal(v.aviso.hidden, true);
+          assert.equal(v.botonOculto, true);
+          assert.equal(v.botonTextoOculto, '');
+          assert.equal(v.modo, 'no');
+          assert.equal(v.compacta, '0');
+          assert.equal(await page.evaluate(() => document.getElementById('mensaje-traduccion-boton').getAttribute('aria-expanded')), 'false');
+          defectos.push(...problemasDeComposicion(v, `${etiqueta} ${nombre} responder`));
+        };
+        await sinFugas('m1');
+        await fotoTrad(page, 'responder', { ancho, alto, idioma });
+        // 577: inventado con sello: frase fija exacta, cursiva, sin botón.
+        await page.click('#mensaje-sello');
+        await confirmar(page);
+        let v = await verFicha(page);
+        assert.equal(v.botonOculto, true, `${etiqueta}: el inventado no tiene botón`);
+        assert.equal(v.nula.texto, g.traduccion_inventado);
+        assert.equal(v.nula.visible, true);
+        assert.equal(v.nula.italic, 'italic');
+        defectos.push(...problemasDeComposicion(v, `${etiqueta} inventado`));
+        await fotoTrad(page, 'inventado', { ancho, alto, idioma });
+        await siguiente(page);
+        // 575: real con traducción (5 frases de un mismo autor).
+        await listo(page);
+        await sinFugas('m2');
+        await clavar(page, centro(1).lat, centro(1).lon);
+        await confirmar(page);
+        v = await verFicha(page);
+        assert.ok(v.boton, `${etiqueta}: botón visible`);
+        assert.equal(v.boton.texto, g.ver_traduccion);
+        assert.equal(v.boton.exp, 'false');
+        assert.equal(v.frase.visible, false);
+        assert.equal(v.aviso.visible, false);
+        defectos.push(...problemasDeComposicion(v, `${etiqueta} real sin traducir`));
+        await fotoTrad(page, 'real-boton', { ancho, alto, idioma });
+        await page.waitForTimeout(700); // que acabe el encuadre y su aviso de zoom
+        await page.click('#mensaje-traduccion-boton');
+        v = await verFicha(page);
+        const tr = trLote[1];
+        assert.equal(v.frase.texto, unir(tr, idioma), `${etiqueta}: la traducción del idioma de la interfaz`);
+        assert.equal(v.frase.italic, 'italic');
+        assert.equal(v.frase.color, 'rgb(74, 68, 54)');
+        assert.ok(contraste(v.frase.color, PAPEL) >= 4.5);
+        assert.equal(v.boton.exp, 'true');
+        assert.equal(v.anuncio, g.anuncio_traduccion);
+        if (esMovilOApaisado(ancho, alto)) assert.equal(v.modo, 'sustituye', `${etiqueta}: en móvil y apaisado siempre sustituye`);
+        else assert.ok(['debajo', 'sustituye'].includes(v.modo), `${etiqueta}: modo ${v.modo}`);
+        assert.equal(v.boton.texto, v.modo === 'debajo' ? g.ocultar_traduccion : g.ver_original);
+        assert.equal(v.texto.visible, v.modo === 'debajo', 'el original se oculta solo en sustituye');
+        const ids = tr[idioma].map((e) => e[1]);
+        assert.deepEqual(v.credTr.enlaces.filter((e) => e.href.includes('tatoeba.org')).map((e) => e.href.split('/').pop()).sort(), ids.map(String).sort());
+        assert.ok(v.credTr.texto.startsWith(g.traduccion_credito), v.credTr.texto);
+        assert.ok(v.credTr.enlaces.every((e) => e.target === '_blank' && e.aria?.includes('Tatoeba') || e.href.includes('creativecommons')));
+        assert.equal(v.credOr.visible, true, 'el crédito de la frase sigue visible');
+        assert.ok(v.credOr.dentro);
+        defectos.push(...problemasDeComposicion(v, `${etiqueta} traducción a la vista`));
+        await fotoTrad(page, 'real-traduccion', { ancho, alto, idioma });
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'mensaje-traduccion-boton', 'el foco se queda en el botón');
+        await page.click('#mensaje-traduccion-boton');
+        v = await verFicha(page);
+        assert.equal(v.boton.exp, 'false');
+        assert.equal(v.anuncio, g.anuncio_original);
+        assert.equal(v.texto.visible, true);
+        assert.equal(v.frase.visible, false);
+        assert.equal(v.modo, 'no');
+        // 582: tras ver traducciones, el almacén no tiene ningún texto de traducción ni verTraduccion.
+        const almacen = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+        assert.equal(almacen.includes('verTraduccion'), false);
+        for (const idm of IDIOMAS) assert.equal(almacen.includes(unir(tr, idm).slice(0, 30)), false, 'texto de traducción en localStorage');
+        // Recargar en la revelación: lleva al mensaje siguiente sin traducción a la vista.
+        await page.click('#mensaje-traduccion-boton');
+        await page.reload();
+        await page.waitForSelector('#pantalla-portada:not([hidden])');
+        await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
+        await listo(page);
+        v = await verFicha(page);
+        assert.equal(v.modo, 'no');
+        assert.equal(v.frase.texto, '');
+        assert.equal(await page.textContent('#mensaje-etiqueta'), g.etiqueta_texto.replace('{i}', '3'));
+        // 577: ausencia (más de 3 s fuera): revelación de un real con su botón.
+        await ocultar(page, 3400);
+        await esperarRevelacion(page);
+        v = await verFicha(page);
+        assert.ok(v.boton, `${etiqueta}: tras una ausencia, la revelación de un real conserva el botón`);
+        // 581: la casilla de un inventado del resultado muestra la frase fija.
+        for (let k = 0; k < 2; k++) {
+          await siguiente(page);
+          await listo(page);
+          await page.click('#mensaje-sello');
+          await confirmar(page);
+        }
+        await siguiente(page);
+        await page.waitForSelector('#pantalla-resultado:not([hidden])');
+        await page.click('#resultado-revision li:nth-child(1) button');
+        await page.waitForSelector('#ficha[open]');
+        await page.waitForFunction(() => document.getElementById('ficha-mensaje-texto').textContent.length > 10);
+        assert.equal(await page.textContent('#ficha-mensaje-traduccion-nula'), g.traduccion_inventado);
+        assert.equal(await page.evaluate(() => document.getElementById('ficha-mensaje-traduccion-boton').hidden), true);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#ficha:not([open])', { state: 'attached' });
+        await page.waitForTimeout(150);
+        assert.equal(await page.evaluate(() => document.getElementById('ficha-mensaje-traduccion-nula').textContent), '', 'al cerrar, vacía');
+        assert.deepEqual(page.errores, []);
+      } finally {
+        await page.ctx.close().catch(() => {});
+      }
+    }
+  }
+  assert.deepEqual(defectos, []);
+});
+
+test('576, 578, 604, 605 y 606: sin traducción, parcial, indirecta con tres autores, en la lengua de la interfaz y cinco frases', { skip: saltar, timeout: 400000 }, async () => {
+  if (!chromium) return;
+  const defectos = [];
+  const base = fichas[2]; // dos frases
+  const grande = fichas[3]; // cinco frases
+  const ficha = (b, extra) => ({ ...b, ...extra });
+  const tres = ficha(base, { s: [[101, 'ana_x', 0], [102, 'ben_y', 1], [103, 'ana_x', 0]] });
+  const cinco = ficha(grande, { s: [[201, 'cinco_autor_a', 0], [202, 'cinco_autor_a', 0], [203, 'cinco_autor_a', 0], [204, 'cinco_autor_a', 0], [205, 'cinco_autor_a', 0]] });
+  const eng = ficha(base, { i: 'eng' });
+  const trSin = { v: 1, en: null, es: null };
+  const trParcial = { v: 1, en: [entradaTr('The first half of the message.', 9001, 'au_en', 0), entradaTr('The second half of the message.', 9002, 'au_en', 0)], es: null };
+  const trEng = { v: 1, en: null, es: [entradaTr('La primera mitad del mensaje.', 9101, 'au_es', 1), entradaTr('La segunda mitad del mensaje.', 9102, 'au_es', 1)] };
+  const trIndirecta = {
+    v: 1,
+    en: [entradaTr('One of three phrases.', 9201, 'tr_uno', 0, ['spa', 77]), entradaTr('Two of three phrases.', 9202, 'tr_dos', 1), entradaTr('Three of three phrases.', 9203, 'tr_uno', 0)],
+    es: [entradaTr('Una de tres frases.', 9211, 'tr_uno', 0), entradaTr('Dos de tres frases.', 9212, 'tr_dos', 1, ['eng', 78]), entradaTr('Tres de tres frases.', 9213, 'tr_tres', 0)]
+  };
+  const cincoEntradas = (idioma) =>
+    [0, 1, 2, 3, 4].map((k) =>
+      entradaTr(
+        (idioma === 'en' ? 'English sentence number ' : 'Frase española número ') + k + ' ' + 'palabras de relleno para medir '.repeat(2).slice(0, 52),
+        9300 + k + (idioma === 'en' ? 0 : 10),
+        `autor_${k}_abcdefghi`,
+        0
+      )
+    );
+  const trCinco = { v: 1, en: cincoEntradas('en'), es: cincoEntradas('es') };
+  const casos = [
+    { ficha: eng, traduccion: trEng },
+    { ficha: base, traduccion: trSin },
+    { ficha: base, traduccion: trParcial },
+    { ficha: tres, traduccion: trIndirecta },
+    { ficha: cinco, traduccion: trCinco }
+  ];
+  const dia = diaFabricado(casos);
+  for (const [ancho, alto] of TAMANOS_TRAD) {
+    for (const idioma of IDIOMAS) {
+      const etiqueta = `${ancho}x${alto} ${idioma}`;
+      const g = t(idioma).mensaje;
+      const page = await paginaConDia(chromium, { ancho, alto, idioma, dia });
+      try {
+        await abrirPartida(page);
+        const jugar = async () => {
+          await listo(page);
+          await page.click('#mensaje-sello');
+          await confirmar(page);
+          await page.waitForTimeout(150);
+          return verFicha(page);
+        };
+        // 578: real con i = eng: en `en`, ni botón ni aviso; en `es`, botón.
+        let v = await jugar();
+        if (idioma === 'en') {
+          assert.equal(v.botonOculto, true, `${etiqueta}: 'propia' sin botón`);
+          assert.equal(v.aviso.visible, false, `${etiqueta}: 'propia' sin aviso`);
+          assert.equal(v.frase.visible, false);
+        } else {
+          assert.ok(v.boton, `${etiqueta}: en español, el real en inglés tiene botón`);
+          await page.click('#mensaje-traduccion-boton');
+          v = await verFicha(page);
+          assert.equal(v.frase.texto, unir(trEng, 'es'));
+          assert.ok(v.credTr.texto.includes('CC0 1.0'));
+          assert.ok(v.credTr.texto.includes('au_es'));
+        }
+        defectos.push(...problemasDeComposicion(v, `${etiqueta} i=eng`));
+        await fotoTrad(page, 'lengua-propia', { ancho, alto, idioma });
+        await siguiente(page);
+        // 604: real sin traducción: línea exacta, sin cursiva, >= 4,5:1, sin botón, sin crédito de traducción; el de la frase sí.
+        v = await jugar();
+        assert.equal(v.botonOculto, true);
+        assert.equal(v.aviso.texto, g.sin_traduccion);
+        assert.equal(v.aviso.texto, idioma === 'en' ? 'No translation available' : 'Sin traducción disponible');
+        assert.equal(v.aviso.visible, true);
+        assert.equal(v.aviso.hidden, false);
+        assert.notEqual(v.aviso.italic, 'italic');
+        assert.ok(contraste(v.aviso.color, PAPEL) >= 4.5, `${etiqueta}: contraste ${v.aviso.color}`);
+        assert.equal(v.credTr.visible, false);
+        assert.equal(v.credTr.texto, '');
+        assert.ok(v.credOr.enlaces.length > 0 && v.credOr.visible);
+        defectos.push(...problemasDeComposicion(v, `${etiqueta} sin traducción`));
+        await fotoTrad(page, 'sin-traduccion', { ancho, alto, idioma });
+        await siguiente(page);
+        // 605: parcial {en: lista, es: null}.
+        v = await jugar();
+        if (idioma === 'en') {
+          assert.ok(v.boton, `${etiqueta}: parcial, en inglés hay botón`);
+          await page.click('#mensaje-traduccion-boton');
+          v = await verFicha(page);
+          assert.equal(v.frase.texto, unir(trParcial, 'en'));
+          assert.equal(v.aviso.visible, false);
+        } else {
+          assert.equal(v.botonOculto, true, `${etiqueta}: parcial, en español sin botón`);
+          assert.equal(v.aviso.texto, 'Sin traducción disponible');
+        }
+        defectos.push(...problemasDeComposicion(v, `${etiqueta} parcial`));
+        await fotoTrad(page, 'parcial', { ancho, alto, idioma });
+        await siguiente(page);
+        // 576: tres frases con tres autores (uno repetido) e indirecta.
+        v = await jugar();
+        await page.click('#mensaje-traduccion-boton');
+        v = await verFicha(page);
+        const autores = idioma === 'en' ? ['tr_uno', 'tr_dos'] : ['tr_uno', 'tr_dos', 'tr_tres'];
+        for (const a of autores) assert.ok(v.credTr.texto.includes(a), `${etiqueta}: crédito con ${a}: ${v.credTr.texto}`);
+        assert.ok(v.credTr.texto.endsWith(g.traduccion_indirecta), `${etiqueta}: termina con el aviso de cadena (${v.credTr.texto})`);
+        if (idioma === 'en') assert.ok(v.credTr.texto.includes('tr_uno (1, 3)'), `${etiqueta}: autor repetido agrupado (${v.credTr.texto})`);
+        defectos.push(...problemasDeComposicion(v, `${etiqueta} tres frases indirecta`));
+        await fotoTrad(page, 'indirecta', { ancho, alto, idioma });
+        await siguiente(page);
+        // 606: cinco frases del mismo autor y traducción con cinco autores distintos.
+        v = await jugar();
+        assert.equal(v.credOr.enlaces.length, 5 + 1, `${etiqueta}: crédito original agrupado, 5 enlaces y licencia`);
+        const original = await page.evaluate(() => document.getElementById('mensaje-credito').textContent);
+        assert.ok(original.includes('cinco_autor_a (1, 2, 3, 4, 5)'), original);
+        await page.click('#mensaje-traduccion-boton');
+        v = await verFicha(page);
+        assert.equal(v.credTr.enlaces.filter((e) => e.href.includes('tatoeba.org')).length, 5);
+        assert.ok(v.credOr.visible && v.credOr.dentro, 'crédito original visible');
+        defectos.push(...problemasDeComposicion(v, `${etiqueta} cinco frases, cinco autores`));
+        await fotoTrad(page, 'cinco-frases', { ancho, alto, idioma });
+        await siguiente(page);
+        await page.waitForSelector('#pantalla-resultado:not([hidden])');
+        // 581: ficha del resultado.
+        const abrirCasilla = async (k) => {
+          await page.click(`#resultado-revision li:nth-child(${k}) button`);
+          await page.waitForSelector('#ficha[open]');
+          await page.waitForFunction(() => document.getElementById('ficha-mensaje-texto').textContent.length > 10);
+        };
+        const ficha1 = () =>
+          page.evaluate(() => {
+            const e = (id) => document.getElementById(id);
+            const vis = (id) => !e(id).hidden;
+            return {
+              boton: vis('ficha-mensaje-traduccion-boton'),
+              botonTexto: e('ficha-mensaje-traduccion-boton').textContent,
+              exp: e('ficha-mensaje-traduccion-boton').getAttribute('aria-expanded'),
+              cont: vis('ficha-mensaje-traduccion'),
+              frase: e('ficha-mensaje-traduccion-frase').textContent,
+              cred: e('ficha-mensaje-traduccion-credito').textContent,
+              nula: e('ficha-mensaje-traduccion-nula').textContent,
+              aviso: e('ficha-mensaje-traduccion-aviso').textContent,
+              avisoVisible: vis('ficha-mensaje-traduccion-aviso')
+            };
+          });
+        await abrirCasilla(4);
+        let f = await ficha1();
+        assert.equal(f.boton, true);
+        assert.equal(f.botonTexto, g.ver_traduccion);
+        assert.equal(f.cont, false);
+        await page.click('#ficha-mensaje-traduccion-boton');
+        f = await ficha1();
+        assert.equal(f.cont, true);
+        assert.equal(f.exp, 'true');
+        assert.equal(f.botonTexto, g.ocultar_traduccion);
+        assert.equal(f.frase, unir(trIndirecta, idioma));
+        assert.ok(f.cred.startsWith(g.traduccion_credito) && f.cred.endsWith(g.traduccion_indirecta), f.cred);
+        await foto(page, 'traduccion-ficha-resultado', { motor: 'chromium', ancho, alto, idioma });
+        assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight), `${etiqueta}: la ficha no desliza la página`);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#ficha:not([open])', { state: 'attached' });
+        await page.waitForTimeout(150); // el evento close llega justo después
+        f = await ficha1();
+        assert.deepEqual([f.boton, f.cont, f.frase, f.cred, f.nula, f.aviso], [false, false, '', '', '', ''], 'al cerrar, todo vacío y oculto');
+        await abrirCasilla(2);
+        f = await ficha1();
+        assert.equal(f.aviso, g.sin_traduccion);
+        assert.equal(f.avisoVisible, true);
+        assert.equal(f.boton, false);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#ficha:not([open])', { state: 'attached' });
+        assert.deepEqual(page.errores, []);
+      } finally {
+        await page.ctx.close().catch(() => {});
+      }
+    }
+  }
+  assert.deepEqual(defectos, []);
+});
+
+function cuatrocientosTr(idioma) {
+  const base = idioma === 'en' ? 'The quick brown fox jumps over the lazy dog while the morning light fills the quiet street, ' : 'El veloz zorro marrón salta sobre el perro perezoso mientras la luz de la mañana llena la calle tranquila, ';
+  return [0, 1, 2, 3, 4].map((k) => entradaTr(base.repeat(2).slice(0, 79).trim(), 9500 + k + (idioma === 'en' ? 0 : 10), ['aut_uno', 'aut_dos', 'aut_tres', 'aut_uno', 'aut_dos'][k], 0, k === 2 ? ['fra', 91] : null));
+}
+
+test('579 textos de 250 grafemas (el CJK, en el primer mensaje, con su aviso) con una traducción de 400 grafemas y 3 autores', { skip: saltar, timeout: 500000 }, async () => {
+  if (!chromium) return;
+  const defectos = [];
+  const extremos = TEXTOS_EXTREMOS().sort((a, b) => (a[0] === 'cjk' ? -1 : b[0] === 'cjk' ? 1 : 0));
+  const cuatrocientos = cuatrocientosTr;
+  const tr = { v: 1, en: cuatrocientos('en'), es: cuatrocientos('es') };
+  const lista = [fichas[1], fichas[3], fichas[1], fichas[3], fichas[1]]; // reales de cinco frases
+  const casos = extremos.map(([, texto], i) => ({ texto, ficha: lista[i], traduccion: tr }));
+  const dia = diaFabricado(casos);
+  for (const [ancho, alto] of TAMANOS_TRAD) {
+    for (const idioma of IDIOMAS) {
+      const page = await paginaConDia(chromium, { ancho, alto, idioma, dia });
+      try {
+        await abrirPartida(page);
+        for (let i = 0; i < 5; i++) {
+          const [nombre] = extremos[i];
+          const etiqueta = `${ancho}x${alto} ${idioma} ${nombre}`;
+          await listo(page);
+          let v = await verFicha(page);
+          assert.equal(v.texto.contenido, extremos[i][1], `${etiqueta}: texto entero`);
+          defectos.push(...problemasDeComposicion(v, `${etiqueta} responder`));
+          await fotoTrad(page, `texto-${nombre}`, { ancho, alto, idioma });
+          await page.click('#mensaje-sello');
+          await confirmar(page);
+          await page.waitForTimeout(150);
+          v = await verFicha(page);
+          defectos.push(...problemasDeComposicion(v, `${etiqueta} revelación`));
+          await page.click('#mensaje-traduccion-boton');
+          v = await verFicha(page);
+          assert.ok(v.frase.texto.length > 300);
+          defectos.push(...problemasDeComposicion(v, `${etiqueta} con traducción (modo ${v.modo}, compacta ${v.compacta}, letra ${v.frase.tam})`));
+          await fotoTrad(page, `con-traduccion-${nombre}`, { ancho, alto, idioma });
+          await siguiente(page);
+        }
+        await page.waitForSelector('#pantalla-resultado:not([hidden])');
+        assert.deepEqual(page.errores, []);
+      } finally {
+        await page.ctx.close().catch(() => {});
+      }
+    }
+  }
+  assert.deepEqual(defectos, []);
+});
+
+test('580 reajuste: girar de 390x844 a 640x360 y volver deja el texto y la traducción enteros, sin recargar', { skip: saltar, timeout: 200000 }, async () => {
+  if (!chromium) return;
+  const extremos = TEXTOS_EXTREMOS();
+  // Traducción corta: este criterio prueba el reajuste, no la capacidad de la ficha (de eso se ocupa el 579).
+  const corta = (idioma) => [0, 1, 2, 3, 4].map((k) => entradaTr(idioma === 'en' ? `Short phrase number ${k}.` : `Frase corta número ${k}.`, 9600 + k + (idioma === 'en' ? 0 : 10), 'aut_uno', 0));
+  const tr = { v: 1, en: corta('en'), es: corta('es') };
+  const cjk = extremos.findIndex(([n]) => n === 'cjk');
+  const diaCjk = diaFabricado(Array.from({ length: 5 }, () => ({ texto: extremos[cjk][1], fuente: textos[2].fuente, ficha: fichas[1], traduccion: tr })));
+  const page = await paginaConDia(chromium, { ancho: 390, alto: 844, idioma: 'en', dia: diaCjk });
+  try {
+    await abrirPartida(page);
+    await page.click('#mensaje-sello');
+    await confirmar(page);
+    await siguiente(page);
+    await listo(page);
+    const entero = async (nombre) => {
+      const v = await verFicha(page);
+      const pr = problemasDeComposicion(v, nombre);
+      if (pr.length && process.env.DEPURAR) console.log('# DEP', nombre, JSON.stringify(await page.evaluate(() => { const t = document.getElementById('mensaje-texto'); const c = document.getElementById('mensaje-ficha-cuerpo'); const cs = getComputedStyle(t); return { inline: t.getAttribute('style'), fs: cs.fontSize, lh: cs.lineHeight, max: cs.getPropertyValue('--letra-max'), min: cs.getPropertyValue('--letra-min'), rec: cs.getPropertyValue('--recorte'), iw: innerWidth, ih: innerHeight, c: [c.clientWidth, c.clientHeight, c.scrollHeight], fase: document.getElementById('pantalla-mensaje').dataset.fase }; })));
+      assert.deepEqual(pr, [], nombre);
+      return v;
+    };
+    await entero('cjk 390x844');
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.waitForTimeout(400);
+    await entero('cjk tras girar a 640x360');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    await entero('cjk de vuelta a 390x844');
+    await page.click('#mensaje-sello');
+    await confirmar(page);
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.waitForTimeout(400);
+    await page.click('#mensaje-traduccion-boton');
+    await page.waitForTimeout(200);
+    await entero('traducción a 640x360');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    const v = await entero('traducción tras volver a 390x844');
+    assert.equal(v.frase.visible, true, 'la traducción sigue a la vista');
+    assert.deepEqual(page.errores, []);
+  } finally {
+    await page.ctx.close().catch(() => {});
   }
 });
