@@ -939,7 +939,7 @@ test('469 JSON-LD WebSite del juego y de la raíz con description; títulos y de
   assert.equal(ld('index.html').description, TEXTOS.en.seo.descripcion_raiz);
   for (const idioma of IDIOMAS) {
     const T = TEXTOS[idioma];
-    assert.equal(ld(`${idioma}/index.html`).description, T.seo.descripcion_juego);
+    assert.equal(ld(`${idioma}/index.html`).description, T.seo.descripcion_juego_mensaje);
     assert.equal(ld(`${idioma}/index.html`)['@type'], 'WebSite');
     const p = html(mapa, `${ruta(idioma, 'archivo_dia', 1)}index.html`);
     const desc = T.seo.descripcion_dia.replace('{n}', '1').replace('{tema}', temaDe(1)[idioma]);

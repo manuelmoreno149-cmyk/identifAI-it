@@ -24,13 +24,13 @@ test('514 FUENTES_MENSAJES tiene las 6 fuentes con licencia, URL y atribución',
   assert.deepEqual(TIPOGRAFIA_MENSAJES, { familia: 'Noto', licencia: 'SIL Open Font License 1.1', archivo: 'fonts/OFL-noto.txt' });
 });
 
-test('514 la página de créditos generada no cambia en la fase 1', () => {
+test('514 sin lanzamiento la página de créditos no lleva Mensaje interceptado; la publicada (ya lanzado) sí', () => {
   assert.deepEqual(TIPOGRAFIAS.map((t) => t.familia), ['Oswald', 'Special Elite']);
   for (const idioma of ['en', 'es']) {
-    const html = creditosParaBanco({ version: 3, imagenes: [] }, idioma);
+    const html = creditosParaBanco({ version: 3, imagenes: [] }, idioma, undefined, undefined, false);
     for (const s of ['Noto', 'OHCHR', 'CLDR', 'Glottolog', 'Natural Earth']) assert.ok(!html.includes(s), `${idioma}: ${s}`);
     const publicada = fs.readFileSync(path.join(import.meta.dirname, '..', ARCHIVOS_CREDITOS[idioma]), 'utf8');
-    assert.ok(!/Noto|OHCHR|Glottolog|Natural Earth/.test(publicada), idioma);
+    assert.ok(/Noto/.test(publicada) && /Glottolog/.test(publicada) && /Natural Earth/.test(publicada) && /Tatoeba/.test(publicada) && !/OHCHR/.test(publicada), idioma);
   }
 });
 
@@ -38,8 +38,7 @@ test('539 créditos: sin lanzamiento la página no cambia; con él, sección de 
   const banco = { version: 3, imagenes: [{ fuente: 'Fuente A', licencia: 'CC0' }] };
   for (const idioma of ['en', 'es']) {
     const sin = creditosParaBanco(banco, idioma, undefined, undefined, false);
-    const porDefecto = creditosParaBanco(banco, idioma);
-    assert.equal(sin, porDefecto, 'el repositorio no tiene lanzamiento de mensaje');
+    assert.equal(creditosParaBanco(banco, idioma), creditosParaBanco(banco, idioma, undefined, undefined, true), 'el repositorio ya tiene lanzamiento de mensaje');
     assert.ok(!/creditos-mensajes|Tatoeba|Noto|OHCHR/.test(sin));
 
     const con = creditosParaBanco(banco, idioma, undefined, undefined, true);

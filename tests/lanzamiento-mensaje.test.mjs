@@ -11,11 +11,12 @@ import { TEXTOS } from '../js/textos.js';
 const REPO = path.resolve(import.meta.dirname, '..');
 const ENTRADAS = leerEntradas(REPO);
 const AHORA = Date.parse('2026-12-20T12:00:00Z');
-const FICTICIA = '2099-01-10';
 
 const generar = (lanzamientos) => generarSitio({ entradas: ENTRADAS, ahoraMs: AHORA, limiteN: 3, lanzamientos });
-const sin = generar({ ...LANZAMIENTOS });
-const con = generar({ ...LANZAMIENTOS, mensaje: FICTICIA });
+// «con» es el lanzamiento real del repositorio; «sin» lo simula en memoria sin la entrada mensaje (detector y pruebas de no publicar nada sin fecha).
+const { mensaje: _m, ...SIN_MENSAJE } = LANZAMIENTOS;
+const sin = generar(SIN_MENSAJE);
+const con = generar({ ...LANZAMIENTOS });
 
 // Texto visible aproximado: sin scripts ni estilos; el sello inerte de la tarjeta (lo muestra el CSS solo hasta el día 1) no cuenta.
 const visible = (h) =>
@@ -36,13 +37,12 @@ const CUENTAS_VIEJAS = [
 ];
 const ANUNCIOS_PROXIMOS = [/coming soon/i, /próximamente/i, /llegará pronto/i, /será pronto/i];
 
-test('lanzamiento ficticio: el sitio gana Mensaje interceptado sin cambiar la lista de páginas', () => {
-  assert.equal(LANZAMIENTOS.mensaje, undefined, 'este test supone que el repositorio aún no tiene fecha de Mensaje interceptado');
+test('lanzamiento real: el sitio gana Mensaje interceptado sin cambiar la lista de páginas', () => {
+  assert.ok(LANZAMIENTOS.mensaje, 'el repositorio ya tiene fecha de Mensaje interceptado');
   assert.deepEqual([...con.keys()], [...sin.keys()]);
-  assert.equal(con.get('sitemap.xml'), sin.get('sitemap.xml'), 'el sitemap no cambia en la fase 2');
 });
 
-test('lanzamiento ficticio: no queda «tres/three challenges» ni anuncio de «próximamente» en ninguna página', () => {
+test('lanzamiento real: no queda «tres/three challenges» ni anuncio de «próximamente» en ninguna página', () => {
   const fallos = [];
   for (const [r, texto] of con) {
     if (!/\.html$/.test(r)) continue;
@@ -57,7 +57,7 @@ test('lanzamiento ficticio: no queda «tres/three challenges» ni anuncio de «p
   assert.deepEqual(fallos, []);
 });
 
-test('lanzamiento ficticio: la tarjeta de la portada sale activa y las descripciones dicen cuatro', () => {
+test('lanzamiento real: la tarjeta de la portada sale activa y las descripciones dicen cuatro', () => {
   for (const idioma of ['en', 'es']) {
     const r = `${idioma}/index.html`;
     assert.match(sin.get(r), /data-reto-boton="mensaje" aria-disabled="true" data-proxima="si"/);
@@ -70,7 +70,7 @@ test('lanzamiento ficticio: la tarjeta de la portada sale activa y las descripci
   assert.ok(!sin.get('index.html').includes('lema_mensaje') && sin.get('index.html').includes(TEXTOS.en.raiz.lema));
 });
 
-test('lanzamiento ficticio: sobre, preguntas y cómo jugar hablan del cuarto reto; créditos con las seis fuentes', () => {
+test('lanzamiento real: sobre, preguntas y cómo jugar hablan del cuarto reto; créditos con las seis fuentes', () => {
   for (const [idioma, claves] of [['en', ['sobre', 'preguntas', 'como_jugar']], ['es', ['sobre', 'preguntas', 'como_jugar']]]) {
     for (const clave of claves) {
       const r = Object.keys(Object.fromEntries(con)).find((k) => k.startsWith(`${idioma}/`) && k.includes(clave === 'sobre' ? (idioma === 'en' ? 'about' : 'sobre-el-juego') : clave === 'preguntas' ? (idioma === 'en' ? 'faq' : 'preguntas-frecuentes') : idioma === 'en' ? 'how-to-play' : 'como-jugar'));
@@ -105,7 +105,7 @@ test('el detector funciona: sin lanzamiento sí encuentra «tres/three challenge
   assert.ok(ANUNCIOS_PROXIMOS.some((re) => re.test(visible(sin.get('en/how-to-play/index.html')))));
 });
 
-test('lanzamiento ficticio: el juego solo cambia en lo previsto (descripciones y tarjeta), no en los textos propios del reto', () => {
+test('lanzamiento real: el juego solo cambia en lo previsto (descripciones y tarjeta), no en los textos propios del reto', () => {
   for (const idioma of ['en', 'es']) {
     const r = `${idioma}/index.html`;
     const quitar = (h) =>

@@ -58,8 +58,9 @@ test('80 determinista, LF y un salto final', () => {
   assert.ok(!a.includes('\r'));
 });
 
+// Estos tests miden las secciones fijas sin Mensaje interceptado: se pasa hayLanzamiento=false (sin fecha en el repositorio).
 test('203 sección fija de afirmaciones, sin medios ni fuentes', () => {
-  const html = creditosParaBanco(banco);
+  const html = creditosParaBanco(banco, "en", undefined, undefined, false);
   assert.ok(html.includes(
     `  <section id="creditos-afirmaciones">\n    <h2>${T.creditos.afirmaciones}</h2>\n    <p>${T.creditos.afirmaciones_texto}</p>\n  </section>\n  </div>\n</main>`
   ));
@@ -67,12 +68,12 @@ test('203 sección fija de afirmaciones, sin medios ni fuentes', () => {
   assert.ok(html.includes(`<p>${T.creditos.intro}</p>`));
   for (const id of ['creditos-noticias', 'creditos-medios', 'creditos-ficcion']) assert.ok(!html.includes(id), id);
   // La sección es la misma con banco vacío o lleno y no depende de data/facts/.
-  const vacio = creditosParaBanco({ version: 2, imagenes: [] });
+  const vacio = creditosParaBanco({ version: 2, imagenes: [] }, "en", undefined, undefined, false);
   assert.ok(vacio.includes('id="creditos-afirmaciones"'));
 });
 
 test('81 ids sin palabras prohibidas', () => {
-  const html = creditosParaBanco(banco);
+  const html = creditosParaBanco(banco, "en", undefined, undefined, false);
   for (const id of ['contenido', 'creditos-tipografias', 'creditos-imagenes', 'creditos-lista']) {
     assert.ok(html.includes(`id="${id}"`), id);
     assert.equal(contienePalabraProhibida(id), null);
@@ -82,9 +83,9 @@ test('81 ids sin palabras prohibidas', () => {
 
 test('288 dos páginas: lang, textos de su idioma, enlace a la otra y mismas fuentes sin traducir', () => {
   assert.deepEqual(ARCHIVOS_CREDITOS, { en: 'en/credits/index.html', es: 'es/creditos/index.html' });
-  const en = creditosParaBanco(banco, 'en');
-  const es = creditosParaBanco(banco, 'es');
-  assert.equal(en, creditosParaBanco(banco), 'el inglés es el idioma por defecto');
+  const en = creditosParaBanco(banco, 'en', undefined, undefined, false);
+  const es = creditosParaBanco(banco, 'es', undefined, undefined, false);
+  assert.equal(en, creditosParaBanco(banco, "en", undefined, undefined, false), 'el inglés es el idioma por defecto');
   assert.ok(en.startsWith('<!doctype html>\n<html lang="en">'));
   assert.ok(es.startsWith('<!doctype html>\n<html lang="es">'));
   for (const [html, t, otro] of [[en, T, ['../../es/creditos/', 'es', 'Español']], [es, TES, ['../../en/credits/', 'en', 'English']]]) {
@@ -100,7 +101,7 @@ test('288 dos páginas: lang, textos de su idioma, enlace a la otra y mismas fue
   }
   assert.notEqual(en, es);
   assert.throws(() => generarCreditosHtml({ idioma: 'fr', parejas: [] }), TypeError);
-  assert.equal(creditosParaBanco(banco, 'es'), creditosParaBanco(banco, 'es'), 'determinista');
+  assert.equal(creditosParaBanco(banco, 'es', undefined, undefined, false), creditosParaBanco(banco, 'es', undefined, undefined, false), 'determinista');
   for (const html of [en, es]) {
     assert.ok(!html.includes('k3x9q2m7ab'));
     for (const id of ['contenido', 'creditos-tipografias', 'creditos-imagenes', 'creditos-lista', 'creditos-afirmaciones']) {

@@ -111,11 +111,11 @@ async function proyecto(fn, o = {}) {
     escribe('js/raiz.js', '');
     escribe('fonts/OFL-oswald.txt', 'licencia');
     escribe('fonts/LICENSE-special-elite.txt', 'licencia');
-    for (const idioma of IDIOMAS) escribe(ARCHIVOS_CREDITOS[idioma], creditosParaBanco(o.banco ?? { version: 3, imagenes: [] }, idioma, undefined, { editor: o.editor ?? null, anunciosActivos: false, publicable: false }));
+    for (const idioma of IDIOMAS) escribe(ARCHIVOS_CREDITOS[idioma], creditosParaBanco(o.banco ?? { version: 3, imagenes: [] }, idioma, undefined, { editor: o.editor ?? null, anunciosActivos: false, publicable: false }, false));
     if (o.banco) escribe('herramientas/banco.json', json(o.banco));
     // Páginas generadas como las dejaría npm run paginas; con datos rotos no se pueden generar y el test lo provoca a propósito.
     try {
-      for (const [r, contenido] of generarSitio({ entradas: leerEntradas(raiz), ahoraMs: o.ahoraMs ?? AHORA })) escribe(r, contenido);
+      for (const [r, contenido] of generarSitio({ entradas: leerEntradas(raiz), ahoraMs: o.ahoraMs ?? AHORA, lanzamientos: {} })) escribe(r, contenido);
     } catch {
       /* sin páginas */
     }
@@ -124,7 +124,7 @@ async function proyecto(fn, o = {}) {
       raiz,
       ruta,
       escribe,
-      ejecutar: (extra = {}) => validar({ raiz, hoyISO: o.hoyISO ?? HOY, ahoraMs: o.ahoraMs ?? AHORA, git: false, comprobarLanzamientos: false, ...extra })
+      ejecutar: (extra = {}) => validar({ raiz, hoyISO: o.hoyISO ?? HOY, ahoraMs: o.ahoraMs ?? AHORA, git: false, comprobarLanzamientos: false, lanzamientoMensaje: null, ...extra })
     });
   } finally {
     fs.rmSync(raiz, { recursive: true, force: true });

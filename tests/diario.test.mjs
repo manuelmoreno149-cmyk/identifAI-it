@@ -983,15 +983,16 @@ test('478 numeración por reto', () => {
   assert.equal(D.numeroDeReto('caja', '2026-12-19'), 8);
   assert.equal(D.numeroDeReto('imagenes', '2026-12-12'), 42);
   assert.equal(D.numeroDeReto('afirmaciones', '2026-11-01'), 1);
-  assert.equal(D.numeroDeReto('mensaje', '2026-12-12'), null);
+  assert.equal(D.numeroDeReto('mensaje', '2026-12-20'), null);
+  assert.equal(D.numeroDeReto('mensaje', '2026-12-21'), 1);
   assert.equal(D.numeroDeReto('caja', 'basura'), null);
   assert.equal(D.fechaDeReto('caja', 1), '2026-12-12');
   assert.equal(D.fechaDeReto('imagenes', 1), '2026-11-01');
-  assert.equal(D.fechaDeReto('mensaje', 1), null);
+  assert.equal(D.fechaDeReto('mensaje', 1), '2026-12-21');
   assert.equal(D.mesDeReto('caja', 20), '2026-12');
   assert.equal(D.mesDeReto('caja', 21), '2027-01');
   assert.equal(D.mesDeReto('caja', 0), null);
-  assert.equal(D.serieDeReto('mensaje'), null);
+  assert.equal(D.serieDeReto('mensaje'), 'mensajes');
   assert.equal(D.serieDeReto('caja'), 'caja');
   assert.equal(D.serieDeReto('imagenes'), D.serieDeReto('afirmaciones'));
   assert.equal(D.lanzamientoDeReto('caja'), '2026-12-12');
@@ -1067,6 +1068,6 @@ test('528 formatearMiles, formatearCoordenada, listaDeMensajes y pedido de mensa
   for (const malo of [{ nHoy: null, lanzamiento: '2026-12-21' }, { nHoy: 0, lanzamiento: '2026-12-21' }, { nHoy: 2, lanzamiento: null }, { nHoy: 2, lanzamiento: 'x' }, undefined]) {
     assert.deepEqual(D2.listaDeMensajes(malo), []);
   }
-  assert.equal(Object.hasOwn(D2.LANZAMIENTOS, 'mensaje'), false);
-  assert.equal(Object.hasOwn(D2.SERIES, 'mensaje'), false);
+  assert.equal(D2.LANZAMIENTOS.mensaje, '2026-12-21');
+  assert.equal(D2.SERIES.mensaje, 'mensajes');
 });
