@@ -147,6 +147,12 @@ import {
   rutaFuenteMensaje,
   desofuscarTextoMensaje,
   desofuscarFichaMensaje,
+  traduccionDe,
+  estadoTraduccion,
+  textoTraduccion,
+  creditoTraduccion,
+  agruparCredito,
+  ajustarLetra,
   URL_TATOEBA_FRASE,
   URL_CC_BY_2_FR,
   URL_CC0
@@ -2240,7 +2246,7 @@ async function cargarMensajeCaso(n) {
       if (prueba) console.info(`Prueba de Mensaje interceptado: falta ${prueba.carpeta}data/mensajes/${n}.json; ejecuta npm run mensajes -- --ejemplo.`);
       return null;
     }
-    return { n, fecha: fechaDelDia(lanzamientoMensaje, n), clave: dia.clave, textos: dia.textos, fichas: dia.fichas };
+    return { n, fecha: fechaDelDia(lanzamientoMensaje, n), clave: dia.clave, textos: dia.textos, fichas: dia.fichas, traducciones: dia.traducciones };
   } catch (e) {
     console.error(e);
     return null;
@@ -2326,26 +2332,125 @@ async function cargarCaraMensaje(id, vigente) {
   }
 }
 
-// Tamaño mínimo del texto según la composición [18.6.6]; el inicial lo da el CSS.
-function ajustarTextoMensaje(el) {
-  if (!el) return;
-  el.style.removeProperty('font-size');
-  el.style.removeProperty('line-height');
-  if (el.clientHeight === 0 && el.scrollHeight === 0) return;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const minimo = w >= 900 && h >= 560 ? 18 : h < 560 && w > h ? 11 : 13;
-  let tam = parseFloat(getComputedStyle(el).fontSize);
-  const cabe = () => el.scrollHeight <= el.clientHeight + 1;
-  while (!cabe() && tam > minimo) {
-    tam -= 1;
-    el.style.fontSize = `${tam}px`;
+// ---- Ajuste de la letra de la ficha (18c.6): texto y traducción dentro de #mensaje-ficha-cuerpo, sin desplazar ----
+let ajustando = false;
+let ajusteProgramado = false;
+let ultimaCajaFicha = '';
+
+function valorCss(el, nombre, porDefecto) {
+  const n = parseFloat(getComputedStyle(el).getPropertyValue(nombre));
+  return Number.isFinite(n) ? n : porDefecto;
+}
+
+function ajustarFichaMensaje() {
+  if (ajustando || estado.pantalla !== 'mensaje' || !estado.mensaje) return;
+  const e = estado;
+  const m = e.mensaje;
+  const rev = m.fase === 'revelacion';
+  const seccion = $('pantalla-mensaje');
+  const cuerpo = $('mensaje-ficha-cuerpo');
+  const texto = $('mensaje-texto');
+  const tr = $('mensaje-traduccion-texto');
+  if (!rev && !textoMensajeListo) return;
+  if (cuerpo.clientHeight === 0 && cuerpo.scrollHeight === 0) return;
+  ajustando = true;
+  try {
+    for (const el of [texto, tr]) {
+      el.style.removeProperty('font-size');
+      el.style.removeProperty('line-height');
+    }
+    seccion.dataset.traduccion = 'no';
+    seccion.dataset.compacta = '0';
+    seccion.dataset.desborde = 'no';
+    const poner2 = (el, tam, il) => {
+      el.style.fontSize = `${tam}px`;
+      el.style.lineHeight = String(il);
+    };
+    const cabe = () => cuerpo.scrollHeight <= cuerpo.clientHeight + 1 && cuerpo.scrollWidth <= cuerpo.clientWidth + 1;
+    const estadoTr = rev ? estadoTraduccion(m.ficha, m.traduccion, e.idioma) : 'nada';
+    const vista = estadoTr === 'boton' && m.verTraduccion === true;
+    const maxT = valorCss(texto, '--letra-max', 17);
+    const minT = valorCss(texto, '--letra-min', 13);
+    const recorte = valorCss(texto, '--recorte', 0);
+    let modo = 'no';
+    let compacta = 0;
+    let desborde = false;
+    if (!vista) {
+      if (rev && recorte > 0) {
+        // Móvil y apaisado bajo: la revelación recorta el texto a unas líneas, a la letra mínima.
+        texto.style.fontSize = `${minT}px`;
+      } else {
+        const r = ajustarLetra((tam, il) => (poner2(texto, tam, il), cabe()), { max: maxT, min: minT });
+        poner2(texto, r.tamano, r.interlineado);
+        desborde = !r.cabe;
+      }
+    } else {
+      let hecho = false;
+      if (valorCss(seccion, '--traduccion-debajo', 0) === 1) {
+        seccion.dataset.traduccion = 'debajo';
+        const tamTr = (tam) => Math.max(10, Math.round(0.85 * tam * 2) / 2);
+        const r = ajustarLetra((tam, il) => (poner2(texto, tam, il), poner2(tr, tamTr(tam), il), cabe()), { max: maxT, min: minT, suelo: minT, interlineados: [1.5, 1.4] });
+        if (r.cabe) {
+          poner2(texto, r.tamano, r.interlineado);
+          poner2(tr, tamTr(r.tamano), r.interlineado);
+          modo = 'debajo';
+          hecho = true;
+        }
+      }
+      if (!hecho) {
+        texto.style.removeProperty('font-size');
+        texto.style.removeProperty('line-height');
+        modo = 'sustituye';
+        seccion.dataset.traduccion = 'sustituye';
+        const maxR = valorCss(tr, '--letra-max', 16);
+        const minR = valorCss(tr, '--letra-min', 12);
+        let r = null;
+        for (const nivel of [0, 1, 2]) {
+          compacta = nivel;
+          seccion.dataset.compacta = String(nivel);
+          r = ajustarLetra((tam, il) => (poner2(tr, tam, il), cabe()), { max: maxR, min: minR });
+          if (r.cabe) break;
+        }
+        poner2(tr, r.tamano, r.interlineado);
+        desborde = !r.cabe;
+      }
+    }
+    seccion.dataset.traduccion = modo;
+    seccion.dataset.compacta = String(compacta);
+    seccion.dataset.desborde = desborde ? 'si' : 'no';
+    pintarTextoBotonTraduccion(modo);
+    ultimaCajaFicha = `${cuerpo.clientWidth}x${cuerpo.clientHeight}`;
+  } finally {
+    ajustando = false;
   }
-  let interlineado = 1.5;
-  while (!cabe() && interlineado > 1.35) {
-    interlineado = Math.round((interlineado - 0.05) * 100) / 100;
-    el.style.lineHeight = String(interlineado);
-  }
+}
+
+// Texto del botón según el modo: ver / ocultar (debajo) / ver original (en su lugar).
+function pintarTextoBotonTraduccion(modo) {
+  const m = estado.mensaje;
+  if (!m || m.fase !== 'revelacion') return;
+  const g = t().mensaje;
+  const vista = m.verTraduccion === true;
+  poner('mensaje-traduccion-boton-texto', !vista ? g.ver_traduccion : modo === 'sustituye' ? g.ver_original : g.ocultar_traduccion);
+}
+
+// Reajuste agrupado en un fotograma.
+function programarAjusteFicha() {
+  if (ajusteProgramado) return;
+  ajusteProgramado = true;
+  requestAnimationFrame(() => {
+    ajusteProgramado = false;
+    ajustarFichaMensaje();
+  });
+}
+
+if (typeof ResizeObserver === 'function') {
+  const observadorFicha = new ResizeObserver(() => {
+    const cuerpo = $('mensaje-ficha-cuerpo');
+    if (!cuerpo || `${cuerpo.clientWidth}x${cuerpo.clientHeight}` === ultimaCajaFicha) return;
+    programarAjusteFicha();
+  });
+  observadorFicha.observe($('mensaje-ficha-cuerpo'));
 }
 
 function anunciarMensaje(texto) {
@@ -2381,8 +2486,8 @@ async function presentarMensaje() {
   if (texto) await cargarCaraMensaje(texto.fuente, sigue);
   if (!sigue()) return;
   el.textContent = texto ? texto.texto : t().mensaje.no_disponible;
-  ajustarTextoMensaje(el);
   textoMensajeListo = true;
+  ajustarFichaMensaje();
   $('pantalla-mensaje').dataset.cargando = 'no';
   $('mensaje-cargando').hidden = true;
   await esperarPintado();
@@ -2410,6 +2515,7 @@ async function presentarTextoRevelacion() {
   if (!sigue()) return;
   el.textContent = texto.texto;
   textoMensajeListo = true;
+  ajustarFichaMensaje();
 }
 
 // ---- Nombres, zonas y crédito de una revelación ----
@@ -2474,27 +2580,63 @@ function enlaceExterno(href, texto, etiqueta) {
   return a;
 }
 
-// Crédito de Tatoeba y licencia, con nodos (los autores son datos) [18.10.1]. Solo reales con ficha v2.
-function pintarCredito(el, ficha) {
-  el.replaceChildren();
-  if (ficha.t !== 0 || ficha.v !== 2 || !Array.isArray(ficha.s) || ficha.s.length === 0) return;
+// Crédito con nodos (los autores son datos) [18.10.1, 18d.6]: etiqueta · autores (una frase: el autor es el enlace; varias:
+// el autor como texto y un enlace numerado por frase) · licencia [· aviso de cadena].
+function nodosCredito(etiqueta, frases, claveAria, { cc0, by, indirecta = false }) {
   const g = t().mensaje;
-  const nodos = [document.createTextNode(`${ficha.s.length === 1 ? g.credito_una : g.credito_varias} · `)];
-  ficha.s.forEach(([id, autor], k) => {
+  const nodos = [document.createTextNode(`${etiqueta} · `)];
+  agruparCredito(frases).forEach((grupo, k) => {
     if (k > 0) nodos.push(document.createTextNode(', '));
-    nodos.push(enlaceExterno(URL_TATOEBA_FRASE + String(id), autor, rellenar(g.credito_aria, { id, autor })));
+    const aria = (f) => rellenar(g[claveAria], { id: f.id, autor: grupo.autor });
+    if (grupo.frases.length === 1) {
+      const f = grupo.frases[0];
+      nodos.push(enlaceExterno(URL_TATOEBA_FRASE + String(f.id), grupo.autor, aria(f)));
+      return;
+    }
+    nodos.push(document.createTextNode(`${grupo.autor} (`));
+    grupo.frases.forEach((f, j) => {
+      if (j > 0) nodos.push(document.createTextNode(', '));
+      nodos.push(enlaceExterno(URL_TATOEBA_FRASE + String(f.id), String(f.posicion), aria(f)));
+    });
+    nodos.push(document.createTextNode(')'));
   });
   nodos.push(document.createTextNode(' · '));
-  const hayCc0 = ficha.s.some((s) => s[2] === 1);
-  const hayBy = ficha.s.some((s) => s[2] === 0);
   const licencias = [];
-  if (hayBy) licencias.push(['CC BY 2.0 FR', URL_CC_BY_2_FR]);
-  if (hayCc0) licencias.push(['CC0 1.0', URL_CC0]);
+  if (by) licencias.push(['CC BY 2.0 FR', URL_CC_BY_2_FR]);
+  if (cc0) licencias.push(['CC0 1.0', URL_CC0]);
   licencias.forEach(([nombre, url], k) => {
     if (k > 0) nodos.push(document.createTextNode(' / '));
     nodos.push(enlaceExterno(url, nombre, rellenar(g.licencia_aria, { licencia: nombre })));
   });
-  el.append(...nodos);
+  if (indirecta) nodos.push(document.createTextNode(` · ${g.traduccion_indirecta}`));
+  return nodos;
+}
+
+// Crédito de la frase original. Solo reales con ficha v2.
+function pintarCredito(el, ficha) {
+  el.replaceChildren();
+  if (ficha.t !== 0 || ficha.v !== 2 || !Array.isArray(ficha.s) || ficha.s.length === 0) return;
+  const g = t().mensaje;
+  el.append(
+    ...nodosCredito(ficha.s.length === 1 ? g.credito_una : g.credito_varias, ficha.s.map(([id, autor]) => ({ id, autor })), 'credito_aria', {
+      cc0: ficha.s.some((x) => x[2] === 1),
+      by: ficha.s.some((x) => x[2] === 0)
+    })
+  );
+}
+
+// Crédito de la traducción [18c.5.4].
+function pintarCreditoTraduccion(el, traduccion, idioma) {
+  el.replaceChildren();
+  const c = creditoTraduccion(traduccion, idioma);
+  if (c === null) return;
+  el.append(
+    ...nodosCredito(t().mensaje.traduccion_credito, c.frases, 'traduccion_credito_aria', {
+      cc0: c.licencia.includes('CC0'),
+      by: c.licencia.includes('CC BY'),
+      indirecta: c.indirecta
+    })
+  );
 }
 
 function ponerOculto(id, valor) {
@@ -2554,6 +2696,8 @@ function renderMensaje(e) {
     vaciarRevelacion();
     mapa?.ponerChincheta(m.seleccion?.tipo === 'punto' ? m.seleccion : null);
   }
+  pintarTraduccion(e);
+  ajustarFichaMensaje();
 }
 
 function pintarRevelacion(e) {
@@ -2575,6 +2719,31 @@ function pintarRevelacion(e) {
   ponerOculto('mensaje-distancia', d.distancia);
   pintarCredito($('mensaje-credito'), ficha);
   $('mensaje-credito').hidden = $('mensaje-credito').childNodes.length === 0;
+}
+
+// Traducción, frase fija y aviso bajo el texto [18c.5.3, 18d.5.1]. Solo con la revelación (ficha ya descifrada);
+// en responder todo vacío, oculto y con los atributos neutros.
+function pintarTraduccion(e) {
+  const m = e.mensaje;
+  const g = t().mensaje;
+  const rev = m.fase === 'revelacion';
+  const st = rev ? estadoTraduccion(m.ficha, m.traduccion, e.idioma) : 'nada';
+  const vista = st === 'boton' && m.verTraduccion === true;
+  const seccion = $('pantalla-mensaje');
+  if (!vista) {
+    seccion.dataset.traduccion = 'no';
+    seccion.dataset.compacta = '0';
+  }
+  const boton = $('mensaje-traduccion-boton');
+  boton.hidden = st !== 'boton';
+  boton.setAttribute('aria-expanded', vista ? 'true' : 'false');
+  poner('mensaje-traduccion-boton-texto', st === 'boton' ? (vista ? (seccion.dataset.traduccion === 'sustituye' ? g.ver_original : g.ocultar_traduccion) : g.ver_traduccion) : '');
+  poner('mensaje-traduccion-frase', vista ? textoTraduccion(m.traduccion, e.idioma) : '');
+  if (vista) pintarCreditoTraduccion($('mensaje-traduccion-credito'), m.traduccion, e.idioma);
+  else $('mensaje-traduccion-credito').replaceChildren();
+  $('mensaje-traduccion').hidden = !vista;
+  ponerOculto('mensaje-traduccion-nula', st === 'inventado' ? g.traduccion_inventado : '');
+  ponerOculto('mensaje-traduccion-aviso', st === 'sin' ? g.sin_traduccion : '');
 }
 
 function vaciarRevelacion() {
@@ -2608,6 +2777,21 @@ function mostrarRevelacionMapa(e) {
   }
 }
 
+function limpiarTraduccionDom() {
+  const tr = $('mensaje-traduccion-texto');
+  tr.style.removeProperty('font-size');
+  tr.style.removeProperty('line-height');
+  poner('mensaje-traduccion-frase', '');
+  $('mensaje-traduccion-credito').replaceChildren();
+  $('mensaje-traduccion').hidden = true;
+  ponerOculto('mensaje-traduccion-nula', '');
+  ponerOculto('mensaje-traduccion-aviso', '');
+  poner('mensaje-traduccion-boton-texto', '');
+  const boton = $('mensaje-traduccion-boton');
+  boton.hidden = true;
+  boton.setAttribute('aria-expanded', 'false');
+}
+
 // Al salir de `mensaje`: nada del mensaje queda en el DOM, ni su fuente, ni su revelación en el mapa [18.4.7, punto 14].
 function limpiarMensaje() {
   testigoMensaje++;
@@ -2621,6 +2805,10 @@ function limpiarMensaje() {
   texto.textContent = '';
   texto.style.removeProperty('font-size');
   texto.style.removeProperty('line-height');
+  seccion.dataset.traduccion = 'no';
+  seccion.dataset.compacta = '0';
+  seccion.dataset.desborde = 'no';
+  limpiarTraduccionDom();
   poner('mensaje-etiqueta', '');
   poner('mensaje-ficha-titulo', '');
   poner('mensaje-anuncio', '');
@@ -2949,6 +3137,9 @@ async function abrirFichaMensaje(i, opener) {
     $('ficha-mensaje-nota').textContent = d.nota;
     $('ficha-mensaje-nota').hidden = d.nota === '';
     pintarCredito($('ficha-mensaje-credito'), ficha);
+    const traduccion = traduccionDe(ficha, caso.traducciones?.[i], caso.clave, caso.n, i);
+    fichaTr = { ficha, traduccion, idioma, vista: false };
+    pintarFichaTraduccion();
   }
   const textoRespuesta =
     respuesta?.tipo === 'punto'
@@ -2973,7 +3164,33 @@ async function abrirFichaMensaje(i, opener) {
   }
 }
 
+// Traducción de la casilla abierta del resultado: siempre debajo; el estado es local y se borra al cerrar [18c.5.3].
+let fichaTr = null;
+
+function pintarFichaTraduccion() {
+  const g = t().mensaje;
+  const f = fichaTr;
+  const st = f ? estadoTraduccion(f.ficha, f.traduccion, f.idioma) : 'nada';
+  const vista = st === 'boton' && f.vista;
+  const boton = $('ficha-mensaje-traduccion-boton');
+  boton.hidden = st !== 'boton';
+  boton.setAttribute('aria-expanded', vista ? 'true' : 'false');
+  boton.querySelector('.boton-texto').textContent = st === 'boton' ? (vista ? g.ocultar_traduccion : g.ver_traduccion) : '';
+  $('ficha-mensaje-traduccion-frase').textContent = vista ? textoTraduccion(f.traduccion, f.idioma) : '';
+  if (vista) pintarCreditoTraduccion($('ficha-mensaje-traduccion-credito'), f.traduccion, f.idioma);
+  else $('ficha-mensaje-traduccion-credito').replaceChildren();
+  $('ficha-mensaje-traduccion').hidden = !vista;
+  const nula = $('ficha-mensaje-traduccion-nula');
+  nula.textContent = st === 'inventado' ? g.traduccion_inventado : '';
+  nula.hidden = nula.textContent === '';
+  const aviso = $('ficha-mensaje-traduccion-aviso');
+  aviso.textContent = st === 'sin' ? g.sin_traduccion : '';
+  aviso.hidden = aviso.textContent === '';
+}
+
 function vaciarFichaMensaje() {
+  fichaTr = null;
+  pintarFichaTraduccion();
   const bloque = $('ficha-mensaje');
   if (!bloque) return;
   bloque.hidden = true;
@@ -2997,7 +3214,7 @@ for (const id of ['mensaje-texto', 'ficha-mensaje-texto']) {
 
 // El texto vuelve a ajustarse al cambiar el tamaño de la ventana.
 window.addEventListener('resize', () => {
-  if (estado.pantalla === 'mensaje' && estado.mensaje?.fase === 'responder' && textoMensajeListo) ajustarTextoMensaje($('mensaje-texto'));
+  if (estado.pantalla === 'mensaje') programarAjusteFicha();
 });
 
 // Cerrar la pestaña o recargar con el mensaje presentado: se apunta la hora, como al ocultarla [18.2.4].
@@ -3083,6 +3300,20 @@ app.addEventListener('click', (e) => {
   }
   if (accion === 'mensaje-sello') {
     despachar({ tipo: 'MENSAJE_SELLO' });
+    return;
+  }
+  if (accion === 'mensaje-traduccion') {
+    const m = estado.mensaje;
+    if (estado.pantalla !== 'mensaje' || m?.fase !== 'revelacion' || estadoTraduccion(m.ficha, m.traduccion, estado.idioma) !== 'boton') return;
+    despachar({ tipo: 'MENSAJE_TRADUCCION' });
+    anunciarMensaje(estado.mensaje.verTraduccion ? t().mensaje.anuncio_traduccion : t().mensaje.anuncio_original);
+    return;
+  }
+  if (accion === 'ficha-mensaje-traduccion') {
+    if (fichaTr) {
+      fichaTr.vista = !fichaTr.vista;
+      pintarFichaTraduccion();
+    }
     return;
   }
   if (accion === 'mensaje-confirmar') {
