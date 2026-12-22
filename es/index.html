@@ -85,14 +85,15 @@
 </svg>
 <main id="app" data-pantalla="portada" data-reto="imagenes" data-modo="normal">
 
-  <!-- Portada: dos expedientes -->
-  <section class="pantalla" id="pantalla-portada" hidden>
+  <!-- Portada con scroll (3.10, 20.2): cabecera, cuatro tarjetas apiladas y, debajo, cuenta atras, enlaces y texto estatico -->
+  <section class="pantalla" id="pantalla-portada">
     <div class="cinta-peligro" aria-hidden="true"></div>
+    <div class="portada-marco">
+      <aside id="anuncio-portada-izquierda" class="anuncio anuncio-lateral" data-texto-aria="anuncios.etiqueta" aria-label="Publicidad" hidden></aside>
+      <div class="portada-columna">
     <header class="portada-cabecera">
-      <div class="portada-marca">
-        <h1 tabindex="-1" data-foco data-texto="portada.titulo">identifAI-it</h1>
-        <p class="portada-lema" data-texto="portada.lema">Juego diario para identificar imágenes hechas con IA y detectar bulos</p>
-      </div>
+      <h1 tabindex="-1" data-foco data-texto="portada.titulo">identifAI-it</h1>
+      <p class="portada-lema" data-texto="portada.lema">Juegos diarios para detectar imágenes de IA, bulos y mucho más</p>
       <div class="selector-idioma" role="group" data-texto-aria="portada.idioma" aria-label="Idioma">
         <button type="button" data-accion="idioma" data-idioma="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
         <span class="selector-idioma-barra" aria-hidden="true">|</span>
@@ -101,103 +102,228 @@
     </header>
     <div class="retos">
 
-      <div class="reto-tarjeta" data-reto-tarjeta="imagenes">
-      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="imagenes" aria-labelledby="reto-imagenes-nombre" aria-describedby="reto-imagenes-numero reto-imagenes-desc reto-imagenes-estado">
-        <span class="reto-ilustracion" aria-hidden="true">
-          <span class="polaroid"></span>
-          <span class="polaroid"></span>
-          <span class="polaroid"></span>
-          <span class="ilustracion-sello" data-texto="portada.sello_ilustracion">¿IA?</span>
-        </span>
-        <span class="reto-numero" id="reto-imagenes-numero"></span>
-        <span class="reto-nombre" id="reto-imagenes-nombre" data-texto="portada.reto_imagenes">Imágenes</span>
-        <span class="reto-desc" id="reto-imagenes-desc"><span class="largo" data-texto="portada.desc_reto_imagenes">Cinco fotos. Separa las reales de las generadas.</span><span class="corto" data-texto="portada.desc_corta_imagenes">¿Real o IA?</span></span>
-        <span class="reto-estado" id="reto-imagenes-estado"></span>
-        <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Abrir expediente</span><span class="corto" data-texto="portada.abrir_corto">Abrir</span><span class="icono-flecha"></span></span>
-      </button>
-      <button type="button" id="reto-imagenes-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="imagenes" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Casos anteriores</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
-      </div>
-
-      <div class="reto-tarjeta" data-reto-tarjeta="afirmaciones">
-      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="afirmaciones" aria-labelledby="reto-afirmaciones-nombre" aria-describedby="reto-afirmaciones-numero reto-afirmaciones-desc reto-afirmaciones-estado">
-        <span class="reto-ilustracion" aria-hidden="true">
-          <span class="ficha-muestra"><span class="ilustracion-sello" data-texto="afirmaciones.sello_autentica">DATO</span></span>
-          <span class="ficha-muestra"><span class="ilustracion-sello" data-texto="afirmaciones.sello_generada">BULO</span></span>
-        </span>
-        <span class="reto-numero" id="reto-afirmaciones-numero"></span>
-        <span class="reto-nombre" id="reto-afirmaciones-nombre" data-texto="portada.reto_afirmaciones">¿Dato o Bulo?</span>
-        <span class="reto-desc" id="reto-afirmaciones-desc"><span class="largo" data-texto="portada.desc_reto_afirmaciones">Cinco afirmaciones. Separa el dato del bulo.</span><span class="corto" data-texto="portada.desc_corta_afirmaciones">¿Dato o bulo?</span></span>
-        <span class="reto-estado" id="reto-afirmaciones-estado"></span>
-        <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Abrir expediente</span><span class="corto" data-texto="portada.abrir_corto">Abrir</span><span class="icono-flecha"></span></span>
-      </button>
-      <button type="button" id="reto-afirmaciones-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="afirmaciones" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Casos anteriores</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
-      </div>
-
-      <div class="reto-tarjeta" data-reto-tarjeta="caja">
-      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="caja" aria-labelledby="reto-caja-nombre" aria-describedby="reto-caja-numero reto-caja-desc reto-caja-estado reto-caja-aviso" data-proxima="no">
-        <span class="reto-ilustracion" aria-hidden="true">
-          <svg class="ilustracion-caja" viewBox="0 0 300 340" focusable="false"><use href="#dibujo-caja-frente"/><use href="#dibujo-caja-manivela"/><circle class="ilustracion-luz" cx="248" cy="74" r="10"/><text class="ilustracion-lcd" x="130" y="85" text-anchor="middle">4 7 _ _</text></svg>
-        </span>
-        <span class="reto-numero" id="reto-caja-numero"></span>
-        <span class="reto-nombre" id="reto-caja-nombre" data-texto="portada.reto_caja">La caja fuerte</span>
-        <span class="reto-desc" id="reto-caja-desc"><span class="largo" data-texto="portada.desc_reto_caja">Descifra el código con las pistas de cada intento.</span><span class="corto" data-texto="portada.desc_corta_caja">Descifra el código.</span></span>
-        <span class="reto-estado" id="reto-caja-estado"></span>
-        <span class="solo-lectores" id="reto-caja-aviso"></span>
-        <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Abrir expediente</span><span class="corto" data-texto="portada.abrir_corto">Abrir</span><span class="icono-flecha"></span></span>
-        <span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">PRÓXIMAMENTE</span>
-      </button>
-      <button type="button" id="reto-caja-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="caja" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Casos anteriores</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
-      </div>
-
-      <div class="reto-tarjeta" data-reto-tarjeta="mensaje">
-      <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="mensaje" aria-labelledby="reto-mensaje-nombre" aria-describedby="reto-mensaje-numero reto-mensaje-desc reto-mensaje-estado reto-mensaje-aviso">
-        <span class="reto-ilustracion" aria-hidden="true">
-          <svg class="ilustracion-mapa" viewBox="0 0 300 220" focusable="false">
-            <ellipse cx="152" cy="204" rx="120" ry="8" fill="#000" opacity="0.35"/>
-            <path d="M36 40L98 28V190L36 180Z" fill="#e8dcc0"/>
-            <path d="M98 28L160 42V200L98 190Z" fill="#d6c7a2"/>
-            <path d="M160 42L222 28V190L160 200Z" fill="#e8dcc0"/>
-            <path d="M222 28L268 40V182L222 190Z" fill="#d6c7a2"/>
-            <path d="M36 96C58 88 70 110 92 100S128 70 150 82S186 116 214 104S250 76 268 86" fill="none" stroke="#5d7a94" stroke-width="3"/>
-            <path d="M36 112C60 104 72 124 94 116S130 88 152 98S188 130 214 120S250 92 268 102" fill="none" stroke="#5d7a94" stroke-width="1.5" opacity="0.6"/>
-            <path d="M52 168L96 140L140 150L176 120M120 60L150 150M196 58L240 160" fill="none" stroke="#8c7a55" stroke-width="2"/>
-            <path d="M62 66L110 132L150 118L178 98" fill="none" stroke="#9b1c1c" stroke-width="2.5" stroke-dasharray="6 5"/>
-            <circle cx="62" cy="66" r="4" fill="#9b1c1c"/>
-            <g transform="rotate(-8 74 166)">
-              <rect x="22" y="142" width="104" height="52" fill="#f2e9d2" stroke="#4a3f2a" stroke-width="1"/>
-              <path d="M32 156h20m6 0h8m6 0h30M32 168h12m6 0h26m6 0h14M32 180h30m6 0h10" stroke="#4a3f2a" stroke-width="3"/>
+      <article class="reto-tarjeta" data-reto-tarjeta="imagenes" aria-labelledby="reto-imagenes-nombre">
+        <div class="reto-ilustracion" aria-hidden="true">
+          <svg class="ilustracion-portada" viewBox="0 0 250 180" preserveAspectRatio="xMidYMid slice" focusable="false">
+            <defs><radialGradient id="ilu-imagenes-luz" cx="0.5" cy="0.15" r="0.9"><stop offset="0" stop-color="#3b3322"/><stop offset="0.55" stop-color="#151b28"/><stop offset="1" stop-color="#0b0f17"/></radialGradient><clipPath id="ilu-imagenes-lupa"><circle cx="140" cy="112" r="26"/></clipPath></defs>
+            <rect width="250" height="180" fill="url(#ilu-imagenes-luz)"/>
+            <path d="M12 0V150M34 0V150M56 0V150M78 0V150M100 0V150M122 0V150M144 0V150M166 0V150M188 0V150M210 0V150M232 0V150" stroke="#1a2232" stroke-width="1" fill="none"/>
+            <path d="M125 0V16" stroke="#3a3f4a" stroke-width="2"/><path d="M111 16h28l-6 11h-16z" fill="#4a505c"/><circle cx="125" cy="28" r="3" fill="#ffe7a8"/>
+            <polygon points="117,28 133,28 212,150 38,150" fill="#f2c86b" opacity="0.11"/>
+            <rect x="0" y="148" width="250" height="32" fill="#3a2716"/><rect x="0" y="146" width="250" height="4" fill="#5a3d22"/>
+            <g transform="rotate(-12 70 118)"><rect x="46" y="92" width="48" height="56" fill="#f3ead6"/><rect x="50" y="96" width="40" height="38" fill="#3d6a9c"/><path d="M50 134l12-16 9 10 7-6 12 12z" fill="#2c4f78"/><circle cx="80" cy="104" r="4" fill="#f2c86b"/></g>
+            <g transform="rotate(10 192 116)"><rect x="168" y="90" width="48" height="56" fill="#f3ead6"/><rect x="172" y="94" width="40" height="38" fill="#4b3f6b"/><circle cx="192" cy="108" r="7" fill="#f2a93b"/><path d="M172 132l14-10 10 6 16-12v16z" fill="#2f2747"/></g>
+            <rect x="110" y="80" width="60" height="70" fill="#f3ead6"/><rect x="115" y="85" width="50" height="48" fill="#4f7d63"/><circle cx="140" cy="102" r="9" fill="#2f5a44"/><path d="M124 133c2-12 9-17 16-17s14 5 16 17z" fill="#2f5a44"/>
+            <g clip-path="url(#ilu-imagenes-lupa)">
+              <rect x="108" y="80" width="64" height="64" fill="#4f7d63"/>
+              <path fill="#6fa085" d="M112 84h8v8h-8zM160 84h8v8h-8zM136 92h8v8h-8zM112 100h8v8h-8zM160 100h8v8h-8zM112 116h8v8h-8zM160 116h8v8h-8zM136 124h8v8h-8zM112 132h8v8h-8zM160 132h8v8h-8zM136 140h8v8h-8z"/>
+              <path fill="#2f5a44" d="M120 84h8v8h-8zM168 84h8v8h-8zM144 92h8v8h-8zM120 100h8v8h-8zM168 100h8v8h-8zM144 108h8v8h-8zM120 116h8v8h-8zM168 116h8v8h-8zM144 124h8v8h-8zM120 132h8v8h-8zM168 132h8v8h-8zM144 140h8v8h-8z"/>
+              <path fill="#5e8f73" d="M144 84h8v8h-8zM120 92h8v8h-8zM168 92h8v8h-8zM144 100h8v8h-8zM120 108h8v8h-8zM168 108h8v8h-8zM120 124h8v8h-8zM168 124h8v8h-8zM144 132h8v8h-8zM120 140h8v8h-8zM168 140h8v8h-8z"/>
+              <path fill="#3f6a52" d="M152 84h8v8h-8zM128 92h8v8h-8zM152 100h8v8h-8zM128 108h8v8h-8zM152 116h8v8h-8zM128 124h8v8h-8zM152 132h8v8h-8zM128 140h8v8h-8z"/>
+              <rect x="136" y="108" width="8" height="8" fill="#e05a4f"/><rect x="144" y="116" width="8" height="8" fill="#f2a93b"/>
             </g>
-            <ellipse cx="186" cy="124" rx="10" ry="4" fill="#000" opacity="0.35"/>
-            <path d="M180 104L186 124" stroke="#b8bec9" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="178" cy="96" r="13" fill="#c4302b" stroke="#6e1612" stroke-width="2"/>
-            <circle cx="173" cy="91" r="4" fill="#f0a39e"/>
+            <circle cx="140" cy="112" r="26" fill="#bfe3ff" opacity="0.18"/>
+            <path d="M126 98a20 20 0 0 1 14-6" stroke="#ffffff" stroke-width="3" fill="none" opacity="0.6" stroke-linecap="round"/>
+            <circle cx="140" cy="112" r="26" fill="none" stroke="#c9cfd9" stroke-width="5"/>
+            <path d="M158 131L184 160" stroke="#5a3a1e" stroke-width="10" stroke-linecap="round"/><path d="M158 131L163 137" stroke="#8f969f" stroke-width="10"/>
+            <g transform="rotate(-12 205 66)"><rect x="182" y="55" width="46" height="22" fill="none" stroke="#e05a4f" stroke-width="3"/><text x="205" y="72" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="15" fill="#e05a4f" data-texto="portada.sello_ilustracion">¿IA?</text></g>
+            <g fill="#ffe7a8" opacity="0.35"><circle cx="96" cy="60" r="1"/><circle cx="150" cy="48" r="1.2"/><circle cx="170" cy="74" r="0.8"/><circle cx="108" cy="40" r="0.8"/></g>
           </svg>
-        </span>
-        <span class="reto-numero" id="reto-mensaje-numero"></span>
-        <span class="reto-nombre" id="reto-mensaje-nombre" data-texto="portada.reto_mensaje">Mensaje interceptado</span>
-        <span class="reto-desc" id="reto-mensaje-desc"><span class="largo" data-texto="portada.desc_reto_mensaje">¿Idioma real o inventado? Señala de dónde viene.</span><span class="corto" data-texto="portada.desc_corta_mensaje">¿Real o inventado?</span></span>
-        <span class="reto-estado" id="reto-mensaje-estado"></span>
-        <span class="solo-lectores" id="reto-mensaje-aviso"></span>
-        <span class="reto-abrir" aria-hidden="true"><span class="largo" data-texto="portada.abrir">Abrir expediente</span><span class="corto" data-texto="portada.abrir_corto">Abrir</span><span class="icono-flecha"></span></span>
-        <span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">PRÓXIMAMENTE</span>
-      </button>
-      <button type="button" id="reto-mensaje-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="mensaje" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Casos anteriores</span><span class="boton-casos-flecha" aria-hidden="true"></span></button>
-      </div>
+        </div>
+        <h2 class="reto-nombre" id="reto-imagenes-nombre" data-texto="portada.reto_imagenes">Imágenes</h2>
+        <div class="reto-acciones">
+          <p class="reto-numero" id="reto-imagenes-numero"></p>
+          <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="imagenes" aria-labelledby="reto-imagenes-estado reto-imagenes-nombre" aria-describedby="reto-imagenes-numero"><span class="reto-estado" id="reto-imagenes-estado">Empezar a analizar</span></button>
+          <button type="button" id="reto-imagenes-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="imagenes" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Archivo</span></button>
+        </div>
+      </article>
+
+      <article class="reto-tarjeta" data-reto-tarjeta="afirmaciones" aria-labelledby="reto-afirmaciones-nombre">
+        <div class="reto-ilustracion" aria-hidden="true">
+          <svg class="ilustracion-portada" viewBox="0 0 250 180" preserveAspectRatio="xMidYMid slice" focusable="false">
+            <defs><radialGradient id="ilu-afirmaciones-luz" cx="0.5" cy="0.1" r="0.9"><stop offset="0" stop-color="#26324a"/><stop offset="0.55" stop-color="#141a27"/><stop offset="1" stop-color="#0b0f17"/></radialGradient></defs>
+            <rect width="250" height="180" fill="url(#ilu-afirmaciones-luz)"/>
+            <path d="M12 0V150M34 0V150M56 0V150M78 0V150M100 0V150M122 0V150M144 0V150M166 0V150M188 0V150M210 0V150M232 0V150" stroke="#1a2232" stroke-width="1" fill="none"/>
+            <polygon points="110,0 140,0 220,150 30,150" fill="#9cc4ff" opacity="0.07"/>
+            <rect x="0" y="148" width="250" height="32" fill="#3a2716"/><rect x="0" y="146" width="250" height="4" fill="#5a3d22"/>
+            <g transform="rotate(-6 85 112)"><rect x="40" y="72" width="94" height="80" fill="#efe6d2"/><rect x="47" y="79" width="80" height="9" fill="#2b2b2b"/><rect x="47" y="93" width="34" height="26" fill="#8d8270"/><path d="M86 95h40M86 101h40M86 107h34M86 113h40M47 125h80M47 131h80M47 137h64M47 143h76" stroke="#9c9280" stroke-width="2" fill="none"/>
+              <g transform="rotate(-10 90 118)"><rect x="62" y="104" width="58" height="24" fill="rgba(239,230,210,.6)" stroke="#9b1c1c" stroke-width="3"/><text x="91" y="123" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="18" fill="#9b1c1c" data-texto="afirmaciones.sello_generada">BULO</text></g></g>
+            <g transform="rotate(5 172 116)"><rect x="134" y="80" width="78" height="70" fill="#f3ead6"/><path d="M142 90h62M142 96h62M142 102h50M142 108h62" stroke="#9c9280" stroke-width="2" fill="none"/>
+              <g transform="rotate(8 173 130)"><rect x="150" y="119" width="48" height="20" fill="none" stroke="#1e5d3a" stroke-width="3"/><text x="174" y="135" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="14" fill="#1e5d3a" data-texto="afirmaciones.sello_autentica">DATO</text></g></g>
+            <g transform="rotate(-8 176 40)"><circle cx="176" cy="18" r="10" fill="#9b1c1c"/><circle cx="173" cy="15" r="3" fill="#e05a4f"/><rect x="172" y="27" width="8" height="14" fill="#6b4a2b"/><rect x="156" y="41" width="40" height="13" rx="2" fill="#2b3039"/><rect x="158" y="54" width="36" height="5" fill="#9b1c1c"/></g>
+            <path d="M162 66v8M176 66v10M190 64v8" stroke="#c9cfd9" stroke-width="2" stroke-linecap="round" opacity="0.6" fill="none"/>
+            <path d="M214 118h22v24a6 6 0 0 1-6 6h-10a6 6 0 0 1-6-6z" fill="#e9dcc0"/><path d="M236 124a6 6 0 0 1 0 12" stroke="#e9dcc0" stroke-width="3" fill="none"/><ellipse cx="225" cy="118" rx="11" ry="3" fill="#5a3d22"/>
+            <path d="M220 112c-3-5 3-8 0-13M228 112c-3-5 3-8 0-13" stroke="#c9cfd9" stroke-width="1.5" fill="none" opacity="0.5"/>
+          </svg>
+        </div>
+        <h2 class="reto-nombre" id="reto-afirmaciones-nombre" data-texto="portada.reto_afirmaciones">¿Dato o Bulo?</h2>
+        <div class="reto-acciones">
+          <p class="reto-numero" id="reto-afirmaciones-numero"></p>
+          <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="afirmaciones" aria-labelledby="reto-afirmaciones-estado reto-afirmaciones-nombre" aria-describedby="reto-afirmaciones-numero"><span class="reto-estado" id="reto-afirmaciones-estado">Empezar a verificar</span></button>
+          <button type="button" id="reto-afirmaciones-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="afirmaciones" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Archivo</span></button>
+        </div>
+      </article>
+
+      <article class="reto-tarjeta" data-reto-tarjeta="caja" aria-labelledby="reto-caja-nombre">
+        <div class="reto-ilustracion" aria-hidden="true">
+          <svg class="ilustracion-portada" viewBox="0 0 250 180" preserveAspectRatio="xMidYMid slice" focusable="false">
+            <defs><radialGradient id="ilu-caja-luz" cx="0.45" cy="0.45" r="0.8"><stop offset="0" stop-color="#3a4250"/><stop offset="1" stop-color="#11151d"/></radialGradient></defs>
+            <rect width="250" height="180" fill="url(#ilu-caja-luz)"/>
+            <path fill="#4a5262" d="M8.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M8.6 40a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M8.6 70a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M8.6 100a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M8.6 130a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M38.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M38.6 40a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M38.6 70a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M38.6 100a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M38.6 130a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M68.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M68.6 40a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M68.6 70a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M68.6 100a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M68.6 130a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M98.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M98.6 40a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M98.6 70a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M98.6 100a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M98.6 130a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M128.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M128.6 40a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M128.6 70a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M128.6 100a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M128.6 130a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M158.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M158.6 40a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M158.6 70a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M158.6 100a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M158.6 130a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M188.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M188.6 40a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M188.6 70a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M188.6 100a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M188.6 130a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M218.6 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M218.6 40a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M218.6 70a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M218.6 100a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M218.6 130a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0"/>
+            <path d="M0 50H250M0 100H250" stroke="#2b313c" stroke-width="2" fill="none"/>
+            <rect x="0" y="150" width="250" height="30" fill="#161b24"/>
+            <ellipse cx="125" cy="154" rx="62" ry="6" fill="#0b0f17" opacity="0.7"/>
+            <rect x="72" y="38" width="106" height="114" rx="7" fill="#59606d" stroke="#2b3039" stroke-width="4"/>
+            <rect x="82" y="48" width="86" height="96" rx="4" fill="#4a505c" stroke="#3a3f4a" stroke-width="2"/>
+            <rect x="92" y="56" width="54" height="18" rx="2" fill="#1a1206" stroke="#2b3039" stroke-width="2"/>
+            <text x="119" y="70" text-anchor="middle" font-family="Special Elite" font-size="12" fill="#f2a93b" letter-spacing="2">4 7 _ _</text>
+            <circle cx="156" cy="65" r="3.5" fill="#e05a4f"/><circle cx="156" cy="65" r="7" fill="#e05a4f" opacity="0.25"/>
+            <g fill="#c9cfd9" stroke="#2b3039" stroke-width="1"><rect x="96" y="82" width="11" height="10" rx="2"/><rect x="96" y="96" width="11" height="10" rx="2"/><rect x="96" y="110" width="11" height="10" rx="2"/><rect x="110" y="82" width="11" height="10" rx="2"/><rect x="110" y="96" width="11" height="10" rx="2"/><rect x="110" y="110" width="11" height="10" rx="2"/><rect x="124" y="82" width="11" height="10" rx="2"/><rect x="124" y="96" width="11" height="10" rx="2"/><rect x="124" y="110" width="11" height="10" rx="2"/><rect x="110" y="124" width="11" height="10" rx="2"/></g>
+            <rect x="150" y="84" width="8" height="38" rx="3" fill="#8f969f" stroke="#2b3039" stroke-width="2"/>
+            <rect x="80" y="150" width="12" height="6" fill="#2b3039"/><rect x="158" y="150" width="12" height="6" fill="#2b3039"/>
+            <polygon points="0,0 34,0 150,110 108,150" fill="#fff3c4" opacity="0.13"/>
+            <path d="M152 180L162 150Q164 142 170 144L172 146Q176 132 186 136Q192 126 202 133Q211 126 218 136L232 180Z" fill="#1b1b1b" stroke="#000" stroke-width="2"/>
+            <path d="M162 150L130 118Q126 112 131 109Q136 106 141 112L172 146" fill="#1b1b1b" stroke="#000" stroke-width="2"/>
+          </svg>
+        </div>
+        <h2 class="reto-nombre" id="reto-caja-nombre" data-texto="portada.reto_caja">La caja fuerte</h2>
+        <div class="reto-acciones">
+          <p class="reto-numero" id="reto-caja-numero"></p>
+          <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="caja" data-proxima="no" aria-labelledby="reto-caja-estado reto-caja-nombre" aria-describedby="reto-caja-numero reto-caja-aviso"><span class="reto-estado" id="reto-caja-estado">Empezar a descifrar</span><span class="solo-lectores" id="reto-caja-aviso"></span><span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">PRÓXIMAMENTE</span></button>
+          <button type="button" id="reto-caja-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="caja" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Archivo</span></button>
+        </div>
+      </article>
+
+      <article class="reto-tarjeta" data-reto-tarjeta="mensaje" aria-labelledby="reto-mensaje-nombre">
+        <div class="reto-ilustracion" aria-hidden="true">
+          <svg class="ilustracion-portada" viewBox="0 0 250 180" preserveAspectRatio="xMidYMid slice" focusable="false">
+            <defs><radialGradient id="ilu-mensaje-luz" cx="0.5" cy="0.2" r="0.9"><stop offset="0" stop-color="#2f3a2a"/><stop offset="0.55" stop-color="#141a22"/><stop offset="1" stop-color="#0b0f17"/></radialGradient></defs>
+            <rect width="250" height="180" fill="url(#ilu-mensaje-luz)"/>
+            <path d="M12 0V150M34 0V150M56 0V150M78 0V150M100 0V150M122 0V150M144 0V150M166 0V150M188 0V150M210 0V150M232 0V150" stroke="#1a2232" stroke-width="1" fill="none"/>
+            <rect x="24" y="44" width="202" height="76" fill="#22324a" stroke="#6b5a3a" stroke-width="4"/>
+            <g fill="#4f6f97"><path d="M40 60c10-6 24-4 30 2 4 6-2 10-8 12-4 2-2 8-8 10-8-2-6-8-12-12-4-4-6-8-2-12z"/><path d="M66 90c6-2 10 2 10 8s-4 12-6 16c-4-4-6-10-6-14 0-4 0-8 2-10z"/><path d="M112 56c8-4 22-4 30 0 6 4 0 8-6 8-4 0-6 4-10 4-6 0-14-4-14-12z"/><path d="M118 74c8-2 14 2 14 10 0 8-6 16-8 20-6-6-10-12-10-18 0-6 0-10 4-12z"/><path d="M146 58c14-6 40-6 54 0 8 4 4 12-4 14-6 2-6 8-14 8-8 0-10-6-18-6-8 0-14-4-18-10z"/><path d="M186 92c8-2 16 2 16 8 0 4-6 6-12 6-6 0-8-4-4-14z"/></g>
+            <polyline points="128,62 90,98 182,66 126,82" fill="none" stroke="#e05a4f" stroke-width="1.6"/>
+            <g fill="#e05a4f"><circle cx="128" cy="62" r="3.5"/><circle cx="90" cy="98" r="3.5"/><circle cx="182" cy="66" r="3.5"/><circle cx="126" cy="82" r="3.5"/></g>
+            <rect x="0" y="148" width="250" height="32" fill="#3a2716"/><rect x="0" y="146" width="250" height="4" fill="#5a3d22"/>
+            <rect x="34" y="110" width="96" height="40" rx="5" fill="#6b4a2b" stroke="#3a2716" stroke-width="2"/>
+            <circle cx="58" cy="130" r="13" fill="#3a2716"/><path d="M47 124h22M46 130h24M47 136h22" stroke="#6b4a2b" stroke-width="2" fill="none"/>
+            <rect x="80" y="117" width="40" height="14" rx="2" fill="#e9dcc0"/><path d="M86 131v-5M93 131v-3M100 131v-5M107 131v-3M114 131v-5" stroke="#3a2716" stroke-width="1.5" fill="none"/><path d="M101 131l6-12" stroke="#e05a4f" stroke-width="2" fill="none"/>
+            <circle cx="88" cy="141" r="4" fill="#c9cfd9"/><circle cx="112" cy="141" r="4" fill="#c9cfd9"/>
+            <path d="M50 110c0-22 52-22 52 0" stroke="#2b3039" stroke-width="5" fill="none"/><rect x="44" y="104" width="12" height="14" rx="4" fill="#2b3039"/><rect x="96" y="104" width="12" height="14" rx="4" fill="#2b3039"/>
+            <path d="M130 132c24 2 40 6 58 14l-3 7c-18-8-34-12-56-13z" fill="#efe6d2"/>
+            <g fill="#2b2b2b"><rect x="138" y="134" width="6" height="2"/><circle cx="149" cy="136" r="1.2"/><circle cx="154" cy="137" r="1.2"/><rect x="159" y="137" width="7" height="2"/><circle cx="171" cy="140" r="1.2"/><rect x="176" y="141" width="6" height="2"/></g>
+            <g transform="rotate(8 208 128)"><rect x="186" y="112" width="44" height="32" fill="#f3ead6"/><rect x="186" y="112" width="44" height="7" fill="#9b1c1c"/><path d="M191 126h34M191 131h30M191 136h34" stroke="#9c9280" stroke-width="1.5" fill="none"/></g>
+            <polygon points="110,0 140,0 200,146 50,146" fill="#f2c86b" opacity="0.07"/>
+          </svg>
+        </div>
+        <h2 class="reto-nombre" id="reto-mensaje-nombre" data-texto="portada.reto_mensaje">Mensaje interceptado</h2>
+        <div class="reto-acciones">
+          <p class="reto-numero" id="reto-mensaje-numero"></p>
+          <button type="button" class="reto" data-accion="abrir-reto" data-reto-boton="mensaje" aria-labelledby="reto-mensaje-estado reto-mensaje-nombre" aria-describedby="reto-mensaje-numero reto-mensaje-aviso"><span class="reto-estado" id="reto-mensaje-estado">Empezar a rastrear</span><span class="solo-lectores" id="reto-mensaje-aviso"></span><span class="reto-sello-proximo" aria-hidden="true" data-texto="portada.proximamente">PRÓXIMAMENTE</span></button>
+          <button type="button" id="reto-mensaje-casos" class="boton-casos boton-casos-reto" data-accion="abrir-casos" data-reto="mensaje" aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" hidden><span class="boton-texto" data-texto="portada.casos_tarjeta">Archivo</span></button>
+        </div>
+      </article>
 
     </div>
-    <aside id="anuncio-portada" class="anuncio" data-texto-aria="anuncios.etiqueta" aria-label="Publicidad" hidden></aside>
-    <footer id="portada-pie">
-      <nav id="portada-enlaces" data-texto-aria="pie.etiqueta" aria-label="Sitio">
-        <a data-enlace="sobre" href="sobre-el-juego/" data-texto="pie.corto_sobre">Sobre</a>
-        <a data-enlace="como_jugar" href="como-jugar/" data-texto="pie.corto_como_jugar">Normas</a>
-        <a data-enlace="archivo" href="archivo/" data-texto="pie.corto_archivo">Archivo</a>
-        <a data-enlace="privacidad" href="privacidad/" data-texto="pie.corto_privacidad">Privacidad</a>
-        <a id="portada-guia-en" lang="en" hreflang="en" href="../en/how-to-spot-ai-images/" hidden>Spot AI</a>
-        <a id="portada-guia-es" lang="es" hreflang="es" href="../es/como-saber-si-una-imagen-es-ia/">Detectar IA</a>
-        <a id="portada-creditos" data-enlace="creditos" href="creditos/" data-texto="pie.corto_creditos">Créditos</a>
-        <button type="button" id="portada-consentimiento" class="pie-boton" data-texto="pie.consentimiento" hidden>Gestionar consentimiento</button>
-      </nav>
-    </footer>
+    <div class="portada-inferior">
+      <p id="portada-cuenta" class="portada-cuenta"><span id="portada-cuenta-atras" aria-live="off">Casos nuevos cada día a medianoche, hora de España</span></p>
+      <aside id="anuncio-portada" class="anuncio" data-texto-aria="anuncios.etiqueta" aria-label="Publicidad" hidden></aside>
+      <footer id="portada-pie">
+        <nav id="portada-enlaces" data-texto-aria="pie.etiqueta" aria-label="Sitio">
+          <a data-enlace="sobre" href="sobre-el-juego/" data-texto="pie.sobre">Sobre el juego</a>
+          <a data-enlace="como_jugar" href="como-jugar/" data-texto="pie.como_jugar">Cómo jugar</a>
+          <a data-enlace="metodo" href="como-elegimos-los-casos/" data-texto="pie.metodo">Cómo elegimos los casos</a>
+          <a id="portada-guia-en" lang="en" hreflang="en" href="../en/how-to-spot-ai-images/" hidden>Spot AI</a>
+          <a id="portada-guia-es" lang="es" hreflang="es" href="../es/como-saber-si-una-imagen-es-ia/">Detectar IA</a>
+          <a id="portada-guia-desinformacion-en" lang="en" hreflang="en" href="../en/how-to-spot-fake-news/" hidden>Spot fakes</a>
+          <a id="portada-guia-desinformacion-es" lang="es" hreflang="es" href="../es/como-detectar-un-bulo/">Detectar bulos</a>
+          <a data-enlace="archivo" href="archivo/" data-texto="pie.corto_archivo">Archivo</a>
+          <a id="portada-creditos" data-enlace="creditos" href="creditos/" data-texto="pie.corto_creditos">Créditos</a>
+          <a data-enlace="privacidad" href="privacidad/" data-texto="pie.corto_privacidad">Privacidad</a>
+          <a data-enlace="cookies" href="cookies/" data-texto="pie.cookies">Cookies</a>
+          <button type="button" id="portada-consentimiento" class="pie-boton" data-texto="pie.consentimiento" hidden>Gestionar consentimiento</button>
+        </nav>
+      </footer>
+      <section id="portada-texto" lang="es"><h2>Juegos diarios para detectar imágenes de IA y bulos</h2>
+<p>identifAI-it reúne cuatro juegos gratuitos que se renuevan cada día a medianoche, hora de España. Pon a prueba tu ojo de detective: distingue fotos reales de imágenes hechas con inteligencia artificial, separa los datos de los bulos, abre una caja fuerte con pura lógica y descubre de dónde viene un mensaje interceptado. Cada reto es el mismo para todos, así que puedes comparar tu resultado con amigos y familia.</p>
+<h3 data-reto-texto="imagenes"><a href="como-jugar/">Imágenes</a></h3>
+<p>Cinco fotos sobre el tema del día: unas son reales y otras están generadas con IA. Elige modo (Investigador, sin límite; Normal, 3 segundos; o Extremo, 1 segundo) y decide en cada una. Después de cada respuesta ves el prompt con el que se creó cada imagen de IA.</p>
+<p><a href="como-jugar/">Cómo se juega a Imágenes →</a></p>
+<h3 data-reto-texto="afirmaciones"><a href="como-jugar/">¿Dato o Bulo?</a></h3>
+<p>Cinco afirmaciones sobre el mismo tema: ¿dato real o bulo? Sin reloj, pero sin salir de la pestaña: nada de buscar en Google. Después de cada respuesta te contamos la verdad.</p>
+<p><a href="como-jugar/">Cómo se juega a ¿Dato o Bulo? →</a></p>
+<h3 data-reto-texto="caja"><a href="como-jugar/">La caja fuerte</a></h3>
+<p>Descifra un código de cifras distintas con las pistas de cada intento: cuántas están en su sitio, cuántas en otro sitio y cuántas no están. Tres modos: Fácil (4 cifras, 12 intentos), Normal (4 cifras, 8 intentos) y Extremo (5 cifras, 6 intentos).</p>
+<p><a href="como-jugar/">Cómo se juega a La caja fuerte →</a></p>
+<h3 data-reto-texto="mensaje"><a href="como-jugar/">Mensaje interceptado</a></h3>
+<p>Cinco mensajes en idiomas de todo el mundo… o inventados. Señala en el mapa de dónde viene cada uno o márcalo como falsificación: cuanto más cerca, más puntos, hasta 5.000 al día. Después, si la hay, puedes leer su traducción.</p>
+<p><a href="como-jugar/">Cómo se juega a Mensaje interceptado →</a></p>
+<h3>Cómo funciona</h3>
+<ul>
+<li>Sin registro ni descargas.</li>
+<li>Tu progreso y tus rachas se guardan solo en tu dispositivo.</li>
+<li>Puedes jugar los casos anteriores desde el archivo de cada juego.</li>
+<li>Disponible en español e inglés.</li>
+</ul>
+<p>Más sobre <a href="sobre-el-juego/">el juego</a>, sobre <a href="como-elegimos-los-casos/">cómo elegimos los casos</a> y nuestras guías para <a href="como-saber-si-una-imagen-es-ia/">saber si una imagen es IA</a> y <a href="como-detectar-un-bulo/">detectar un bulo</a>.</p>
+<h3>Preguntas comunes</h3>
+<dl>
+<dt>¿A qué hora hay casos nuevos?</dt>
+<dd>Cada día a medianoche, hora de España. Es la misma hora para todo el mundo, así que todos juegan el mismo caso.</dd>
+<dt>¿De dónde salen las imágenes?</dt>
+<dd>Las fotos reales vienen de bancos de imágenes con licencia libre y las falsas las generamos con IA. Después de responder te enseñamos el prompt de cada imagen generada. Más en <a href="como-elegimos-los-casos/">cómo elegimos los casos</a>.</dd>
+<dt>¿Quién está detrás de identifAI-it?</dt>
+<dd>El mismo equipo de 301juegodiario.com: un grupo de amigos de España enganchados a los juegos diarios.</dd>
+<dt>¿Puedo proponer un tema?</dt>
+<dd>¡Claro! Escríbenos a <a href="mailto:contacto@301juegodiario.es">contacto@301juegodiario.es</a>.</dd>
+</dl>
+<h3>Otros juegos que recomendamos</h3>
+<ul>
+<li><a href="https://301juegodiario.com/" rel="noopener">301</a>: cuatro juegos diarios de números y cultura general, inspirados en los dardos.</li>
+<li><a href="https://oddy.today/" rel="noopener">Oddy</a>: siete preguntas cada día; las respuestas más raras son las que más puntos suman.</li>
+</ul></section>
+      <template id="portada-texto-otro" lang="en"><h2>Daily games to spot AI images and fake news</h2>
+<p>identifAI-it is four free games with new cases every day at midnight, Spanish time (CET). Put your detective's eye to work: tell real photos from images made with artificial intelligence, separate facts from fake news, crack a safe with pure logic, and trace where an intercepted message comes from. Everyone gets the same case each day, so you can compare your results with friends and family.</p>
+<h3 data-reto-texto="imagenes"><a href="how-to-play/">Images</a></h3>
+<p>Five photos on the day's theme: some are real, others were generated with AI. Pick a mode (Investigator, no time limit; Normal, 3 seconds; or Extreme, 1 second) and make your call on each one. After each answer, you see the prompt behind every AI image.</p>
+<p><a href="how-to-play/">How to play Images →</a></p>
+<h3 data-reto-texto="afirmaciones"><a href="how-to-play/">Fact or Fake</a></h3>
+<p>Five claims on the same theme: fact or fake? There's no clock, but you have to stay on the tab: no Googling the answers. After each answer, we tell you the truth.</p>
+<p><a href="how-to-play/">How to play Fact or Fake →</a></p>
+<h3 data-reto-texto="caja"><a href="how-to-play/">The Safe</a></h3>
+<p>Crack a code of different digits using the clues from each attempt: how many are in the right place, how many are in the code but somewhere else, and how many aren't in it at all. Three modes: Easy (4 digits, 12 attempts), Normal (4 digits, 8 attempts) and Extreme (5 digits, 6 attempts).</p>
+<p><a href="how-to-play/">How to play The Safe →</a></p>
+<h3 data-reto-texto="mensaje"><a href="how-to-play/">Intercepted message</a></h3>
+<p>Five messages in languages from all over the world, or made up. Pin the map where each one comes from, or stamp it as a forgery. The closer you get, the more points, up to 5,000 a day. Afterward, if there is one, you can read its translation.</p>
+<p><a href="how-to-play/">How to play Intercepted message →</a></p>
+<h3>How it works</h3>
+<ul>
+<li>No sign-up and no downloads.</li>
+<li>Your progress and streaks are saved only on your device.</li>
+<li>You can play past cases from each game's archive.</li>
+<li>Available in English and Spanish.</li>
+</ul>
+<p>Read more about <a href="about/">the game</a>, <a href="how-we-pick-cases/">how we pick the cases</a>, and our guides to <a href="how-to-spot-ai-images/">spotting AI images</a> and <a href="how-to-spot-fake-news/">spotting fake news</a>.</p>
+<h3>Common questions</h3>
+<dl>
+<dt>What time do new cases come out?</dt>
+<dd>Every day at midnight, Spanish time (CET). It's the same time for everyone, so everyone plays the same case.</dd>
+<dt>Where do the images come from?</dt>
+<dd>The real photos come from free-license image libraries, and the fake ones are generated with AI. After you answer, we show you the prompt for each AI image. More in <a href="how-we-pick-cases/">how we pick the cases</a>.</dd>
+<dt>Who is behind identifAI-it?</dt>
+<dd>The team behind 301juegodiario.com: a group of friends from Spain who are hooked on daily games.</dd>
+<dt>Can I suggest a topic?</dt>
+<dd>Absolutely! Write to us at <a href="mailto:contacto@301juegodiario.es">contacto@301juegodiario.es</a>.</dd>
+</dl>
+<h3>Other games we recommend</h3>
+<ul>
+<li><a href="https://301juegodiario.com/" rel="noopener">301</a>: four daily games of numbers and general knowledge, inspired by darts.</li>
+<li><a href="https://oddy.today/" rel="noopener">Oddy</a>: seven questions every day. The strangest answers score the most points.</li>
+</ul></template>
+    </div>
+      </div>
+      <aside id="anuncio-portada-derecha" class="anuncio anuncio-lateral" data-texto-aria="anuncios.etiqueta" aria-label="Publicidad" hidden></aside>
+    </div>
   </section>
 
   <!-- Instrucciones: carpeta abierta con el briefing y la pagina de accion -->

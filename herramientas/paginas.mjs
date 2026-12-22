@@ -76,6 +76,10 @@ export const PAGINAS = Object.freeze([
 // Páginas cuyo cuerpo sale de herramientas/contenido/{idioma}/{clave}.html (créditos las escribe creditos.mjs).
 export const CLAVES_CONTENIDO = Object.freeze(PAGINAS.filter((c) => c !== 'creditos'));
 const GUIAS = Object.freeze(['guia_imagenes', 'guia_desinformacion']);
+// Texto estático de la portada del juego (tipo bloque): se lee de contenido/{idioma}/portada.html pero no es página [20.6, 20.10].
+export const CLAVE_PORTADA = 'portada';
+export const ENLACES_PORTADA = Object.freeze(['https://301juegodiario.com/', 'https://oddy.today/']);
+const RETOS_PORTADA = Object.freeze(['imagenes', 'afirmaciones', 'caja', 'mensaje']);
 const PLANTILLAS = Object.freeze(['juego', 'raiz', 'pagina', 'archivo-dia', 'archivo-indice', 'archivo-caja', '404']);
 const NOMBRE_IDIOMA = Object.freeze({ en: 'English', es: 'Español' });
 const LOCALE_OG = Object.freeze({ en: 'en_US', es: 'es_ES' });
@@ -447,8 +451,11 @@ export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LA
     }
     const cuerpo = m[2].trim();
     const base = path.basename(String(rutaArchivo)).replace(/\.html$/, '');
-    if (meta.tipo !== undefined && meta.tipo !== 'articulo' && meta.tipo !== 'pagina') err(`tipo desconocido: "${meta.tipo}".`);
-    const permitidos = [...CAMPOS_COMUNES, ...(meta.tipo === 'articulo' ? CAMPOS_ARTICULO : [])];
+    const esBloque = meta.tipo === 'bloque';
+    if (meta.tipo !== undefined && meta.tipo !== 'articulo' && meta.tipo !== 'pagina' && !esBloque) err(`tipo desconocido: "${meta.tipo}".`);
+    if (esBloque && base !== CLAVE_PORTADA) err('el tipo bloque solo vale para portada.');
+    if (!esBloque && base === CLAVE_PORTADA) err('portada debe ser de tipo bloque.');
+    const permitidos = esBloque ? ['tipo'] : [...CAMPOS_COMUNES, ...(meta.tipo === 'articulo' ? CAMPOS_ARTICULO : [])];
     for (const c of permitidos) if (meta[c] === undefined || meta[c] === '') err(`falta el campo ${c}.`);
     for (const c of Object.keys(meta)) if (!permitidos.includes(c)) err(`sobra el campo ${c}.`);
     if (CLAVES_CONTENIDO.includes(base) && (meta.tipo === 'articulo' || meta.tipo === 'pagina')) {
@@ -489,6 +496,7 @@ export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LA
         } else if (/^\{\{enlace:\w+\}\}$/.test(valor)) {
           /* se comprueba abajo */
         } else if (/^https:\/\//i.test(valor)) {
+          if (esBloque && !ENLACES_PORTADA.includes(valor)) err(`el enlace externo ${valor} no está en la lista blanca de la portada.`);
           const relValor = rel ? (rel[2] ?? rel[3] ?? rel[4] ?? '') : '';
           if (!relValor.split(/\s+/).includes('noopener')) err(`el enlace externo ${valor} necesita rel="noopener".`);
         } else err(`enlace no permitido: "${valor}" (solo {{enlace:clave}}, {{correo}} o https://).`);
@@ -504,6 +512,18 @@ export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LA
       } else if (x !== 'correo') err(`marcador desconocido {{${x}}}.`);
     }
     if (/\{\{[^{}]*$/.test(cuerpo) || /\[\[/.test(cuerpo)) err('marcador mal formado.');
+    if (esBloque && base === CLAVE_PORTADA) {
+      // Cuatro h3 de juego, uno por reto, con el nombre exacto del idioma [20.6.2].
+      const deRuta = /contenido[\\/](en|es)[\\/]/.exec(String(rutaArchivo))?.[1];
+      const h3 = [...cuerpo.matchAll(/<h3>([\s\S]*?)<\/h3>/g)].map((x) => desescaparHtml(x[1].replace(/<[^>]*>/g, '')).trim());
+      const cuentas = (i) => RETOS_PORTADA.map((r) => h3.filter((t) => t === TEXTOS[i].portada[`reto_${r}`]).length);
+      if (!(deRuta ? [deRuta] : IDIOMAS).some((i) => cuentas(i).every((c) => c === 1))) {
+        const i = deRuta ?? 'en';
+        cuentas(i).forEach((c, k) => {
+          if (c !== 1) err(`el h3 de juego "${TEXTOS[i].portada[`reto_${RETOS_PORTADA[k]}`]}" debe aparecer exactamente una vez (aparece ${c}).`);
+        });
+      }
+    }
     return { meta, cuerpo, errores };
   } catch (e) {
     return { meta: {}, cuerpo: '', errores: [...errores, `${rutaArchivo}: no se pudo analizar (${e.message}).`] };
@@ -680,6 +700,21 @@ function analizarOFalla(texto, rutaArchivo, ajustes = AJUSTES_NULOS) {
   return a;
 }
 
+/**
+ * Bloque de texto estático de la portada [20.6, 20.10]. Pura. Los {{enlace:…}} (guías incluidas) se resuelven desde la carpeta
+ * del juego de SU idioma ('en/' o 'es/'), {{correo}} y data-reto-texto en los cuatro h3 de juego (por orden de los retos).
+ */
+export function bloquePortada({ idioma, texto, lanzado = LANZAMIENTOS.mensaje !== undefined }) {
+  const a = analizarContenido(texto, `herramientas/contenido/${idioma}/${CLAVE_PORTADA}.html`, lanzado);
+  if (a.errores.length > 0) throw new Error(a.errores.join('\n'));
+  const nombres = RETOS_PORTADA.map((r) => TEXTOS[idioma].portada[`reto_${r}`]);
+  const cuerpo = cuerpoDeContenido(a.cuerpo, { idioma, carpeta: ruta(idioma, 'juego'), ejemplos: '' });
+  return cuerpo.replace(/<h3>([\s\S]*?)<\/h3>/g, (todo, interior) => {
+    const k = nombres.indexOf(desescaparHtml(interior.replace(/<[^>]*>/g, '')).trim());
+    return k < 0 ? todo : `<h3 data-reto-texto="${RETOS_PORTADA[k]}">${interior}</h3>`;
+  });
+}
+
 // Página de contenido (claves de CLAVES_CONTENIDO salvo el índice del archivo).
 export function generarPaginaContenido({ idioma, clave, texto, plantillas, ejemplos = '', ajustes = AJUSTES_NULOS }) {
   const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/${clave}.html`, ajustes);
@@ -714,8 +749,10 @@ export function generarPaginaContenido({ idioma, clave, texto, plantillas, ejemp
   });
 }
 
-export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS }) {
+// `portada`: {en: texto, es: texto} de herramientas/contenido/{idioma}/portada.html (sin analizar).
+export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS, portada }) {
   const T = TEXTOS[idioma];
+  for (const i of IDIOMAS) if (typeof portada?.[i] !== 'string') throw new Error(`Falta herramientas/contenido/${i}/portada.html`);
   const otro = idioma === 'en' ? 'es' : 'en';
   const carpeta = ruta(idioma, 'juego');
   const descripcion = textoDe(idioma, 'seo.descripcion_juego', ajustes.mensaje === true);
@@ -745,6 +782,11 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS }) {
       // Único enlace del juego a las guías (el pie de la portada): válido desde /en/ y /es/ porque el selector cambia la dirección sin recargar.
       guia_en: `../${ruta('en', 'guia_imagenes')}`,
       guia_es: `../${ruta('es', 'guia_imagenes')}`,
+      // Guía de desinformación: mismo mecanismo de par de ids en el pie (D-403, D-407).
+      guia_desinformacion_en: `../${ruta('en', 'guia_desinformacion')}`,
+      guia_desinformacion_es: `../${ruta('es', 'guia_desinformacion')}`,
+      texto_portada: bloquePortada({ idioma, texto: portada[idioma], lanzado: ajustes.mensaje === true }),
+      texto_portada_otro: bloquePortada({ idioma: otro, texto: portada[otro], lanzado: ajustes.mensaje === true }),
       oculta_en: idioma === 'en' ? '' : ' hidden',
       oculta_es: idioma === 'es' ? '' : ' hidden',
       otro_idioma: otro,
@@ -1112,7 +1154,7 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
   mapa.set('404.html', generarNoEncontrada({ plantillas, editor }));
   for (const idioma of IDIOMAS) mapa.set(ARCHIVOS_CREDITOS_REDIRECCION[idioma], generarRedireccion(idioma, editor));
   for (const idioma of IDIOMAS) {
-    mapa.set(`${ruta(idioma, 'juego')}index.html`, generarJuego({ idioma, plantillas, ajustes }));
+    mapa.set(`${ruta(idioma, 'juego')}index.html`, generarJuego({ idioma, plantillas, ajustes, portada: { en: contenido.en?.[CLAVE_PORTADA], es: contenido.es?.[CLAVE_PORTADA] } }));
     // Preparado: el aviso legal se analiza (sus errores son errores) pero no se genera [13.7.3].
     if (!ajustes.publicable && typeof contenido[idioma]?.aviso_legal === 'string') {
       analizarOFalla(contenido[idioma].aviso_legal, `herramientas/contenido/${idioma}/aviso_legal.html`, ajustes);
@@ -1175,7 +1217,9 @@ const esJuego = (r) => r === 'en/index.html' || r === 'es/index.html';
  * clases que empiezan por dato y data-verdad fuera del juego [10.5.4]. La usan comprobarSitio y validar (plantilla del juego).
  */
 // Única aparición permitida de una guía en el juego: el enlace del pie de la portada (D-216).
-const ENLACE_GUIA_JUEGO = /<a id="portada-guia-(?:en|es)"[^>]*>/g;
+const ENLACE_GUIA_JUEGO = /<a id="portada-guia-(?:desinformacion-)?(?:en|es)"[^>]*>/g;
+// Zonas del juego con texto estático (D-407): section#portada-texto y template#portada-texto-otro.
+const RE_ZONA_PORTADA = /(<(section|template) id="portada-texto(-otro)?"([^>]*)>)([\s\S]*?)(<\/\2>)/g;
 
 export function comprobarAtributos(rutaPagina, html, { juego = false } = {}) {
   const errores = [];
@@ -1327,7 +1371,42 @@ export function comprobarSitio(mapa, existentes = [], { pendientes = [] } = {}) 
     const carpeta = posix.dirname(rutaPagina) === '.' ? '' : `${posix.dirname(rutaPagina)}/`;
     const es404 = rutaPagina === '404.html';
     const juego = esJuego(rutaPagina);
-    const html = texto;
+    let html = texto;
+
+    // Zonas de texto estático de la portada (D-407): se comprueban aparte, con la carpeta de su idioma, y se descuentan del resto.
+    if (juego) {
+      const zonas = [];
+      html = html.replace(RE_ZONA_PORTADA, (todo, ini, etiqueta, otro, attrs, interior, fin) => {
+        zonas.push({ etiqueta, otro: otro === '-otro', lang: /\slang="([^"]*)"/.exec(attrs)?.[1], interior });
+        return `${ini}${fin}`;
+      });
+      const idiomaPagina = rutaPagina.slice(0, 2);
+      if (zonas.length !== 2 || zonas.filter((z) => z.etiqueta === 'section' && !z.otro).length !== 1 || zonas.filter((z) => z.etiqueta === 'template' && z.otro).length !== 1) {
+        err(rutaPagina, 'faltan section#portada-texto o template#portada-texto-otro (o están repetidos).');
+      }
+      for (const z of zonas) {
+        const esperado = z.otro ? (idiomaPagina === 'en' ? 'es' : 'en') : idiomaPagina;
+        if (z.lang !== esperado) err(rutaPagina, `${z.etiqueta}#portada-texto${z.otro ? '-otro' : ''} debe llevar lang="${esperado}".`);
+        if (!IDIOMAS.includes(z.lang)) continue;
+        const carpetaZona = ruta(z.lang, 'juego');
+        if (/data-texto|\[\[|\{\{|<script|<img|<link|\sstyle=|\sclass=|\sid=/i.test(z.interior)) err(rutaPagina, `${z.etiqueta}#portada-texto${z.otro ? '-otro' : ''} lleva data-texto, marcadores sin resolver, scripts, imágenes, id, class o style.`);
+        for (const t of etiquetasDe(z.interior)) {
+          if (t.nombre !== 'a') continue;
+          const v = desescaparHtml(t.get('href') ?? '');
+          if (/^https:\/\//i.test(v)) {
+            if (!ENLACES_PORTADA.includes(v)) err(rutaPagina, `el enlace externo ${v} no está en la lista blanca de la portada.`);
+            if (!(t.get('rel') ?? '').split(/\s+/).includes('noopener')) err(rutaPagina, `el enlace externo ${v} necesita rel="noopener".`);
+            if (t.get('target') !== undefined) err(rutaPagina, `el enlace externo ${v} no puede llevar target.`);
+          } else if (v.startsWith('mailto:')) {
+            if (v !== `mailto:${CORREO}`) err(rutaPagina, `mailto no permitido (${v}).`);
+          } else if (v === '') err(rutaPagina, 'enlace sin href en el texto de la portada.');
+          else resolver(rutaPagina, carpetaZona, v, 'href');
+        }
+        errores.push(...comprobarAtributos(rutaPagina, z.interior, { juego: false }));
+        const hs = [...z.interior.matchAll(/<h3 data-reto-texto="(\w+)">/g)].map((m) => m[1]);
+        if (hs.join(',') !== RETOS_PORTADA.join(',')) err(rutaPagina, `${z.etiqueta}#portada-texto${z.otro ? '-otro' : ''}: los h3 de juego no son los cuatro en orden (${hs.join(',')}).`);
+      }
+    }
 
     if (/\{\{|\}\}|\[\[|\]\]/.test(html)) err(rutaPagina, 'quedan marcadores sin sustituir ({{…}} o [[…]]).');
     const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
@@ -1447,6 +1526,8 @@ export function leerEntradas(raiz = RAIZ) {
       const f = path.join(raiz, 'herramientas', 'contenido', idioma, `${clave}.html`);
       if (fs.existsSync(f)) contenido[idioma][clave] = lf(fs.readFileSync(f, 'utf8'));
     }
+    const fp = path.join(raiz, 'herramientas', 'contenido', idioma, `${CLAVE_PORTADA}.html`);
+    if (fs.existsSync(fp)) contenido[idioma][CLAVE_PORTADA] = lf(fs.readFileSync(fp, 'utf8'));
     // El aviso legal se lee siempre, aunque no se publique [13.7.3].
     const fa = path.join(raiz, 'herramientas', 'contenido', idioma, 'aviso_legal.html');
     if (fs.existsSync(fa)) contenido[idioma].aviso_legal = lf(fs.readFileSync(fa, 'utf8'));

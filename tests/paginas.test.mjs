@@ -500,7 +500,7 @@ test('332 las guías no están en el juego (salvo el enlace del pie de la portad
   const mapa = generarSitio({ entradas: entradas(), ahoraMs: AHORA_DIAS });
   for (const s of SUBCADENAS_GUIAS) {
     for (const r of ['en/index.html', 'es/index.html']) {
-      assert.ok(!html(mapa, r).replace(/<a id="portada-guia-(?:en|es)"[^>]*>/g, "").includes(s), `${r} contiene ${s}`);
+      assert.ok(!html(mapa, r).replace(/<a id="portada-guia-(?:desinformacion-)?(?:en|es)"[^>]*>/g, "").replace(/(<(section|template) id="portada-texto(?:-otro)?"[^>]*>)[\s\S]*?(<\/\2>)/g, "$1$3").includes(s), `${r} contiene ${s}`);
       const m = new Map([...mapa, [r, html(mapa, r).replace('</body>', `<!-- ${s} --></body>`)]]);
       assert.match(comprobarSitio(m, existentesDeDisco(REPO), { pendientes: ['css/paginas.css', 'img/ui/icono.svg', 'img/og/portada-en.png', 'img/og/portada-es.png', 'js/raiz.js'] }).join('\n'), /el juego contiene la dirección de una guía/);
     }
