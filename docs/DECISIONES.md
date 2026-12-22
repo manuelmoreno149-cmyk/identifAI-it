@@ -1048,7 +1048,7 @@ Para cambiar una decisión:
 
 ### Decisiones pendientes nuevas (3.10)
 
-- DP-201 · «Cómo se juega a X →» enlaza a Cómo jugar sin ancla (no hay páginas por juego ni ids en el contenido). Alternativa: que el generador ponga ids neutros (`como-jugar-imagenes`…) a los `h2` de Cómo jugar y enlazar con ancla.
+- DP-201 · CERRADA (alternativa elegida por el usuario): «Cómo se juega a X →» enlaza con ancla a la sección de su juego en Cómo jugar. El generador pone a los h2 de los cuatro juegos (por el nombre exacto del juego en cada idioma) los ids neutros `como-jugar-imagenes`, `como-jugar-afirmaciones`, `como-jugar-caja` y `como-jugar-mensaje` (`ponerIdsComoJugar` en `herramientas/paginas.mjs`); el marcador admite ancla, `{{enlace:como_jugar#imagenes}}` (solo `como_jugar` con la clave de un reto; otra combinación es error), y `comprobarSitio` exige que el ancla exista como id en la página de destino. Los ids no llevan palabras prohibidas. Los contenidos `portada.html` (en y es) usan ya el marcador con ancla.
 - DP-202 · «¿Quién está detrás?»: se usa «El mismo equipo de 301juegodiario.com: un grupo de amigos de España…» y se cambia «Un proyecto personal» de `sobre.html`. Alternativa: mantener «proyecto personal» y quitar la pregunta.
 - DP-203 · Enlaces a 301juegodiario.com y oddy.today en la portada (cambia «único enlace externo del juego»). Alternativa: ponerlos solo en Sobre el juego.
 - DP-204 · Guía de bulos y las dos guías en la portada (amplía D-216). Alternativa: solo la de imágenes, como hoy.

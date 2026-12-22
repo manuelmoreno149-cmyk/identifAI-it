@@ -280,6 +280,14 @@ function textoDe(idioma, clave, mensaje = false) {
 // Solo para marcadores {{enlace:clave}}: las del juego no incluyen las guías.
 const CLAVES_ENLACE = new Set(['juego', ...PAGINAS]);
 
+// DP-201: anclas neutras de las secciones por juego de Cómo jugar. {{enlace:como_jugar#imagenes}} -> .../como-jugar/#como-jugar-imagenes.
+const idAnclaComoJugar = (reto) => `como-jugar-${reto}`;
+function anclaDeEnlace(clave, ancla) {
+  if (ancla === undefined) return '';
+  if (clave !== 'como_jugar' || !RETOS_PORTADA.includes(ancla)) throw new Error(`Ancla de enlace no válida: {{enlace:${clave}#${ancla}}}`);
+  return `#${idAnclaComoJugar(ancla)}`;
+}
+
 /**
  * Sustituye en una pasada {{marca}} y [[texto]]:
  *  - {{enlace:clave}} y {{enlace:idioma:clave}}: href relativo desde `carpeta`.
@@ -297,12 +305,12 @@ function llenar(plantilla, { idioma, carpeta, valores = {}, soloJuego = false, m
     const partes = marca.split(':');
     if (partes[0] === 'enlace') {
       const lang = partes.length === 3 ? partes[1] : idioma;
-      const clave = partes[partes.length - 1];
+      const [clave, ancla] = partes[partes.length - 1].split('#');
       if (!CLAVES_ENLACE.has(clave) || !IDIOMAS.includes(lang)) throw new Error(`Marcador de enlace no válido: {{${marca}}}`);
       if (soloJuego && Object.hasOwn(RUTAS_GUIAS[lang], clave)) {
         throw new Error(`El juego no puede enlazar a las guías: {{${marca}}}`);
       }
-      return relativa(carpeta, ruta(lang, clave));
+      return relativa(carpeta, ruta(lang, clave)) + anclaDeEnlace(clave, ancla);
     }
     if (partes[0] === 'pulsado' && partes.length === 2) return String(idioma === partes[1]);
     if (Object.hasOwn(valores, marca)) return String(valores[marca]);
@@ -493,7 +501,7 @@ export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LA
         if (valor === null) err('un enlace no tiene href.');
         else if (valor === '{{correo}}') {
           /* correcto */
-        } else if (/^\{\{enlace:\w+\}\}$/.test(valor)) {
+        } else if (/^\{\{enlace:\w+(?:#\w+)?\}\}$/.test(valor)) {
           /* se comprueba abajo */
         } else if (/^https:\/\//i.test(valor)) {
           if (esBloque && !ENLACES_PORTADA.includes(valor)) err(`el enlace externo ${valor} no está en la lista blanca de la portada.`);
@@ -504,9 +512,10 @@ export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LA
     }
     for (const marca of cuerpo.matchAll(/\{\{([^{}]*)\}\}/g)) {
       const x = marca[1];
-      const e = /^enlace:(\w+)$/.exec(x);
+      const e = /^enlace:(\w+)(?:#(\w+))?$/.exec(x);
       if (e) {
         if (!CLAVES_ENLACE.has(e[1])) err(`{{${x}}} no existe.`);
+        else if (e[2] !== undefined && !(e[1] === 'como_jugar' && RETOS_PORTADA.includes(e[2]))) err(`{{${x}}}: ancla no válida.`);
       } else if (x === 'ejemplos') {
         if (base !== 'guia_imagenes') err('{{ejemplos}} solo vale en guia_imagenes.');
       } else if (x !== 'correo') err(`marcador desconocido {{${x}}}.`);
@@ -689,7 +698,7 @@ export function generarPagina({
 
 function cuerpoDeContenido(cuerpo, { idioma, carpeta, ejemplos }) {
   return cuerpo
-    .replace(/\{\{enlace:(\w+)\}\}/g, (_, clave) => relativa(carpeta, ruta(idioma, clave)))
+    .replace(/\{\{enlace:(\w+)(?:#(\w+))?\}\}/g, (_, clave, ancla) => relativa(carpeta, ruta(idioma, clave)) + anclaDeEnlace(clave, ancla))
     .replace(/\{\{correo\}\}/g, `mailto:${CORREO}`)
     .replace(/\{\{ejemplos\}\}\n?/g, () => (ejemplos ? `${ejemplos}\n` : ''));
 }
@@ -715,12 +724,23 @@ export function bloquePortada({ idioma, texto, lanzado = LANZAMIENTOS.mensaje !=
   });
 }
 
+// DP-201: los h2 de los cuatro juegos de Cómo jugar reciben un id neutro (por el nombre exacto del juego en el idioma).
+export function ponerIdsComoJugar(html, idioma) {
+  const nombres = RETOS_PORTADA.map((r) => TEXTOS[idioma].portada[`reto_${r}`]);
+  return html.replace(/<h2>([\s\S]*?)<\/h2>/g, (todo, interior) => {
+    const k = nombres.indexOf(desescaparHtml(interior.replace(/<[^>]*>/g, '')).trim());
+    return k < 0 ? todo : `<h2 id="${idAnclaComoJugar(RETOS_PORTADA[k])}">${interior}</h2>`;
+  });
+}
+
 // Página de contenido (claves de CLAVES_CONTENIDO salvo el índice del archivo).
 export function generarPaginaContenido({ idioma, clave, texto, plantillas, ejemplos = '', ajustes = AJUSTES_NULOS }) {
   const a = analizarOFalla(texto, `herramientas/contenido/${idioma}/${clave}.html`, ajustes);
   const carpeta = ruta(idioma, clave);
   const articulo = a.meta.tipo === 'articulo';
-  const cuerpo = `<h1>${escaparHtml(a.meta.h1)}</h1>\n${cuerpoDeContenido(a.cuerpo, { idioma, carpeta, ejemplos })}`;
+  let interior = cuerpoDeContenido(a.cuerpo, { idioma, carpeta, ejemplos });
+  if (clave === 'como_jugar') interior = ponerIdsComoJugar(interior, idioma);
+  const cuerpo = `<h1>${escaparHtml(a.meta.h1)}</h1>\n${interior}`;
   const jsonld = articulo
     ? {
         '@context': 'https://schema.org',
@@ -1325,6 +1345,10 @@ export function comprobarSitio(mapa, existentes = [], { pendientes = [] } = {}) 
     if (!existe(archivo)) {
       if (existe(`${destino}/index.html`)) err(rutaPagina, `${etiqueta}="${valor}" no acaba en / (todas las direcciones acaban en barra).`);
       else err(rutaPagina, `${etiqueta}="${valor}" no existe${contexto ? ` (${contexto})` : ''}.`);
+    }
+    const ancla = valor.includes('#') ? valor.split('#')[1].split('?')[0] : '';
+    if (ancla !== '' && mapa.has(archivo) && !new RegExp(`\\sid="${ancla.replace(/[^\w-]/g, '')}"`).test(mapa.get(archivo))) {
+      err(rutaPagina, `${etiqueta}="${valor}": el ancla #${ancla} no existe en la página de destino.`);
     }
     if (palabraProhibidaEnRuta(destino)) {
       err(rutaPagina, `${etiqueta}="${valor}" lleva una palabra prohibida (${contienePalabraProhibida(destino)}) en la ruta.`);

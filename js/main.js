@@ -66,6 +66,7 @@ import {
   RETOS,
   estadoInicial,
   transicion,
+  pantallaAMostrar,
   estadoEnLista,
   estadoEnListaCaja,
   estadoEnListaMensaje,
@@ -401,7 +402,7 @@ function despachar(evento) {
   }
   // La lista de casos solo existe sobre las instrucciones, el resultado y el ya jugado: otro contexto la cierra antes de pintar.
   if (casosAbiertos() && !PANTALLAS_CASOS.includes(nuevo.pantalla)) cerrarCasos(false);
-  render(nuevo);
+  render(nuevo, pantallaAMostrar(previo.pantalla, nuevo.pantalla, evento.tipo));
   despuesDeRender(previo, nuevo, evento);
   // Una ausencia solo puede estar abierta durante una pregunta.
   if (!(nuevo.pantalla === 'caso' && nuevo.fase === 'pregunta') && !(nuevo.pantalla === 'mensaje' && nuevo.mensaje?.fase === 'responder')) ausencia = null;
@@ -1794,12 +1795,13 @@ function renderYaJugado() {
   }
 }
 
-function render(e) {
+function render(e, visible = e.pantalla !== 'iniciando' ? e.pantalla : null) {
   actualizarRobots(e);
   // La portada desliza el documento; las demás pantallas no: se vuelve arriba al cambiar de pantalla [20.1].
   if (e.pantalla !== ultima.pantalla) window.scrollTo(0, 0);
-  // En iniciando se deja a la vista la portada estática del HTML generado [20.3.8].
-  if (e.pantalla !== 'iniciando') mostrarPantalla(e.pantalla);
+  // En iniciando se deja a la vista la portada estática del HTML generado [20.3.8]; si se llega desde otra pantalla
+  // (volver a la portada, medianoche) se muestra la portada para no dejar el resultado anterior a la vista.
+  if (visible !== null) mostrarPantalla(visible);
   app.dataset.pantalla = e.pantalla;
   app.dataset.reto = e.reto;
   app.dataset.modo = e.reto === 'caja' ? e.modoCaja : e.reto === 'mensaje' ? '' : e.modo;

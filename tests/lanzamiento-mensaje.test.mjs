@@ -113,7 +113,10 @@ test('lanzamiento real: el juego solo cambia en lo previsto (descripciones y tar
         .replaceAll(TEXTOS[idioma].seo.descripcion_juego_mensaje, '#')
         .replaceAll(TEXTOS[idioma].seo.descripcion_juego, '#')
         .replace(/ aria-disabled="true" data-proxima="si"/g, '')
-        .replace(/"description":"[^"]*"/, '"description":"#"');
+        .replace(/"description":"[^"]*"/, '"description":"#"')
+        // Texto estático de la portada: con lanzamiento, el título y el enlace «Cómo se juega» de Mensaje interceptado llevan ancla (spec 20).
+        .replace(/(<h3[^>]*>)<a [^>]*>([^<]*)<\/a>(<\/h3>)/g, '$1$2$3')
+        .replace(/<p><a href="[^"]*#como-jugar-mensaje">[^<]*<\/a><\/p>\n?/g, '');
     // La descripción pasa por escaparHtml en las metaetiquetas: se compara sin ellas.
     const sinMeta = (h) => quitar(h).replace(/<meta [^>]*description[^>]*>/g, '');
     assert.equal(sinMeta(con.get(r)), sinMeta(sin.get(r)), `${r}: diferencias inesperadas`);

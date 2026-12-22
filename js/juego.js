@@ -313,6 +313,16 @@ function otraPestanaCaja(estado, evento) {
   return { ...estado, retos };
 }
 
+// Sección que main.js debe mostrar tras una transición, o null si se deja la que hay (pura, testeable).
+// En iniciando se deja a la vista la portada estática del HTML; pero si se llega desde otra pantalla al volver a la
+// portada (VOLVER_PORTADA) o por MEDIANOCHE, se muestra la portada para que no se quede visible el resultado anterior
+// mientras se carga el día. En iniciando las tarjetas no actúan: ABRIR_RETO solo vale desde la portada.
+export function pantallaAMostrar(pantallaPrevia, pantallaNueva, tipoEvento) {
+  if (pantallaNueva !== 'iniciando') return pantallaNueva;
+  if (pantallaPrevia !== 'iniciando' && (tipoEvento === 'VOLVER_PORTADA' || tipoEvento === 'MEDIANOCHE')) return 'portada';
+  return null;
+}
+
 export function transicion(estado, evento) {
   const { pantalla, fase } = estado;
   switch (evento?.tipo) {

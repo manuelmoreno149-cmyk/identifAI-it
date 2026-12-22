@@ -1,9 +1,11 @@
 // Pruebas de navegador de Mensaje interceptado (spec 18.13, 229). Usan Playwright solo si está disponible:
 //   npx --yes -p playwright node --test tests/navegador-mensaje.test.mjs
 // Sin Playwright (npm test normal) o sin el lote de prueba (npm run mensajes -- --ejemplo) se saltan.
-// Sirven la raíz del repositorio con un servidor estático propio en 127.0.0.1 y juegan sobre
-// capturas/mensajes/ejemplo/ con ?probar=mensaje&fecha=2026-12-21 (n.º 1). Guardan capturas en
-// capturas/mensajes/interfaz/ y PNG de muestra en capturas/mensajes/png/ (CAPTURAS=0 lo desactiva).
+// El reto ya está lanzado (LANZAMIENTOS.mensaje): ?probar=mensaje ya no existe. Sirven el sitio con un servidor
+// estático propio en 127.0.0.1 que superpone data/mensajes/ y fonts/mensajes/ con el lote de
+// capturas/mensajes/ejemplo/ (sin tocar lo publicado) y juegan «hoy» desplazando Date del navegador al día pedido
+// a las 12:00 UTC (n.º 1 = 2026-12-21), con los almacenes reales (localStorage) de cada contexto.
+// Guardan capturas en capturas/mensajes/interfaz/ y PNG de muestra en capturas/mensajes/png/ (CAPTURAS=0 lo desactiva).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -109,12 +111,16 @@ let servidor = null;
 let puerto = 0;
 const peticiones = [];
 
+// Lo que se sirve del lote de prueba en lugar de lo publicado.
+const SUPERPUESTO = /^\/(data\/mensajes|fonts\/mensajes)\//;
+
 function servir() {
   const s = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     peticiones.push(url.pathname);
-    let ruta = path.resolve(path.join(RAIZ, decodeURIComponent(url.pathname)));
-    if (!ruta.startsWith(RAIZ)) return void res.writeHead(403).end();
+    const base = SUPERPUESTO.test(url.pathname) ? path.join(RAIZ, 'capturas/mensajes/ejemplo') : RAIZ;
+    let ruta = path.resolve(path.join(base, decodeURIComponent(url.pathname)));
+    if (!ruta.startsWith(base)) return void res.writeHead(403).end();
     try {
       if (fs.statSync(ruta).isDirectory()) ruta = path.join(ruta, 'index.html');
       res.writeHead(200, { 'content-type': TIPOS[path.extname(ruta)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
@@ -161,6 +167,28 @@ async function portadaLista(page) {
   await page.waitForFunction(() => /\d\d:\d\d:\d\d/.test(document.getElementById('portada-cuenta-atras')?.textContent ?? ''));
 }
 
+// «Hoy» es el día pedido (12:00 UTC = 13:00 en Madrid): solo se desplaza Date; el resto del tiempo corre normal.
+// El desfase se fija una vez por contexto y fecha (no en cada carga), para que el reloj siga avanzando al recargar
+// y entre pestañas del mismo contexto.
+async function fijarFecha(page, fecha) {
+  const ctx = page.context();
+  ctx.desfases ??= {};
+  ctx.desfases[fecha] ??= Date.parse(`${fecha}T12:00:00Z`) - Date.now();
+  await page.addInitScript(({ desfase }) => {
+    const Real = Date;
+    class Simulada extends Real {
+      constructor(...a) {
+        if (a.length === 0) super(Real.now() + desfase);
+        else super(...a);
+      }
+      static now() {
+        return Real.now() + desfase;
+      }
+    }
+    window.Date = Simulada;
+  }, { desfase: ctx.desfases[fecha] });
+}
+
 async function pagina(nav, { ancho = 1280, alto = 720, idioma = 'en', fecha = FECHA, query = '', host = '127.0.0.1', ruta = null, tactil = false, contexto = null, esperar = null } = {}) {
   const ctx =
     contexto ??
@@ -170,6 +198,7 @@ async function pagina(nav, { ancho = 1280, alto = 720, idioma = 'en', fecha = FE
     (r) => r.abort()
   );
   const page = await ctx.newPage();
+  if (fecha !== null) await fijarFecha(page, fecha);
   page.errores = [];
   page.fuentes = [];
   page.on('pageerror', (e) => page.errores.push(e.message));
@@ -182,7 +211,7 @@ async function pagina(nav, { ancho = 1280, alto = 720, idioma = 'en', fecha = FE
   page.on('request', (r) => {
     if (r.url().endsWith('.woff2') && r.url().includes('/mensajes/')) page.fuentes.push(path.basename(new URL(r.url()).pathname, '.woff2'));
   });
-  const direccion = ruta ?? `/${idioma}/?probar=mensaje&fecha=${fecha}${query}`;
+  const direccion = ruta ?? `/${idioma}/${query ? `?${query.replace(/^&/, '')}` : ''}`;
   await page.goto(`http://${host}:${puerto}${direccion}`);
   if (esperar === null) await portadaLista(page);
   else await page.waitForSelector(esperar);
@@ -360,7 +389,7 @@ function t(idioma) {
 }
 
 // ---------------------------------------------------------------------------------------------
-test('prueba local: tarjeta activa, instrucciones, aviso y partida completa con todas las revelaciones', { skip: saltar, timeout: 240000 }, async () => {
+test('lote de prueba servido: tarjeta activa, instrucciones, aviso y partida completa con todas las revelaciones', { skip: saltar, timeout: 240000 }, async () => {
   for (const [motor, nav] of MOTORES()) {
     for (const idioma of IDIOMAS) {
       const g = t(idioma).mensaje;
@@ -373,8 +402,9 @@ test('prueba local: tarjeta activa, instrucciones, aviso y partida completa con 
       assert.equal(tarjeta.disabled, null, `${contexto}: la tarjeta debe estar activa`);
       assert.equal(tarjeta.proxima, 'no');
       assert.equal(tarjeta.numero, t(idioma).portada.tarjeta_mensaje.replace('{n}', '1'));
-      assert.match(await page.textContent('#aviso-previsualizacion'), idioma === 'en' ? /Local test of Intercepted message/ : /Prueba local/);
-      assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex');
+      // Con el reto lanzado ya no hay aviso de prueba local ni noindex: es el juego de verdad (con los datos del lote).
+      assert.equal(await page.isHidden('#aviso-previsualizacion'), true, 'sin aviso de prueba local');
+      assert.equal(await page.locator('meta[name="robots"][content*="noindex"]').count(), 0, 'sin noindex');
 
       await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
       await page.waitForSelector('#pantalla-instrucciones:not([hidden])');
@@ -503,9 +533,9 @@ test('prueba local: tarjeta activa, instrucciones, aviso y partida completa con 
       assert.equal(await page.evaluate(() => document.getElementById('mensaje-texto').textContent), '');
       assert.equal(await page.evaluate(() => document.querySelectorAll('[data-verdad]').length), 0, 'ya no queda data-verdad fuera de la ficha abierta');
       // Almacén: solo respuestas y puntos
-      const almacen = await page.evaluate(() => localStorage.getItem('identifaiit.prueba.mensaje.v1'));
-      assert.ok(almacen, 'guardado en la clave de prueba');
-      assert.equal(await page.evaluate(() => localStorage.getItem('identifaiit.mensaje.v1')), null, 'nunca la clave real con la prueba');
+      const almacen = await page.evaluate(() => localStorage.getItem('identifaiit.mensaje.v1'));
+      assert.ok(almacen, 'guardado en su clave');
+      assert.equal(await page.evaluate(() => Object.keys(localStorage).some((k) => k.includes('prueba'))), false, 'ya no existen las claves de prueba');
       assert.deepEqual(page.errores, [], `${contexto}: errores de página`);
       await page.ctx.close();
     }
@@ -578,7 +608,7 @@ test('ocultar la pestaña: 2 s no penaliza, más de 3 s deja el mensaje a 0', { 
     await abrirPartida(page);
     await ocultar(page, 2000);
     assert.equal(await page.getAttribute('#pantalla-mensaje', 'data-fase'), 'responder', `${motor}: 2 s no penaliza`);
-    const salida = await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')).partidas['2026-12-21'].salida);
+    const salida = await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1')).partidas['2026-12-21'].salida);
     assert.equal(salida, null, 'al volver se borra la salida apuntada');
     await ocultar(page, 3400);
     await esperarRevelacion(page);
@@ -586,7 +616,7 @@ test('ocultar la pestaña: 2 s no penaliza, más de 3 s deja el mensaje a 0', { 
     assert.equal(r.banda, t('es').mensaje.oculta);
     assert.equal(r.eleccion, 'ninguna');
     assert.equal(r.puntos, '0');
-    const partida = await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')).partidas['2026-12-21']);
+    const partida = await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1')).partidas['2026-12-21']);
     assert.deepEqual(partida.respuestas[0], { tipo: 'ausente' });
     assert.equal(partida.estado, 'en_curso');
     await page.ctx.close();
@@ -640,7 +670,7 @@ test('recargar y reanudar: dentro de 3 s sigue en el mismo mensaje; pasado ese t
     r = await revelacion(page);
     assert.equal(r.banda, g.oculta);
     assert.equal(await page.textContent('#mensaje-siguiente-texto'), t('en').partida.boton_ver_resultado);
-    const guardada = await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')));
+    const guardada = await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1')));
     assert.equal(guardada.partidas['2026-12-21'].estado, 'terminada');
     assert.equal(guardada.racha, 1);
     await siguiente(page);
@@ -671,43 +701,38 @@ test('dos pestañas: la que reanuda toma la partida y la otra pasa a ya jugado',
   }
 });
 
-test('en producción (host que no es local) ?probar se ignora: la tarjeta sigue «Próximamente» y no se pide nada del reto', { skip: saltar, timeout: 60000 }, async () => {
+test('antes del lanzamiento (2026-12-20) la tarjeta sigue «Próximamente», ?probar se ignora y no se pide nada del reto', { skip: saltar, timeout: 60000 }, async () => {
   if (!chromium) return; // el host de prueba se asigna con una opción de Chromium
-  for (const idioma of IDIOMAS) {
-    peticiones.length = 0;
-    const page = await pagina(chromium, { idioma, host: 'prueba.test' });
-    const tarjeta = await page.evaluate(() => {
-      const b = document.querySelector('[data-reto-boton="mensaje"]');
-      return {
-        disabled: b.getAttribute('aria-disabled'),
-        proxima: b.dataset.proxima,
-        numero: document.getElementById('reto-mensaje-numero').textContent,
-        estado: document.getElementById('reto-mensaje-estado').textContent,
-        aviso: document.getElementById('aviso-previsualizacion').hidden,
-        casos: document.getElementById('reto-mensaje-casos').hidden,
-        claves: Object.keys(localStorage)
-      };
-    });
-    assert.equal(tarjeta.disabled, 'true');
-    assert.equal(tarjeta.proxima, 'si');
-    assert.equal(tarjeta.numero, '');
-    assert.equal(tarjeta.estado, t(idioma).portada.proximamente);
-    assert.equal(tarjeta.aviso, true);
-    assert.equal(tarjeta.casos, true);
-    assert.ok(!tarjeta.claves.some((c) => c.includes('mensaje')), 'ninguna clave de mensajes');
-    await page.click('[data-reto-boton="mensaje"]', { force: true });
-    await page.waitForTimeout(300);
-    assert.equal(await page.isVisible('#pantalla-portada'), true, 'no abre nada');
-    assert.ok(!peticiones.some((p) => /capturas\/|data\/mensajes|data\/mapa\.json|fonts\/mensajes/.test(p)), `peticiones de mensajes: ${peticiones.filter((p) => /capturas\/|mensajes|mapa/.test(p))}`);
-    assert.deepEqual(page.errores, []);
-    await page.ctx.close();
+  // Un host que no es local y uno local: ?probar=mensaje ya no abre nada en ninguno.
+  for (const host of ['prueba.test', '127.0.0.1']) {
+    for (const idioma of IDIOMAS) {
+      peticiones.length = 0;
+      const page = await pagina(chromium, { idioma, host, fecha: '2026-12-20', query: '&probar=mensaje' });
+      const tarjeta = await page.evaluate(() => {
+        const b = document.querySelector('[data-reto-boton="mensaje"]');
+        return {
+          disabled: b.getAttribute('aria-disabled'),
+          proxima: b.dataset.proxima,
+          estado: document.getElementById('reto-mensaje-estado').textContent,
+          aviso: document.getElementById('aviso-previsualizacion').hidden,
+          casos: document.getElementById('reto-mensaje-casos').hidden,
+          claves: Object.keys(localStorage)
+        };
+      });
+      assert.equal(tarjeta.disabled, 'true', `${host}/${idioma}`);
+      assert.equal(tarjeta.proxima, 'si');
+      assert.equal(tarjeta.estado, t(idioma).portada.proximamente);
+      assert.equal(tarjeta.aviso, true);
+      assert.equal(tarjeta.casos, true);
+      assert.ok(!tarjeta.claves.some((c) => c.includes('mensaje')), 'ninguna clave de mensajes');
+      await page.click('[data-reto-boton="mensaje"]', { force: true });
+      await page.waitForTimeout(300);
+      assert.equal(await page.isVisible('#pantalla-portada'), true, 'no abre nada');
+      assert.ok(!peticiones.some((p) => /capturas\/|data\/mensajes|data\/mapa\.json|fonts\/mensajes/.test(p)), `peticiones de mensajes: ${peticiones.filter((p) => /capturas\/|mensajes|mapa/.test(p))}`);
+      assert.deepEqual(page.errores, []);
+      await page.ctx.close();
+    }
   }
-  // También en un host local, sin ?probar: ni caso ni peticiones.
-  peticiones.length = 0;
-  const local = await pagina(chromium, { idioma: 'en', ruta: `/en/?fecha=${FECHA}` });
-  assert.equal(await local.getAttribute('[data-reto-boton="mensaje"]', 'aria-disabled'), 'true');
-  assert.ok(!peticiones.some((p) => /capturas\/|data\/mensajes|data\/mapa\.json/.test(p)));
-  await local.ctx.close();
 });
 
 test('tocar (pantalla táctil) clava la chincheta; confirmar y siguiente por botón', { skip: saltar, timeout: 120000 }, async () => {
@@ -851,8 +876,8 @@ test('capturas de la lista de casos anteriores, la carga y el error del mapa', {
         await listo(page);
         assert.equal(await page.textContent('#mensaje-titulo-caso'), t(idioma).mensaje.caso_archivo.replace('{n}', '2'));
         await foto(page, 'caso-anterior', ctx);
-        assert.equal(await page.evaluate(() => localStorage.getItem('identifaiit.prueba.mensaje.archivo.v1') !== null), true, 'el caso anterior va a su almacén');
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1') ?? '{"partidas":{}}').partidas['2026-12-22'] ?? null), null, 'no al del día');
+        assert.equal(await page.evaluate(() => localStorage.getItem('identifaiit.mensaje.archivo.v1') !== null), true, 'el caso anterior va a su almacén');
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1') ?? '{"partidas":{}}').partidas['2026-12-22'] ?? null), null, 'no al del día');
         await page.ctx.close();
 
         // Error del mapa y cargando (mapa lento)
@@ -864,7 +889,7 @@ test('capturas de la lista de casos anteriores, la carga y el error del mapa', {
         await e.waitForSelector('#pantalla-error:not([hidden])');
         assert.equal(await e.textContent('#error-texto'), t(idioma).errores.mapa);
         await foto(e, 'error-mapa', ctx);
-        const guardado = await e.evaluate(() => localStorage.getItem('identifaiit.prueba.mensaje.v1'));
+        const guardado = await e.evaluate(() => localStorage.getItem('identifaiit.mensaje.v1'));
         assert.equal(guardado === null || !JSON.parse(guardado).partidas['2026-12-21'], true, 'un error del mapa no gasta el intento');
         // Reintentar con la red de vuelta: carga el mapa y empieza la partida (aquí se gasta el intento)
         await ctxError.unroute('**/data/mapa.json');
@@ -949,18 +974,18 @@ test('PNG de muestra de 1080x1080 (normal, pleno dorado y caso anterior) y texto
   }
 });
 
-test('el reto no escribe en los almacenes de los demás retos ni en la clave real', { skip: saltar, timeout: 120000 }, async () => {
+test('el reto escribe solo en su almacén (nunca en los de los demás retos ni en claves de prueba)', { skip: saltar, timeout: 120000 }, async () => {
   const nav = chromium ?? webkit;
   const page = await pagina(nav, { idioma: 'en' });
   await abrirPartida(page);
   await page.click('#mensaje-sello');
   await confirmar(page);
   const claves = await page.evaluate(() => Object.keys(localStorage).sort());
-  assert.ok(claves.includes('identifaiit.prueba.mensaje.v1'));
-  assert.ok(!claves.includes('identifaiit.mensaje.v1'));
+  assert.ok(claves.includes('identifaiit.mensaje.v1'));
+  assert.ok(!claves.some((c) => c.includes('prueba')), 'sin claves de prueba');
   assert.ok(!claves.includes('identifaiit.v3') || true);
   assert.ok(!claves.includes('identifaiit.caja.v1'));
-  const partida = await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')).partidas['2026-12-21']);
+  const partida = await page.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1')).partidas['2026-12-21']);
   assert.equal(partida.n, 1);
   assert.deepEqual(Object.keys(partida).sort(), ['estado', 'n', 'puntos', 'respuestas', 'salida', 'sesion', 'vista']);
   assert.deepEqual(partida.respuestas[0], { tipo: 'sello' });
@@ -992,7 +1017,7 @@ test('textos de 250 grafemas (latino, CJK, árabe, devanagari) a 360x640 y 640x3
         const etiqueta = `${motor} ${ancho}x${alto} ${idioma}`;
         const ctx = await nav.newContext({ viewport: { width: ancho, height: alto }, locale: idioma === 'es' ? 'es-ES' : 'en-US' });
         try {
-          await ctx.route(/\/capturas\/mensajes\/ejemplo\/data\/mensajes\/1\.json$/, async (route) => {
+          await ctx.route(/\/data\/mensajes\/1\.json$/, async (route) => {
             const dia = JSON.parse(fs.readFileSync(DIA1, 'utf8'));
             extremos.forEach(([, tx], i) => {
               dia.textos[i] = ofuscarTextoMensaje({ fuente: textos[i].fuente, texto: tx }, dia.clave, 1, i);
@@ -1166,18 +1191,18 @@ test('553 medianoche: la partida del 22 a medias, al cargar el 23 (page.clock 23
       await confirmar(p1);
       await siguiente(p1);
       await listo(p1); // en el 2.º, sin responder
-      const antes = await p1.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')).partidas['2026-12-22']);
+      const antes = await p1.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1')).partidas['2026-12-22']);
       assert.equal(antes.estado, 'en_curso');
       await p1.close();
       const p2 = await ctx.newPage();
       await p2.clock.install({ time: new Date('2026-12-23T22:59:58Z') }); // 23:59:58 en Madrid (UTC+1)
       p2.errores = [];
       p2.on('pageerror', (e) => p2.errores.push(e.message));
-      await p2.goto(`http://127.0.0.1:${puerto}/en/?probar=mensaje&fecha=2026-12-23`);
+      await p2.goto(`http://127.0.0.1:${puerto}/en/`);
       await portadaLista(p2);
       await p2.clock.runFor(3000);
       await p2.waitForTimeout(300);
-      const despues = await p2.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')).partidas['2026-12-22']);
+      const despues = await p2.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1')).partidas['2026-12-22']);
       assert.equal(despues.estado, 'terminada', `${motor}: la del 22 queda terminada`);
       assert.deepEqual(despues.respuestas.map((r) => r.tipo), ['sello', 'ausente', 'ausente', 'ausente', 'ausente'], 'lo respondido se conserva y lo pendiente queda ausente');
       assert.deepEqual(despues.puntos.slice(1), [0, 0, 0, 0], 'los pendientes cuentan 0');
@@ -1212,7 +1237,7 @@ function diaFabricado(casos) {
 async function paginaConDia(nav, { ancho, alto, idioma, dia = null, query = '' }) {
   const ctx = await nav.newContext({ viewport: { width: ancho, height: alto }, acceptDownloads: true, locale: idioma === 'es' ? 'es-ES' : 'en-US' });
   if (dia) {
-    await ctx.route(/\/capturas\/mensajes\/ejemplo\/data\/mensajes\/1\.json$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dia) }));
+    await ctx.route(/\/data\/mensajes\/1\.json$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(dia) }));
   }
   return pagina(nav, { ancho, alto, idioma, contexto: ctx, query });
 }
