@@ -168,6 +168,7 @@ import {
   URL_CC0
 } from './mensaje.js';
 import { crearMapa, pasoTeclado } from './mapa.js';
+import { crearEstadisticas, estadisticasActivas, partesPosicion, valorEstadistica } from './estadisticas.js';
 import {
   crearTemporizador,
   esperarPintado,
@@ -213,6 +214,20 @@ const almacenMensajeSesion = prueba ? undefined : almacenSesion;
 const claveMensaje = prueba ? CLAVES_PRUEBA_MENSAJE.dia : CLAVE_MENSAJE;
 const claveMensajeArchivo = prueba ? CLAVES_PRUEBA_MENSAJE.archivo : CLAVE_MENSAJE_ARCHIVO;
 let fechaPrueba = null;
+
+// Porcentaje de jugadores [21.13.7]: con URL_ESTADISTICAS = null, fuera de identifaiit.com, en previsualización o en prueba
+// no hace nada (ni crea el id ni pide nada). Solo localStorage: sin él no se envía.
+function almacenEstadisticas() {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+const estadisticas = crearEstadisticas({
+  activa: estadisticasActivas({ hostname: location.hostname, previsualizacion: fechaFija !== null, prueba: modoPrueba || prueba !== null }),
+  almacen: almacenEstadisticas()
+});
 
 // Fecha efectiva: previsualización, día elegido en modo prueba o fecha de Madrid [11.3].
 function hoy() {
@@ -418,6 +433,7 @@ function despachar(evento) {
 
 // Efectos que deben ocurrir antes de pintar nada (guardar la partida, elegir textos).
 function antesDeRender(previo, nuevo, evento) {
+  if (previo.pantalla !== nuevo.pantalla) olvidarPosicion();
   if (evento.tipo === 'ELEGIR_MODO') {
     if (nuevo.reto === 'caja') aplicarCaja(false, (d) => conAjustesCaja(d, { modo: nuevo.modoCaja }));
     else aplicar((d) => conAjustes(d, { modo: nuevo.modo }));
@@ -453,6 +469,7 @@ function antesDeRender(previo, nuevo, evento) {
     if (nuevo.archivo) aplicarArchivo((d) => terminarSinRacha(d, nuevo.reto, nuevo.fecha, sesion));
     else aplicar((d) => registrarFin(d, nuevo.reto, nuevo.fecha, nuevo.fecha, sesion));
     terminadaAqui = true;
+    apuntarEstadisticas(nuevo, nuevo.reto, nuevo.reto === 'imagenes' ? nuevo.modo : null, { aciertos: contarAciertos(nuevo.resultados) });
   }
 }
 
@@ -482,6 +499,7 @@ function despuesDeRender(previo, nuevo) {
 
   despuesDeRenderCaja(previo, nuevo);
   despuesDeRenderMensaje(previo, nuevo);
+  if (previo.pantalla !== nuevo.pantalla && (nuevo.pantalla === 'resultado' || nuevo.pantalla === 'ya-jugado')) pedirPosicion(nuevo);
 
   if (nuevo.pantalla === 'caso' && nuevo.fase === 'pregunta') {
     const nuevaPrueba =
@@ -515,12 +533,73 @@ function antesDeRenderCaja(previo, nuevo, evento) {
     aplicarCaja(nuevo.archivo, (d) =>
       registrarIntentoCaja(d, fecha, { intento, pistas: pistasIntento, final: ahora.final, codigo: ahora.codigo }, sesionCaja)
     );
-    if (ahora.final !== null) terminadaCajaAqui = true;
+    if (ahora.final !== null) {
+      terminadaCajaAqui = true;
+      apuntarEstadisticas(nuevo, 'caja', nuevo.modoCaja, { final: ahora.final, usados: ahora.intentos.length });
+    }
   }
   if (ahora.notas !== antes.notas) {
     aplicarCaja(nuevo.archivo, (d) => registrarNotasCaja(d, fecha, ahora.notas, sesionCaja));
   }
   if (evento.tipo === 'FIN_ANIMACION' && antes.animacion === 'fallo' && movimientoReducido()) falloFijo = true;
+}
+
+// ---- Porcentaje de jugadores [21.12, 21.13.7]: efectos de main.js, sin tocar el estado ni los almacenes de progreso ----
+let posicionPantalla = null;
+let testigoPosicion = 0;
+
+// Al terminar en vivo la partida de hoy: apunta el envío y lo manda sin esperar. Nunca casos anteriores.
+function apuntarEstadisticas(nuevo, juego, modo, datosPartida) {
+  if (nuevo.archivo) return;
+  try {
+    estadisticas.terminar({ juego, fecha: nuevo.fecha, modo, valor: valorEstadistica(juego, modo, datosPartida) });
+  } catch {
+    // sin estadísticas: el juego sigue igual
+  }
+}
+
+function olvidarPosicion() {
+  testigoPosicion++;
+  posicionPantalla = null;
+}
+
+// Al llegar a resultado o ya-jugado de hoy: reintenta el envío pendiente o consulta; pinta si hay respuesta y sigue ahí.
+function pedirPosicion(nuevo) {
+  if (nuevo.archivo) return;
+  const reto = nuevo.reto;
+  const fecha = nuevo.pantalla === 'resultado' ? nuevo.fecha : (nuevo.retos[reto]?.caso?.fecha ?? fechaCarga);
+  if (!fecha || fecha !== hoy()) return;
+  const promesa = estadisticas.mostrar({ juego: reto, fecha });
+  if (!promesa) return;
+  const mio = ++testigoPosicion;
+  promesa.then((r) => {
+    if (mio !== testigoPosicion || !r?.posicion) return;
+    posicionPantalla = r.posicion;
+    pintarPosicion(estado.pantalla);
+  });
+}
+
+function pintarPosicion(pantalla) {
+  const destino = pantalla === 'resultado' ? 'resultado-posicion' : pantalla === 'ya-jugado' ? 'ya-jugado-posicion' : null;
+  for (const id of ['resultado-posicion', 'ya-jugado-posicion']) {
+    const el = $(id);
+    const partes = id === destino && posicionPantalla ? partesPosicion(posicionPantalla, t().estadisticas) : null;
+    if (!partes) {
+      if (!el.hidden) el.replaceChildren();
+      el.hidden = true;
+      continue;
+    }
+    el.replaceChildren(
+      ...partes.map((p) => {
+        if (!p.cifra) return document.createTextNode(p.texto);
+        const span = document.createElement('span');
+        span.className = 'posicion-cifra';
+        span.textContent = p.texto;
+        return span;
+      })
+    );
+    el.hidden = false;
+  }
 }
 
 function movimientoReducido() {
@@ -1835,6 +1914,7 @@ function render(e, visible = e.pantalla !== 'iniciando' ? e.pantalla : null) {
   if (e.pantalla === 'mensaje' && e.mensaje) renderMensaje(e);
   if (e.pantalla === 'resultado') renderResultado(e);
   if (e.pantalla === 'ya-jugado') renderYaJugado();
+  pintarPosicion(e.pantalla);
   if (e.pantalla === 'sin-casos') {
     $('sin-casos-texto').textContent =
       calendario?.lanzamiento === null ? t().sin_casos.sin_lanzamiento : t().sin_casos.texto;
@@ -3142,7 +3222,10 @@ function antesDeRenderMensaje(previo, nuevo, evento) {
   if (antes.fase === 'responder' && ahora.fase === 'revelacion') {
     const i = ahora.indice;
     aplicarMensaje(nuevo.archivo, (d) => registrarRespuestaMensaje(d, fecha, { indice: i, respuesta: ahora.respuestas[i], puntos: ahora.puntos[i] }, sesionMensaje));
-    if (i === 4) terminadaMensajeAqui = true;
+    if (i === 4) {
+      terminadaMensajeAqui = true;
+      apuntarEstadisticas(nuevo, 'mensaje', null, { total: totalMensaje(ahora.puntos) });
+    }
   }
 }
 

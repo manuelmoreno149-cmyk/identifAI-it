@@ -17,7 +17,9 @@
     "lanzamiento": "node herramientas/lanzamiento.mjs",
     "afirmaciones": "node herramientas/importar-afirmaciones.mjs",
     "caja": "node herramientas/caja.mjs",
-    "mensajes": "node herramientas/mensajes.mjs"
+    "mensajes": "node herramientas/mensajes.mjs",
+    "estadisticas:desplegar": "npx wrangler@4 deploy --config worker/wrangler.toml",
+    "estadisticas:esquema": "npx wrangler@4 d1 execute identifaiit-estadisticas --remote --file=worker/schema.sql --config worker/wrangler.toml"
   },
   "devDependencies": {
     "sharp": "^0.33.5",

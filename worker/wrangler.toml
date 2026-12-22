@@ -1,0 +1,33 @@
+# Servicio de estadísticas de identifAI-it (spec 21.13). Sin secretos: SAL se crea con `wrangler secret put SAL`.
+# Se despliega con npx wrangler@4 (ver README.md); no hay devDependencies.
+name = "identifaiit-estadisticas"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+ORIGEN = "https://identifaiit.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "identifaiit-estadisticas"
+database_id = "PENDIENTE"            # lo pone el usuario tras `wrangler d1 create` (no es secreto)
+
+# Límite por IP sin guardarla: la clave es un hash de la IP con la sal (21.13.5).
+[[ratelimits]]
+name = "LIMITE_ENVIOS"
+namespace_id = "2101"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "LIMITE_CONSULTAS"
+namespace_id = "2102"
+simple = { limit = 60, period = 60 }
+
+# Limpieza diaria de los envíos de hace más de 2 días.
+[triggers]
+crons = ["17 3 * * *"]
+
+# Sin registros.
+[observability]
+enabled = false
