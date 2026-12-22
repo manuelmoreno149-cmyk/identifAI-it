@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MODOS,
+  pantallaAMostrar,
   MODO_POR_DEFECTO,
   VOTOS,
   modoValido,
@@ -913,4 +914,26 @@ test('anti-trampas: ni el estado de instrucciones ni el de portada llevan la ver
   const fin = ir(enAfirmaciones(4), 'PINTADA', { tipo: 'VOTO', voto: 'autentica' }, 'SIGUIENTE');
   assert.equal(fin.texto, null);
   assert.equal(fin.ficha, null);
+});
+
+test('pantallaAMostrar: al volver a la portada o en MEDIANOCHE no se queda a la vista la pantalla anterior', () => {
+  // Pantallas normales: se muestra la suya.
+  assert.equal(pantallaAMostrar('portada', 'instrucciones', 'ABRIR_RETO'), 'instrucciones');
+  // Desde un caso anterior: VOLVER_PORTADA pasa a iniciando y se enseña la portada, no el resultado.
+  assert.equal(pantallaAMostrar('resultado', 'iniciando', 'VOLVER_PORTADA'), 'portada');
+  assert.equal(pantallaAMostrar('ya-jugado', 'iniciando', 'VOLVER_PORTADA'), 'portada');
+  // MEDIANOCHE desde otra pantalla (la tabla la procesa en portada, instrucciones, ya-jugado y sin-casos).
+  assert.equal(pantallaAMostrar('ya-jugado', 'iniciando', 'MEDIANOCHE'), 'portada');
+  assert.equal(pantallaAMostrar('instrucciones', 'iniciando', 'MEDIANOCHE'), 'portada');
+  // Arranque (ya en iniciando) y recargas del propio iniciando: no se toca nada, la portada estática ya está a la vista.
+  assert.equal(pantallaAMostrar('iniciando', 'iniciando', 'CAMBIAR_IDIOMA'), null);
+  assert.equal(pantallaAMostrar(null, 'iniciando', undefined), null);
+  // Elegir otro caso desde una lista no enseña la portada de paso.
+  assert.equal(pantallaAMostrar('resultado', 'iniciando', 'ELEGIR_CASO'), null);
+  // Con las transiciones reales: ABRIR_RETO en iniciando no hace nada (las tarjetas aún no cargadas no actúan).
+  const ini = transicion(estadoInicial({}), { tipo: 'ABRIR_RETO', reto: 'imagenes' });
+  assert.equal(ini.pantalla, 'iniciando');
+  const medianoche = transicion({ ...estadoInicial({}), pantalla: 'ya-jugado' }, { tipo: 'MEDIANOCHE' });
+  assert.equal(medianoche.pantalla, 'iniciando');
+  assert.equal(pantallaAMostrar('ya-jugado', medianoche.pantalla, 'MEDIANOCHE'), 'portada');
 });

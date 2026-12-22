@@ -133,9 +133,17 @@ test('402. enlace de consentimiento: oculto, último de la fila, sin acción; ma
   for (const f of readdirSync(new URL('../css/', import.meta.url))) {
     const css = readFileSync(new URL(`../css/${f}`, import.meta.url), 'utf8');
     for (const regla of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      if (/portada-consentimiento|\.pie-boton/.test(regla[1])) assert.doesNotMatch(regla[2], /display\s*:/, `${f}: ${regla[1].trim()}`);
+      // 20.4: la regla compartida de la fila (#portada-enlaces a, #portada-enlaces .pie-boton) puede dar display;
+      // lo que importa es que [hidden] siga mandando (comprobado abajo). Cualquier otra regla del botón no puede.
+      const compartida = /^#portada-enlaces a,\s*#portada-enlaces \.pie-boton$/.test(regla[1].trim());
+      if (/portada-consentimiento|\.pie-boton/.test(regla[1]) && !compartida) assert.doesNotMatch(regla[2], /display\s*:/, `${f}: ${regla[1].trim()}`);
     }
   }
+});
+
+test('402b. hidden manda sobre cualquier display de la fila de enlaces (base.css)', () => {
+  const base = readFileSync(new URL('../css/base.css', import.meta.url), 'utf8');
+  assert.match(base, /\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/);
 });
 
 test('main.js y raiz.js: contrato de la fase 5 (10.4.4, 10.13, 10.1.1)', () => {

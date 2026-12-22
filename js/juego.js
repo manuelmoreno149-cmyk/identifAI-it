@@ -313,6 +313,16 @@ function otraPestanaCaja(estado, evento) {
   return { ...estado, retos };
 }
 
+// Sección que main.js debe mostrar tras una transición, o null si se deja la que hay (pura, testeable).
+// En iniciando se deja a la vista la portada estática del HTML; pero si se llega desde otra pantalla al volver a la
+// portada (VOLVER_PORTADA) o por MEDIANOCHE, se muestra la portada para que no se quede visible el resultado anterior
+// mientras se carga el día. En iniciando las tarjetas no actúan: ABRIR_RETO solo vale desde la portada.
+export function pantallaAMostrar(pantallaPrevia, pantallaNueva, tipoEvento) {
+  if (pantallaNueva !== 'iniciando') return pantallaNueva;
+  if (pantallaPrevia !== 'iniciando' && (tipoEvento === 'VOLVER_PORTADA' || tipoEvento === 'MEDIANOCHE')) return 'portada';
+  return null;
+}
+
 export function transicion(estado, evento) {
   const { pantalla, fase } = estado;
   switch (evento?.tipo) {
@@ -620,4 +630,55 @@ export function estadoEnListaMensaje(partidaDia, partidaArchivo) {
     if (p.estado === 'en_curso') return { situacion: 'curso', k: respondidosMensaje(p.respuestas) };
   }
   return { situacion: 'pendiente' };
+}
+
+// Botón principal de cada tarjeta de la portada [20.3.4, 20.5.1, D-399]. Pura: sin DOM ni fechas.
+// info: { reto, situacion, aciertos?, usados?, max?, abierta?, total?, k? }; textos: TEXTOS[idioma].portada.
+// `total` llega ya formateado (cadena). Devuelve { texto, desactivado }.
+export const SITUACIONES_TARJETA = Object.freeze(['nuevo', 'terminada', 'en_curso', 'otra_pestana', 'sin_caso', 'proxima']);
+
+export function botonTarjeta(info, textos) {
+  if (info === null || typeof info !== 'object') throw new TypeError('botonTarjeta: info no válida');
+  if (textos === null || typeof textos !== 'object') throw new TypeError('botonTarjeta: textos no válidos');
+  const { reto, situacion } = info;
+  if (!retoValido(reto)) throw new TypeError(`botonTarjeta: reto no válido (${reto})`);
+  if (!SITUACIONES_TARJETA.includes(situacion)) throw new TypeError(`botonTarjeta: situación no válida (${situacion})`);
+  const lleno = (plantilla, valores) =>
+    plantilla.replace(/\{(\w+)\}/g, (marca, clave) => (Object.hasOwn(valores, clave) ? String(valores[clave]) : marca));
+  const numero = (v, nombre) => {
+    if (!Number.isFinite(v)) throw new TypeError(`botonTarjeta: falta ${nombre}`);
+    return v;
+  };
+  const resultado = (valor) => ({ texto: lleno(textos.boton_resultado, { resultado: valor }), desactivado: false });
+  switch (situacion) {
+    case 'nuevo':
+      return { texto: textos[`boton_${reto}`], desactivado: false };
+    case 'otra_pestana':
+      return { texto: textos.boton_otra_pestana, desactivado: false };
+    case 'sin_caso':
+      return { texto: textos.estado_sin_caso, desactivado: true };
+    case 'proxima':
+      return { texto: textos.proximamente, desactivado: true };
+    case 'terminada':
+      if (reto === 'caja') {
+        if (typeof info.abierta !== 'boolean') throw new TypeError('botonTarjeta: falta abierta');
+        if (!info.abierta) return resultado(textos.resultado_caja_bloqueada);
+        return resultado(
+          lleno(textos.resultado_caja_abierta, { usados: numero(info.usados, 'usados'), max: numero(info.max, 'max') })
+        );
+      }
+      if (reto === 'mensaje') {
+        if (typeof info.total !== 'string' && !Number.isFinite(info.total)) throw new TypeError('botonTarjeta: falta total');
+        return resultado(lleno(textos.resultado_mensaje, { total: info.total }));
+      }
+      return resultado(`${numero(info.aciertos, 'aciertos')}/5`);
+    case 'en_curso':
+      if (reto !== 'caja' && reto !== 'mensaje') throw new TypeError('botonTarjeta: en_curso solo en caja y mensaje');
+      return {
+        texto: lleno(textos.boton_continuar, { k: numero(info.k, 'k'), max: numero(info.max, 'max') }),
+        desactivado: false
+      };
+    default:
+      throw new TypeError('botonTarjeta: situación no válida');
+  }
 }

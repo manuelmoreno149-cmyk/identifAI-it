@@ -31,6 +31,7 @@ import {
   datosDelDia,
   analizarContenido,
   generarSitio,
+  ponerIdsComoJugar,
   generarNoEncontrada,
   generarRedireccion,
   comprobarSitio,
@@ -288,9 +289,11 @@ test('351 solo se archivan los días terminados en hora de España; nada de los 
   const dias2 = [...mapa.keys()].filter((r) => /case-\d+\/index|caso-\d+\/index/.test(r));
   assert.deepEqual(dias2.sort(), ['en/archive/case-1/index.html', 'en/archive/case-2/index.html', 'es/archivo/caso-1/index.html', 'es/archivo/caso-2/index.html']);
   const texto = todo(mapa);
+  // Los trazos de las ilustraciones SVG de la portada (20.3.3) llevan secuencias como "-3-": no son datos de ningún día.
+  const sinSvg = texto.replace(/<svg[\s\S]*?<\/svg>/g, '');
   for (let n = 3; n <= 7; n++) {
     for (const prohibido of [TEMAS[n - 1][0], TEMAS[n - 1][1], `-${n}-`, ...diaImagenes(n).pruebas]) {
-      assert.ok(!texto.includes(prohibido), `aparece "${prohibido}" del día ${n}`);
+      assert.ok(!sinSvg.includes(prohibido), `aparece "${prohibido}" del día ${n}`);
     }
   }
   assert.ok(texto.includes('SECRETOPROMPT-en-2-0') && texto.includes('SECRETOCLAIM-es-1-1'));
@@ -500,7 +503,7 @@ test('332 las guías no están en el juego (salvo el enlace del pie de la portad
   const mapa = generarSitio({ entradas: entradas(), ahoraMs: AHORA_DIAS });
   for (const s of SUBCADENAS_GUIAS) {
     for (const r of ['en/index.html', 'es/index.html']) {
-      assert.ok(!html(mapa, r).replace(/<a id="portada-guia-(?:en|es)"[^>]*>/g, "").includes(s), `${r} contiene ${s}`);
+      assert.ok(!html(mapa, r).replace(/<a id="portada-guia-(?:desinformacion-)?(?:en|es)"[^>]*>/g, "").replace(/(<(section|template) id="portada-texto(?:-otro)?"[^>]*>)[\s\S]*?(<\/\2>)/g, "$1$3").includes(s), `${r} contiene ${s}`);
       const m = new Map([...mapa, [r, html(mapa, r).replace('</body>', `<!-- ${s} --></body>`)]]);
       assert.match(comprobarSitio(m, existentesDeDisco(REPO), { pendientes: ['css/paginas.css', 'img/ui/icono.svg', 'img/og/portada-en.png', 'img/og/portada-es.png', 'js/raiz.js'] }).join('\n'), /el juego contiene la dirección de una guía/);
     }
@@ -1042,3 +1045,25 @@ function paginasPrueba() {
   assert.equal(analizarContenido(conTit, 'x.html', true).meta.titulo_mensaje, undefined);
   assert.equal(analizarContenido(ok.replace('h1: Uno', 'h1: Uno\nh1_mensaje:'), 'x.html', false).errores.length, 1);
 }
+
+test('DP-201 los h2 de Cómo jugar llevan ids neutros y los enlaces de la portada llevan ancla', () => {
+  for (const idioma of IDIOMAS) {
+    const html = ponerIdsComoJugar(ENTRADAS_REPO.contenido[idioma].como_jugar, idioma);
+    for (const r of ['imagenes', 'afirmaciones', 'caja', 'mensaje']) {
+      assert.equal((html.match(new RegExp(`<h2 id="como-jugar-${r}">`, 'g')) ?? []).length, 1, `${idioma} ${r}`);
+    }
+    assert.ok(!palabraProhibidaEnRuta('como-jugar-afirmaciones') && !palabraProhibidaEnRuta('como-jugar-imagenes'));
+  }
+  const mapa = generarSitio({ entradas: entradas(), ahoraMs: AHORA_DIAS });
+  const ids = entradas().calendario.dias.flatMap((d) => d.pruebas).map((id) => `casos/${id}.webp`);
+  const existentes = [...existentesDeDisco(REPO), ...ids, 'en/credits/index.html', 'es/creditos/index.html'];
+  const pendientes = ['css/paginas.css', 'img/ui/icono.svg', 'img/og/portada-en.png', 'img/og/portada-es.png', 'js/raiz.js'];
+  const comprobar = (m) => comprobarSitio(m, existentes, { pendientes });
+  assert.deepEqual(comprobar(mapa), []);
+  const portada = mapa.get('es/index.html');
+  assert.match(portada, /href="como-jugar\/#como-jugar-caja"/);
+  assert.match(mapa.get('en/index.html'), /how-to-play\/#como-jugar-mensaje"/);
+  // Un ancla que no existe en la página de destino es un error.
+  const roto = new Map(mapa).set('es/index.html', portada.replace('#como-jugar-caja', '#no-existe'));
+  assert.ok(comprobar(roto).some((e) => /ancla #no-existe/.test(e)));
+});

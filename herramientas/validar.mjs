@@ -68,7 +68,10 @@ import {
   leerAdsense,
   avisosMeta,
   comprobarAtributos,
+  comprobarPalabrasMensaje,
   comprobarListaBlanca,
+  bloquePortada,
+  CLAVE_PORTADA,
   comprobarSitio,
   diasArchivables,
   escaparHtml,
@@ -86,6 +89,21 @@ const normalizarLf = (s) => s.replace(/\r\n?/g, '\n');
 const NOMBRE_IDIOMA = { en: 'inglés', es: 'español' };
 // La fecha del antiguo lanzamiento fijo no puede aparecer en el código [D-95]; se arma por partes para que este archivo no la contenga.
 const FECHA_FIJA_ANTIGUA = ['2026', '11', '01'].join('-');
+
+// SVG en línea de las cuatro tarjetas de la portada [20.3.3]: sin metadatos (C2PA), sin role/aria-label/style y con ids ilu-*.
+function comprobarIlustraciones(r, html) {
+  const errores = [];
+  const err = (m) => errores.push(r + ': ' + m);
+  if (/<metadata|c2pa/i.test(html)) err('lleva <metadata> o c2pa (los SVG publicados no pueden llevar metadatos).');
+  const svgs = [...html.matchAll(/<svg\b[^>]*class="ilustracion-portada"[^>]*>[\s\S]*?<\/svg>/g)].map((m) => m[0]);
+  if (svgs.length !== 4) err('debe haber exactamente 4 svg.ilustracion-portada (hay ' + svgs.length + ').');
+  for (const svg of svgs) {
+    if (/\srole=|\saria-label=|\sstyle=|<style|\sxmlns:|\swidth="100%"|<script|<image|<foreignObject/i.test(svg)) err('un svg de portada lleva role, aria-label, style, xmlns:*, tamaño fijo, script o imagen.');
+    for (const id of svg.matchAll(/\sid="([^"]*)"/g)) if (!id[1].startsWith('ilu-')) err('el id "' + id[1] + '" de un svg de portada no empieza por ilu-.');
+    if (!/aria-hidden/.test(html)) err('las ilustraciones deben ir en un contenedor aria-hidden.');
+  }
+  return errores;
+}
 
 function fechaIso(x) {
   return typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x)) && sumarDias(x, 0) === x;
@@ -507,6 +525,28 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     error('Falta ' + PLANTILLA_JUEGO + '.');
   }
 
+  // Texto estático de la portada (tipo bloque) y SVG en línea de las tarjetas [20.10, 20.3.3]
+  for (const idioma of IDIOMAS) {
+    const f = 'herramientas/contenido/' + idioma + '/' + CLAVE_PORTADA + '.html';
+    if (!existsSync(p(f))) {
+      error('Falta ' + f + '.');
+      continue;
+    }
+    try {
+      const bloque = bloquePortada({ idioma, texto: normalizarLf(leer(f)), lanzado: lanzamientoMensaje !== null });
+      if (/data-texto|\[\[|\{\{/.test(bloque)) error(f + ': el bloque lleva data-texto o marcadores sin resolver.');
+      for (const e of comprobarAtributos(f, bloque)) error(e);
+      for (const e of comprobarPalabrasMensaje(f, bloque)) error(e);
+    } catch (e) {
+      for (const linea of String(e.message).split('\n')) error(linea);
+    }
+  }
+  if (existsSync(p(PLANTILLA_JUEGO))) {
+    const plantilla = leer(PLANTILLA_JUEGO);
+    for (const e of comprobarPalabrasMensaje(PLANTILLA_JUEGO, plantilla, { sinVerdad: true })) error(e);
+    for (const e of comprobarIlustraciones(PLANTILLA_JUEGO, plantilla)) error(e);
+  }
+
   const normalizar = (s) => s.replace(/\r\n?/g, '\n');
   const DIRS_DIAS = [['en', 'archive', /^case-(\d+)$/], ['es', 'archivo', /^caso-(\d+)$/]];
   const publicado = new Map(); // lo que hay (o debería haber) publicado, para comprobarSitio
@@ -560,6 +600,9 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     for (const nombre of propios) if (existsSync(p(nombre))) publicado.set(nombre, leer(nombre));
     const existentes = existentesDeDisco(raiz);
     for (const e of comprobarSitio(publicado, existentes, { pendientes: RECURSOS_PENDIENTES })) error(e);
+    for (const r of ['en/index.html', 'es/index.html']) {
+      if (publicado.has(r)) for (const e of comprobarIlustraciones(r, publicado.get(r))) error(e);
+    }
     const faltan = RECURSOS_PENDIENTES.filter((r) => !existsSync(p(r)));
     if (faltan.length > 0) {
       const msg = 'Faltan recursos que enlazan las páginas y que crean las fases 4 y 5: ' + faltan.join(', ') + '.';

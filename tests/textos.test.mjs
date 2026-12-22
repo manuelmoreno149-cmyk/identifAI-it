@@ -6,21 +6,22 @@ import { IDIOMAS } from '../js/diario.js';
 
 const CLAVES = {
   portada: [
-    'titulo', 'lema', 'idioma', 'abrir', 'sello_ilustracion', 'etiqueta_caso',
-    'reto_imagenes', 'reto_afirmaciones', 'estado_jugado', 'estado_en_curso', 'estado_sin_caso', 'estado_sin_caso_archivo',
+    'titulo', 'lema', 'idioma', 'sello_ilustracion', 'etiqueta_caso',
+    'reto_imagenes', 'reto_afirmaciones', 'estado_sin_caso', 'estado_sin_caso_archivo',
     'modo_investigador', 'modo_normal', 'modo_perro', 'desc_investigador', 'desc_normal', 'desc_perro',
-    'desc_reto_imagenes', 'desc_reto_afirmaciones',
     // 15.9: La caja fuerte y portada con cuatro retos
-    'abrir_corto', 'reto_caja', 'reto_mensaje', 'estado_caja_abierta', 'estado_caja_bloqueada', 'estado_caja_en_curso',
-    'desc_reto_caja', 'desc_reto_mensaje', 'desc_corta_imagenes',
-    'desc_corta_afirmaciones', 'desc_corta_caja', 'desc_corta_mensaje', 'proximamente',
+    'reto_caja', 'reto_mensaje', 'estado_caja_abierta', 'estado_caja_bloqueada', 'proximamente',
+    // 20.11: portada con scroll (botón principal por estado, cuenta atrás; retiradas abrir, desc_* y estado_*)
+    'boton_imagenes', 'boton_afirmaciones', 'boton_caja', 'boton_mensaje', 'boton_resultado',
+    'resultado_caja_abierta', 'resultado_caja_bloqueada', 'resultado_mensaje', 'boton_continuar', 'boton_otra_pestana',
+    'nuevos_casos', 'nuevos_casos_sin_hora',
     // 16.8 (numeración por juego): tarjetas con su número
     'tarjeta_caso', 'tarjeta_caja', 'tarjeta_caja_proxima',
     'caja_proxima_aria',
     // 3.5b: botón "Casos anteriores" dentro de cada tarjeta (la flecha la pone el CSS, no el texto)
     'casos_tarjeta', 'casos_tarjeta_aria',
     // 18.8.1: Mensaje interceptado (tarjeta 04 y casos anteriores)
-    'tarjeta_mensaje', 'tarjeta_mensaje_proxima', 'estado_mensaje_jugado', 'estado_mensaje_en_curso'
+    'tarjeta_mensaje', 'tarjeta_mensaje_proxima'
   ],
   instrucciones: [
     'volver', 'membrete', 'frase_imagenes', 'frase_afirmaciones', 'pasos_imagenes', 'pasos_afirmaciones', 'firma',
@@ -211,6 +212,9 @@ function rellenoDe(idioma) {
     voto: masLargo([T.partida.voto_autentica, T.partida.voto_generada, T.afirmaciones.voto_autentica, T.afirmaciones.voto_generada]),
     // 18.8.1: marcadores de Mensaje interceptado (el relleno mide lo peor que puede salir)
     total: '5.000',
+    // 20.11: portada con scroll
+    resultado: '4.350 pts',
+    tiempo: '05:12:33',
     puntos: '1.000',
     km: '4.000',
     lat: '-89,99° S',
@@ -284,12 +288,11 @@ test('38. los dos árboles son paralelos: mismas claves, mismos arrays y mismos 
 
 test('38. valores exactos en inglés', () => {
   const T = TEXTOS.en;
-  assert.equal(T.portada.abrir, 'Open file');
-  assert.equal(T.portada.lema, 'A daily game to spot AI-generated images and fake facts');
+  assert.equal(T.portada.lema, 'Daily games to spot AI images, fake news and more');
   assert.equal('enlace_creditos' in T.portada, false);
   assert.equal(T.portada.reto_imagenes, 'Images');
   assert.equal(T.portada.reto_afirmaciones, 'Fact or Fake');
-  assert.equal(T.portada.estado_en_curso, 'In another tab');
+  assert.equal(T.portada.boton_otra_pestana, 'In another tab');
   assert.equal(T.portada.modo_investigador, 'Investigator');
   assert.equal(T.portada.modo_normal, 'Normal');
   assert.equal(T.portada.modo_perro, 'Extreme');
@@ -370,7 +373,9 @@ test('38. el inglés y el español no se mezclan en lo que ve el jugador', () =>
     // 15.9: símbolo con cifras (igual en los dos idiomas) y el modo Normal de la caja.
     'casos.estado_caja_abierta', 'casos.estado_caja_bloqueada', 'caja.modo_normal',
     // 18.8.1: Mensaje interceptado. Mismo símbolo, cifra o palabra en los dos idiomas.
-    'mensaje.km', 'mensaje.zoom', 'mensaje.anuncio_zoom', 'casos.estado_mensaje_jugado']);
+    'mensaje.km', 'mensaje.zoom', 'mensaje.anuncio_zoom', 'casos.estado_mensaje_jugado',
+    // 20.11: marcadores iguales en los dos idiomas.
+    'portada.resultado_caja_abierta', 'portada.resultado_mensaje']);
   for (const [ruta, valor] of cadenas(TEXTOS.en)) {
     const otra = cadenas(TEXTOS.es).find(([r]) => r === ruta)[1];
     if (valor === otra) assert.ok(iguales.has(ruta) || /^[^a-z]*$/.test(valor), `${ruta} idéntica en en y es: ${valor}`);
@@ -384,8 +389,10 @@ test('39. límites de longitud de 3.1, medidos con el texto rellenado, en cada i
     'partida.sobre_texto': 16, 'confesion.titulo': 30, 'confesion.leer_entera': 24, 'ficha.cerrar': 16,
     'prueba.opcion': 50,
     'portada.reto_imagenes': 14, 'portada.reto_afirmaciones': 14,
-    'portada.abrir': 24, 'portada.idioma': 20,
-    'portada.estado_jugado': 18, 'portada.estado_en_curso': 18, 'portada.estado_sin_caso': 18,
+    'portada.idioma': 20,
+    'portada.boton_imagenes': 28, 'portada.boton_afirmaciones': 28, 'portada.boton_caja': 28, 'portada.boton_mensaje': 28,
+    'portada.boton_resultado': 32, 'portada.boton_continuar': 28, 'portada.boton_otra_pestana': 28, 'portada.nuevos_casos': 30, 'portada.nuevos_casos_sin_hora': 60,
+    'portada.lema': 70, 'portada.estado_sin_caso': 18,
     'portada.tarjeta_caja_proxima': 24, 'portada.casos_tarjeta': 24, 'portada.casos_tarjeta_aria': 60,
     'instrucciones.volver': 24, 'instrucciones.membrete': 70, 'instrucciones.frase_imagenes': 70,
     'instrucciones.frase_afirmaciones': 70, 'instrucciones.firma': 40, 'instrucciones.metodo': 30,
@@ -424,8 +431,8 @@ test('39. límites de longitud de 3.1, medidos con el texto rellenado, en cada i
     assert.equal(autentica, autentica.trim());
     assert.ok(new TextEncoder().encode(autentica).length <= 510);
   }
-  assert.equal(medida('en', 'portada.estado_jugado'), [...'Filed · 5/5'].length);
-  assert.equal(medida('es', 'portada.estado_jugado'), [...'Archivado · 5/5'].length);
+  assert.equal(medida('en', 'portada.boton_resultado'), [...'See result · 4.350 pts'].length);
+  assert.equal(medida('es', 'portada.boton_resultado'), [...'Ver resultado · 4.350 pts'].length);
   assert.notEqual(TEXTOS.en.fichas.autentica, TEXTOS.es.fichas.autentica);
 });
 
@@ -718,8 +725,8 @@ test('487 [3.5]. numeración por juego: valores exactos de 16.8, pestañas sin e
 });
 
 test('3.5b. tarjetas: botón "Casos anteriores" (valores exactos, sin flecha en el texto, marcador {reto}) y fecha corta de la caja sin año', () => {
-  assert.equal(TEXTOS.en.portada.casos_tarjeta, 'Past cases');
-  assert.equal(TEXTOS.es.portada.casos_tarjeta, 'Casos anteriores');
+  assert.equal(TEXTOS.en.portada.casos_tarjeta, 'Archive');
+  assert.equal(TEXTOS.es.portada.casos_tarjeta, 'Archivo');
   assert.equal(TEXTOS.en.portada.casos_tarjeta_aria, 'Past cases: {reto}');
   assert.equal(TEXTOS.es.portada.casos_tarjeta_aria, 'Casos anteriores de {reto}');
   for (const idioma of IDIOMAS) {
@@ -744,7 +751,7 @@ test('3.5b. tarjetas: botón "Casos anteriores" (valores exactos, sin flecha en 
 });
 
 // Claves de Mensaje interceptado (18.8.1) que llevan cifras: las que van a mostrarse con números.
-const RUTA_MENSAJE = /^(mensaje\.|portada\.(tarjeta_mensaje|estado_mensaje)|casos\.(titulo_mensaje|vacia_mensaje|estado_mensaje)|instrucciones\.(\w*mensaje)|tarjeta\.(mensaje|total_sobre|frases_mensaje|pestana_mensaje)|compartir\.(texto_png_mensaje|plantilla_mensaje)|creditos\.mensajes|avisos\.prueba_mensaje|errores\.mapa|resultado\.nota_mensaje)/;
+const RUTA_MENSAJE = /^(mensaje\.|portada\.(tarjeta_mensaje)|casos\.(titulo_mensaje|vacia_mensaje|estado_mensaje)|instrucciones\.(\w*mensaje)|tarjeta\.(mensaje|total_sobre|frases_mensaje|pestana_mensaje)|compartir\.(texto_png_mensaje|plantilla_mensaje)|creditos\.mensajes|avisos\.prueba_mensaje|errores\.mapa|resultado\.nota_mensaje)/;
 
 test('536. Mensaje interceptado (18.8.1): valores exactos, conteos, límites y formato de miles (1.000 en es, 1,000 en en)', () => {
   // Literales del encargo (frases por total, texto compartido y chip).

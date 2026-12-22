@@ -1027,3 +1027,32 @@ Para cambiar una decisión:
 ### Decisiones pendientes nuevas (3.9)
 
 - DP-200 · `validar` avisa si quedan menos de 7 días publicados de Mensaje interceptado desde hoy (como Images y Fact or Fake). Alternativa: 14 días, para tener margen de revisión.
+
+### 2026-12-22 · Versión 3.10: portada con scroll, estilo 301juegodiario.com (pedido del usuario; sube versión)
+
+- D-396 · **Especificación 3.10** (`docs/especificacion/20-portada-301.md`). Sube versión: cambia reglas de `CLAUDE.md` (portada sin scroll, 2x2, «ni botón de casos anteriores», un solo hueco, guías y enlaces externos en el juego); no cambian retos, estados, datos ni almacenes. Requisito **P21** (20.16).
+- D-397 · **La portada desliza (el documento); las pantallas de juego no.** Primera pantalla: cuatro tarjetas en 1280x720 y 1920x1080, dos en 390x844, una en 360x640 y 640x360; sin scroll horizontal; `scrollTo(0, 0)` al cambiar de pantalla.
+- D-398 · **Tarjetas apiladas** (`article.reto-tarjeta`) con borde y brillo del color del juego (Imágenes `#e05a4f`, ¿Dato o Bulo? `#4f8fe0`, caja `#f2a93b`, mensaje `#4fa173`), nombre sobre la ilustración, número, botón principal (`button.reto`, mismos ganchos) y ARCHIVO (el `reto-{r}-casos` de siempre). Solo los botones son pulsables; sin descripción.
+- D-399 · **Estados del botón principal** (tabla de 20.3.4) con la función pura `botonTarjeta` de `js/juego.js`. Caja: «Ver resultado · 6/8» si se abrió y «Ver resultado · Bloqueada» si no.
+- D-400 · **Ilustraciones SVG en línea limpias**: sin `<metadata>` C2PA, sin `role`/`aria-label`, ids con prefijo `ilu-`, Oswald 600, textos con `data-texto`; el nombre `portada-dato-bulo.svg` no se publica.
+- D-401 · **Cuenta atrás «Nuevos casos en HH:MM:SS»** en la portada con el bucle de 1 s del resultado; texto estático sin hora para buscadores.
+- D-402 · **Tres huecos de anuncio** en la portada (laterales y móvil 320x100), vacíos y `hidden`, sin ocupar espacio; reglas de 10.5.2 sin cambios.
+- D-403 · **Fila de enlaces ampliada**: Sobre el juego, Cómo jugar, Cómo elegimos los casos, Detectar IA, Detectar bulos (par `portada-guia-desinformacion-{en,es}`), Archivo, Créditos, Privacidad, Cookies y el botón de consentimiento oculto. Todas las páginas existen.
+- D-404 · **Texto estático** desde `herramientas/contenido/{en,es}/portada.html` (`tipo: bloque`): el del idioma de la página en `section#portada-texto`, el otro en `template#portada-texto-otro`; main.js los intercambia al cambiar de idioma, sin escribir texto. `data-reto-texto` en los `h3` de juego.
+- D-405 · **Portada visible en el HTML generado** (sin `hidden`); `iniciando` no la oculta.
+- D-406 · **Sin `FAQPage`** (10.7.3, D-393); `WebSite` sin cambios.
+- D-407 · **Excepciones en la portada** (P21): direcciones de las dos guías solo en los pares del pie y en el bloque de texto; enlaces externos solo `https://301juegodiario.com/` y `https://oddy.today/`, solo en el bloque.
+- D-408 · **Textos corregidos contra el código**: «Start analyzing» (en-US); prompt «después de cada respuesta»; traducción de Mensaje «si la hay».
+- D-409 · **Lista de casos sobre la portada desplazada**: el documento no desliza mientras `dialog#casos` está abierto (`html:has(#casos[open])`).
+- D-410 · El botón de casos anteriores por tarjeta, que el código ya tenía sin documentar, queda especificado como ARCHIVO.
+
+### Decisiones pendientes nuevas (3.10)
+
+- DP-201 · CERRADA (alternativa elegida por el usuario): «Cómo se juega a X →» enlaza con ancla a la sección de su juego en Cómo jugar. El generador pone a los h2 de los cuatro juegos (por el nombre exacto del juego en cada idioma) los ids neutros `como-jugar-imagenes`, `como-jugar-afirmaciones`, `como-jugar-caja` y `como-jugar-mensaje` (`ponerIdsComoJugar` en `herramientas/paginas.mjs`); el marcador admite ancla, `{{enlace:como_jugar#imagenes}}` (solo `como_jugar` con la clave de un reto; otra combinación es error), y `comprobarSitio` exige que el ancla exista como id en la página de destino. Los ids no llevan palabras prohibidas. Los contenidos `portada.html` (en y es) usan ya el marcador con ancla.
+- DP-202 · «¿Quién está detrás?»: se usa «El mismo equipo de 301juegodiario.com: un grupo de amigos de España…» y se cambia «Un proyecto personal» de `sobre.html`. Alternativa: mantener «proyecto personal» y quitar la pregunta.
+- DP-203 · Enlaces a 301juegodiario.com y oddy.today en la portada (cambia «único enlace externo del juego»). Alternativa: ponerlos solo en Sobre el juego.
+- DP-204 · Guía de bulos y las dos guías en la portada (amplía D-216). Alternativa: solo la de imágenes, como hoy.
+- DP-205 · El botón de cada tarjeta se llama ARCHIVO (como pide el encargo) aunque el pie tenga «Archivo» (archivo público). Alternativa: «CASOS ANTERIORES».
+- DP-206 · El enlace de consentimiento sigue llamándose «Gestionar consentimiento» (así lo citan privacidad y cookies) y oculto hasta activar los anuncios. Alternativa: «Configurar cookies» y cambiar esas dos páginas.
+- DP-207 · Los SVG originales de `img/ui/portada/` pasan a `capturas/portada/` y no se publican; solo se publica la copia limpia en la plantilla. Alternativa: publicarlos limpios y con nombres neutros (`portada-afirmaciones.svg`).
+- DP-208 · El número de la tarjeta va en mayúsculas por CSS también en inglés («CASE NO. 52»). Alternativa: conservar «No.» como en 14.1.1.

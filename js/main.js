@@ -66,6 +66,7 @@ import {
   RETOS,
   estadoInicial,
   transicion,
+  pantallaAMostrar,
   estadoEnLista,
   estadoEnListaCaja,
   estadoEnListaMensaje,
@@ -78,7 +79,8 @@ import {
   mensajesDelReto,
   votoDeTecla,
   teclaDeVoto,
-  medirOculta
+  medirOculta,
+  botonTarjeta
 } from './juego.js';
 import {
   CLAVE,
@@ -400,7 +402,7 @@ function despachar(evento) {
   }
   // La lista de casos solo existe sobre las instrucciones, el resultado y el ya jugado: otro contexto la cierra antes de pintar.
   if (casosAbiertos() && !PANTALLAS_CASOS.includes(nuevo.pantalla)) cerrarCasos(false);
-  render(nuevo);
+  render(nuevo, pantallaAMostrar(previo.pantalla, nuevo.pantalla, evento.tipo));
   despuesDeRender(previo, nuevo, evento);
   // Una ausencia solo puede estar abierta durante una pregunta.
   if (!(nuevo.pantalla === 'caso' && nuevo.fase === 'pregunta') && !(nuevo.pantalla === 'mensaje' && nuevo.mensaje?.fase === 'responder')) ausencia = null;
@@ -1259,16 +1261,14 @@ function ponerPasos(reto) {
   );
 }
 
-// Estado de un reto en la portada [D-98].
-function estadoDeReto(e, reto) {
+// Situación de Images y Fact or Fake en la portada, para botonTarjeta [D-98, 20.3.4].
+function infoDeReto(e, reto) {
   const { caso, jugado } = e.retos[reto];
-  if (!caso) return e.archivo ? t().portada.estado_sin_caso_archivo : t().portada.estado_sin_caso;
+  if (!caso) return { reto, situacion: 'sin_caso' };
   const partida = partidaVista(reto, caso.fecha);
-  if (partida?.estado === 'terminada') {
-    return rellenar(t().portada.estado_jugado, { aciertos: contarAciertos(partida.resultados) });
-  }
-  if (partida?.estado === 'en_curso' || jugado) return t().portada.estado_en_curso;
-  return '';
+  if (partida?.estado === 'terminada') return { reto, situacion: 'terminada', aciertos: contarAciertos(partida.resultados) };
+  if (partida?.estado === 'en_curso' || jugado) return { reto, situacion: 'otra_pestana' };
+  return { reto, situacion: 'nuevo' };
 }
 
 // Tema del caso elegido en el idioma activo ('' sin caso).
@@ -1298,40 +1298,56 @@ function numeroDeTarjeta(e, reto) {
   return caso ? rellenar(t().portada.tarjeta_caso, { n: caso.n, tema: caso.tema?.[e.idioma] ?? '' }) : '';
 }
 
-// Estado de la tarjeta de la caja [15.7.1]: abierta, bloqueada, en curso o nada.
-function estadoDeCaja(e) {
+// Situación de la caja en la portada [15.7.1, 20.3.4]: abierta, bloqueada, en curso, nueva o próxima.
+function infoDeCaja(e) {
+  if (cajaProxima()) return { reto: 'caja', situacion: 'proxima' };
   const { caso } = e.retos.caja;
-  if (!caso) return e.archivo ? t().portada.estado_sin_caso_archivo : t().portada.estado_sin_caso;
+  if (!caso) return { reto: 'caja', situacion: 'sin_caso' };
   const p = partidaCajaGuardada(e.archivo, caso.fecha);
-  if (!p) return '';
+  if (!p) return { reto: 'caja', situacion: 'nuevo' };
   const max = CAJA_MODOS[p.modo].intentos;
   if (p.estado === 'terminada') {
-    const plantilla = p.final === 'abierta' ? t().portada.estado_caja_abierta : t().portada.estado_caja_bloqueada;
-    return rellenar(plantilla, { usados: p.intentos.length, max });
+    return { reto: 'caja', situacion: 'terminada', abierta: p.final === 'abierta', usados: p.intentos.length, max };
   }
-  return rellenar(t().portada.estado_caja_en_curso, { k: Math.min(p.intentos.length + 1, max), max });
+  return { reto: 'caja', situacion: 'en_curso', k: Math.min(p.intentos.length + 1, max), max };
+}
+
+// Situación de Mensaje interceptado en la portada [18.1.3, 20.3.4].
+function infoDeMensaje(e) {
+  const { caso } = e.retos.mensaje;
+  const antes = lanzamientoMensaje !== null && (fechaCarga ?? hoy()) < lanzamientoMensaje;
+  if (lanzamientoMensaje === null || antes) return { reto: 'mensaje', situacion: 'proxima' };
+  if (!caso) return { reto: 'mensaje', situacion: 'sin_caso' };
+  const p = partidaMensajeGuardada(e.archivo, caso.fecha);
+  if (p?.estado === 'terminada') {
+    return { reto: 'mensaje', situacion: 'terminada', total: formatearMiles(totalMensaje(p.puntos), e.idioma) };
+  }
+  if (p?.estado === 'en_curso') return { reto: 'mensaje', situacion: 'en_curso', k: respondidosMensaje(p.respuestas) + 1, max: 5 };
+  return { reto: 'mensaje', situacion: 'nuevo' };
+}
+
+// Escribe el botón principal de una tarjeta con botonTarjeta; aria-disabled, nunca disabled [20.5.1].
+function pintarBotonTarjeta(e, info) {
+  const { texto, desactivado } = botonTarjeta(info, t().portada);
+  const sinCasoArchivo = info.situacion === 'sin_caso' && e.archivo;
+  poner(`reto-${info.reto}-estado`, sinCasoArchivo ? t().portada.estado_sin_caso_archivo : texto);
+  const boton = app.querySelector(`#pantalla-portada [data-reto-boton="${info.reto}"]`);
+  if (!boton) return;
+  if (desactivado) boton.setAttribute('aria-disabled', 'true');
+  else boton.removeAttribute('aria-disabled');
+  if (info.reto === 'caja' || info.reto === 'mensaje') boton.dataset.proxima = info.situacion === 'proxima' ? 'si' : 'no';
 }
 
 function renderPortada(e) {
   for (const reto of RETOS) {
-    if (reto === 'mensaje') {
-      pintarTarjetaMensaje(e);
-      continue;
-    }
-    const proxima = reto === 'caja' && cajaProxima();
-    poner(`reto-${reto}-numero`, numeroDeTarjeta(e, reto));
-    poner(`reto-${reto}-estado`, proxima ? t().portada.proximamente : reto === 'caja' ? estadoDeCaja(e) : estadoDeReto(e, reto));
-    if (reto === 'caja') poner('reto-caja-aviso', proxima ? t().portada.caja_proxima_aria : '');
-    const tarjeta = app.querySelector(`#pantalla-portada [data-reto-boton="${reto}"]`);
-    if (tarjeta) {
-      // aria-disabled, nunca disabled: la tarjeta conserva el foco y el lector la anuncia desactivada.
-      if (!e.retos[reto].caso || proxima) tarjeta.setAttribute('aria-disabled', 'true');
-      else tarjeta.removeAttribute('aria-disabled');
-      if (reto === 'caja') tarjeta.dataset.proxima = proxima ? 'si' : 'no';
-    }
+    const info = reto === 'caja' ? infoDeCaja(e) : reto === 'mensaje' ? infoDeMensaje(e) : infoDeReto(e, reto);
+    pintarBotonTarjeta(e, info);
+    poner(`reto-${reto}-numero`, reto === 'mensaje' ? numeroDeMensaje(e) : numeroDeTarjeta(e, reto));
+    if (reto === 'caja' || reto === 'mensaje') poner(`reto-${reto}-aviso`, info.situacion === 'proxima' ? t().portada.caja_proxima_aria : '');
   }
   pintarBotonesCasosTarjetas();
   pintarSelectorPrueba();
+  pintarCuentaAtrasPortada();
 }
 
 // Número del caso cargado de un reto: "Caso n.º 44" / "Caja n.º 3" (también en archivo) [16.5.1].
@@ -1361,6 +1377,7 @@ function pintarBotonCasosAnterior(id, ocultoExtra = false) {
 
 // Botón "Casos anteriores" de cada tarjeta de la portada: solo con casos anteriores de ESE juego [3.5b].
 function pintarBotonesCasosTarjetas() {
+  pintarBotonCasosMensaje();
   for (const reto of ['imagenes', 'afirmaciones', 'caja']) {
     const boton = $(`reto-${reto}-casos`);
     if (!boton) continue;
@@ -1778,9 +1795,13 @@ function renderYaJugado() {
   }
 }
 
-function render(e) {
+function render(e, visible = e.pantalla !== 'iniciando' ? e.pantalla : null) {
   actualizarRobots(e);
-  mostrarPantalla(e.pantalla);
+  // La portada desliza el documento; las demás pantallas no: se vuelve arriba al cambiar de pantalla [20.1].
+  if (e.pantalla !== ultima.pantalla) window.scrollTo(0, 0);
+  // En iniciando se deja a la vista la portada estática del HTML generado [20.3.8]; si se llega desde otra pantalla
+  // (volver a la portada, medianoche) se muestra la portada para no dejar el resultado anterior a la vista.
+  if (visible !== null) mostrarPantalla(visible);
   app.dataset.pantalla = e.pantalla;
   app.dataset.reto = e.reto;
   app.dataset.modo = e.reto === 'caja' ? e.modoCaja : e.reto === 'mensaje' ? '' : e.modo;
@@ -1929,17 +1950,27 @@ for (const tipo of ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart']) {
 }
 
 // ---- Resultado y ya jugado: cuenta atrás hasta medianoche ----
-const esConCuentaAtras = (pantalla) => pantalla === 'ya-jugado' || pantalla === 'resultado';
+const esConCuentaAtras = (pantalla) => pantalla === 'ya-jugado' || pantalla === 'resultado' || pantalla === 'portada';
+
+// "Nuevos casos en HH:MM:SS" de la portada [20.3.5, D-401]. Sin JS queda el texto estático sin hora.
+function pintarCuentaAtrasPortada() {
+  const el = $('portada-cuenta-atras');
+  if (!el) return;
+  const tiempo = formatearCuentaAtras(msHastaMedianocheMadrid(new Date()));
+  el.textContent = rellenar(t().portada.nuevos_casos, { tiempo });
+}
 
 function iniciarBucleMedianoche() {
   detenerBucleMedianoche();
   // Modo archivo: sin cuenta atrás [D-233]; el vigía se ocupa de la medianoche en ya-jugado.
   if (estado.archivo) return;
   const enResultado = estado.pantalla === 'resultado';
+  const enPortada = estado.pantalla === 'portada';
   const tic = () => {
     const ahora = new Date();
     const tiempo = formatearCuentaAtras(msHastaMedianocheMadrid(ahora));
     if (enResultado) $('resultado-cuenta-atras').textContent = tiempo;
+    else if (enPortada) pintarCuentaAtrasPortada();
     else $('ya-jugado-cuenta-atras').textContent = rellenar(t().ya_jugado.proximo, { tiempo });
     if (hoy() !== fechaCarga) {
       bucleMedianoche = null;
@@ -2261,41 +2292,22 @@ function retoMensajeCargado(caso, archivo) {
   return { caso, jugado: partida?.estado === 'terminada', enCurso: resumenPartidaMensaje(partida) };
 }
 
-function pintarTarjetaMensaje(e) {
-  const tarjeta = app.querySelector('#pantalla-portada [data-reto-boton="mensaje"]');
-  const casos = $('reto-mensaje-casos');
+// Número de la tarjeta de Mensaje interceptado: "Message No. 2" o, antes del n.º 1, "Message No. 1 · fecha" [18.1.3].
+function numeroDeMensaje(e) {
   const { caso } = e.retos.mensaje;
   const antes = lanzamientoMensaje !== null && (fechaCarga ?? hoy()) < lanzamientoMensaje;
-  let numero = '';
-  let estadoTexto = t().portada.proximamente;
-  let aviso = '';
-  let proxima = true;
   if (lanzamientoMensaje !== null && antes) {
-    numero = rellenar(t().portada.tarjeta_mensaje_proxima, { fecha: formatearFechaCorta(lanzamientoMensaje, e.idioma) });
-    aviso = t().portada.caja_proxima_aria;
-  } else if (lanzamientoMensaje !== null && caso) {
-    proxima = false;
-    numero = rellenar(t().portada.tarjeta_mensaje, { n: caso.n });
-    estadoTexto = '';
-    const p = partidaMensajeGuardada(e.archivo, caso.fecha);
-    if (p?.estado === 'terminada') {
-      estadoTexto = rellenar(t().portada.estado_mensaje_jugado, { total: formatearMiles(totalMensaje(p.puntos), e.idioma) });
-    } else if (p?.estado === 'en_curso') {
-      estadoTexto = rellenar(t().portada.estado_mensaje_en_curso, { k: respondidosMensaje(p.respuestas) + 1 });
-    }
-  } else if (lanzamientoMensaje !== null) {
-    proxima = false;
-    estadoTexto = e.archivo ? t().portada.estado_sin_caso_archivo : t().portada.estado_sin_caso;
+    return rellenar(t().portada.tarjeta_mensaje_proxima, { fecha: formatearFechaCorta(lanzamientoMensaje, e.idioma) });
   }
-  poner('reto-mensaje-numero', numero);
-  poner('reto-mensaje-estado', estadoTexto);
-  poner('reto-mensaje-aviso', aviso);
-  if (tarjeta) {
-    if (proxima || !caso) tarjeta.setAttribute('aria-disabled', 'true');
-    else tarjeta.removeAttribute('aria-disabled');
-    tarjeta.dataset.proxima = proxima ? 'si' : 'no';
-  }
-  if (casos) casos.hidden = !(lanzamientoMensaje !== null && !antes && hayCasosAnteriores(nHoyMensaje, false));
+  return lanzamientoMensaje !== null && caso ? rellenar(t().portada.tarjeta_mensaje, { n: caso.n }) : '';
+}
+
+// ARCHIVO de la tarjeta de Mensaje interceptado: solo con casos anteriores [3.5b].
+function pintarBotonCasosMensaje() {
+  const casos = $('reto-mensaje-casos');
+  if (!casos) return;
+  const antes = lanzamientoMensaje !== null && (fechaCarga ?? hoy()) < lanzamientoMensaje;
+  casos.hidden = !(lanzamientoMensaje !== null && !antes && hayCasosAnteriores(nHoyMensaje, false));
 }
 
 // ---- Fuente del mensaje: una sola cara, 'mensaje-actual' [18.4.7, punto 5] ----
@@ -3845,12 +3857,28 @@ function actualizarSelectorIdioma(idioma) {
   }
 }
 
+// Texto estático de la portada [20.5.2 punto 5, D-404]: si su lang no es el del idioma, intercambia sus nodos con los
+// del template del otro idioma. Solo mueve lo que escribió el generador; nunca escribe texto.
+function intercambiarTextoPortada(idioma) {
+  const seccion = $('portada-texto');
+  const otro = $('portada-texto-otro');
+  if (!seccion || !otro?.content || seccion.lang === idioma) return;
+  const fuera = [...seccion.childNodes];
+  const dentro = [...otro.content.childNodes];
+  seccion.replaceChildren(...dentro);
+  otro.content.replaceChildren(...fuera);
+  const lang = seccion.lang;
+  seccion.lang = otro.lang;
+  otro.lang = lang;
+}
+
 // Todo lo que depende del idioma y no se repinta con la pantalla (la pantalla la repinta render).
 function aplicarIdioma() {
   document.documentElement.lang = estado.idioma;
   rellenarTextos();
   actualizarSelectorIdioma(estado.idioma);
   pintarCabeceraYEnlaces(estado.idioma);
+  intercambiarTextoPortada(estado.idioma);
   pintarAvisosFecha();
   pintarSelectorPrueba();
 }
@@ -3892,7 +3920,6 @@ function arrancar() {
   app.dataset.modo = estado.modo;
   app.dataset.reto = estado.reto;
   actualizarRobots(estado);
-  mostrarPantalla('iniciando');
   app.dataset.pantalla = 'iniciando';
   cargarDia();
   armarVigia();
