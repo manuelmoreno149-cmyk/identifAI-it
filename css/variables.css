@@ -68,7 +68,7 @@
   --color-probar: #9b1c1c;       /* "Probar codigo": blanco encima, 7:1 */
   --color-sirena: rgba(214, 69, 69, 0.9);
 
-  /* Mensaje interceptado (18.5, 18.6): mapa, ficha, tira y tramos */
+  /* Mensaje interceptado (18.5, 18.6): mapa, ficha y tramos */
   --color-mapa-oceano: #1b2a40;
   --color-mapa-tierra: #7d725b;
   --color-mapa-frontera: #121826;
@@ -81,9 +81,6 @@
   --color-mensaje-gris: #625a49;     /* ficha de un texto inventado revelado (AA sobre el papel: 5:1) */
   --color-mensaje-consigna: #b8bec9;
   --color-mensaje-traduccion: #4a4436; /* cursiva de la traduccion y de la frase fija sobre el papel #e9dcc0: 7:1 */
-  --color-tira-hecho: #1e5d3a;
-  --color-tira-pendiente: #3a3f4a;
-  --color-tira-pendiente-texto: #8f98a8;
   --color-tramo-alto: #1e5d3a;       /* casillas del resultado (texto blanco) */
   --color-tramo-medio: #f2a93b;      /* texto oscuro */
   --color-tramo-bajo: #9b1c1c;       /* texto blanco */
@@ -91,6 +88,26 @@
   --color-puntos-medio: #f2a93b;
   --color-puntos-bajo: #e05a4f;
   --color-sello-suave: #f3d0c8;      /* sello marcado */
+
+  /* Pista "Zona de busqueda" (3.11, 21.5). Azul: nunca el ambar de las zonas (el lienzo sin pixeles ambar antes de confirmar).
+     Los dos colores del circulo del lienzo los lee mapa.js de aqui. #9cc0f0 sobre #0d131d: 9:1; #4f8fe0 sobre #0b0f17: 6:1 */
+  --color-busqueda: #4f8fe0;
+  --color-busqueda-trazo: #9cc0f0;
+  --color-busqueda-relleno: rgba(79, 143, 224, 0.22);
+  --color-busqueda-texto: #e9dcc0;
+
+  /* Barra de puntos hacia 5.000 (3.11, 21.8). Los tramos usan --color-puntos-alto / -medio / -bajo */
+  --color-barra-fondo: #1f2530;
+  --color-barra-borde: #3a4150;
+  --color-barra-marca: #5b6372;      /* linea de la marca apagada (objeto grafico: 3:1 sobre el fondo de la barra) */
+  --color-barra-etiqueta: #8f98a8;   /* etiqueta apagada sobre #0b0f17: 6,6:1 */
+  --color-barra-raya: rgba(11, 15, 23, 0.55);
+  --color-barra-dorado: #f2c12e;
+  --color-barra-sello-papel: #e9dcc0;
+  --color-barra-sello-tinta: #9b1c1c; /* sobre el papel: 6:1 */
+  --alto-barra-pista: 10px;
+  --duracion-barra-sello: 2000ms;     /* cae en 250 ms, se queda y se desvanece; main.js lo quita a los 2 s */
+  --duracion-barra-destello: 1200ms;
   --duracion-mensaje-zoom: 250ms;
   --texto-mensaje: 17px;             /* el JS lo lee: punto de partida y minimo del ajuste (18.4.7) */
   --texto-mensaje-min: 13px;

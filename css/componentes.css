@@ -5636,7 +5636,7 @@ html:has(#casos[open]) {
 /* ==========================================================================
    Mensaje interceptado (spec 18.6, R24): instrucciones, pantalla `mensaje`, resultado y ficha.
    Estados SIEMPRE por atributos: #pantalla-mensaje[data-fase|data-eleccion|data-cargando|data-verdad],
-   #mensaje-revelacion[data-tramo], #mensaje-tira li[data-estado], .miniatura[data-tramo].
+   #mensaje-revelacion[data-tramo], #mensaje-barra[data-pleno], .barra-tramo[data-tramo|data-pista], .miniatura[data-tramo].
    Tres composiciones: movil (por defecto), ordenador (>= 900 x 560) y apaisado bajo (alto < 560).
    ========================================================================== */
 
@@ -5704,22 +5704,17 @@ html:has(#casos[open]) {
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
 }
 
-.ejemplo-sello {
+/* Zona de busqueda de muestra: circulo azul discontinuo, decorativo (21.10) */
+.ejemplo-pista {
   position: absolute;
-  right: 4%;
-  bottom: 12%;
-  padding: 0 0.4em;
-  font-family: var(--fuente-titulos);
-  font-weight: 600;
-  font-size: 1rem;
-  line-height: 1.25;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-sello);
-  background: rgba(233, 220, 192, 0.94);
-  border: 3px solid var(--color-sello);
-  border-radius: var(--radio-1);
-  transform: rotate(-10deg);
+  right: 6%;
+  bottom: 8%;
+  height: 80%;
+  max-height: 4.5rem;
+  aspect-ratio: 1;
+  background: var(--color-busqueda-relleno);
+  border: 2px dashed var(--color-busqueda-trazo);
+  border-radius: 50%;
 }
 
 @media (max-height: 640px) {
@@ -5811,8 +5806,18 @@ html:has(#casos[open]) {
   border-radius: 999px;
 }
 
-#mensaje-chip:empty {
+#mensaje-chip:has(#mensaje-chip-mensaje:empty) {
   visibility: hidden;
+}
+
+/* Dos partes (21.8.1): "Mensaje 2/5" y "1.850 pts" (el contador animado); cifras de ancho fijo para que no baile */
+#mensaje-chip-puntos {
+  font-variant-numeric: tabular-nums;
+}
+
+#mensaje-chip-puntos:not(:empty)::before {
+  content: "\00b7";
+  margin-inline: 0.45em;
 }
 
 @media (max-width: 599px) {
@@ -6020,6 +6025,7 @@ html:has(#casos[open]) {
     "sello puntos"
     "titulo puntos"
     "zona puntos"
+    "pista pista"
     "nota nota"
     "cuenta cuenta"
     "distancia distancia"
@@ -6298,60 +6304,9 @@ html:has(#casos[open]) {
   display: none;
 }
 
-#mensaje-tira {
-  flex: none;
-  display: none;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
+/* La tira de casillas se retiro (21.8.1): la barra de puntos da lo mismo y #mensaje-barra-lista el texto accesible */
 
-#mensaje-tira li {
-  min-width: 0;
-  min-height: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 0;
-  color: var(--color-tira-pendiente-texto);
-  background: var(--color-tira-pendiente);
-  border: 2px solid transparent;
-  border-radius: 4px;
-}
-
-.mensaje-tira-numero {
-  font-family: var(--fuente-datos);
-  font-size: 0.6875rem;
-  line-height: 1.1;
-  color: var(--color-mensaje-consigna);
-}
-
-.mensaje-tira-puntos {
-  font-family: var(--fuente-titulos);
-  font-weight: 600;
-  font-size: 1rem;
-  line-height: 1.1;
-}
-
-#mensaje-tira li[data-estado="hecho"] {
-  color: #fff;
-  background: var(--color-tira-hecho);
-}
-
-#mensaje-tira li[data-estado="hecho"] .mensaje-tira-numero {
-  color: #fff;
-}
-
-#mensaje-tira li[data-estado="actual"] {
-  background: var(--color-superficie);
-  border-color: var(--color-ambar);
-}
-
-#mensaje-tira li[data-estado="actual"] .mensaje-tira-puntos {
-  color: var(--color-ambar);
-}
-
-/* Acciones: sello y "Confirmar origen" en una fila; "Siguiente mensaje" solo en la revelacion */
+/* Acciones: pista (o sello en los dias heredados) y "Confirmar origen" en una fila; "Siguiente mensaje" solo en la revelacion */
 #mensaje-acciones {
   grid-area: acciones;
   min-width: 0;
@@ -6444,13 +6399,6 @@ html:has(#casos[open]) {
 @media (hover: hover) {
   .mensaje-sello:not(:disabled):hover {
     background: var(--color-sello-suave);
-  }
-}
-
-/* Movil alto (390 x 844): hay sitio para la tira de casillas */
-@media (max-width: 899px) and (min-height: 700px) {
-  #mensaje-tira {
-    display: grid;
   }
 }
 
@@ -6578,19 +6526,6 @@ html:has(#casos[open]) {
 
   #mensaje-ayuda .corto {
     display: none;
-  }
-
-  #mensaje-tira {
-    display: grid;
-    gap: 10px;
-  }
-
-  #mensaje-tira li {
-    min-height: 52px;
-  }
-
-  .mensaje-tira-puntos {
-    font-size: 1.25rem;
   }
 
   #mensaje-acciones {
@@ -6760,22 +6695,6 @@ html:has(#casos[open]) {
   #mensaje-ayuda,
   #mensaje-consigna {
     display: none;
-  }
-
-  #mensaje-tira {
-    display: grid;
-    gap: 4px;
-  }
-
-  #mensaje-tira li {
-    min-height: 28px;
-    flex-direction: row;
-    gap: 4px;
-    padding: 0;
-  }
-
-  .mensaje-tira-puntos {
-    font-size: 0.875rem;
   }
 
   #mensaje-acciones {
@@ -7332,6 +7251,7 @@ html:has(#casos[open]) {
       "banda banda banda"
       "sello titulo puntos"
       "zona zona puntos"
+      "pista pista pista"
       "nota nota nota"
       "cuenta cuenta cuenta"
       "distancia distancia distancia"
@@ -7365,11 +7285,552 @@ html:has(#casos[open]) {
   }
 }
 
-/* ---------- Movimiento reducido: el sello aparece fijo, sin caida ---------- */
+/* ==========================================================================
+   Mensaje interceptado v2 (3.11, spec 21): pista "Zona de busqueda", barra de puntos y linea de posicion.
+   Estados por atributos: #pantalla-mensaje[data-dia|data-pista-visible], .mensaje-pista[data-pista],
+   #mensaje-barra[data-pleno|data-destello], .barra-marca[data-encendida], .barra-tramo[data-posicion|data-tramo|data-pista].
+   El circulo de la pista lo dibuja mapa.js en el lienzo (colores: --color-busqueda-*): no hay capa en el DOM.
+   ========================================================================== */
+
+/* ---------- Dias heredados (n.º 1-3): sello y tecla F, sin pista. Dias v3: pista, sin sello (la decide main.js, esto es el respaldo) ---------- */
+#pantalla-mensaje[data-dia="heredado"] .mensaje-pista,
+#pantalla-mensaje[data-dia="v3"] .mensaje-sello {
+  display: none;
+}
+
+/* ---------- Boton de pista (21.5.3) ---------- */
+.mensaje-pista {
+  position: relative;
+  min-width: 0;
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  row-gap: 1px;
+  padding: 3px 6px;
+  text-align: center;
+  color: var(--color-busqueda-texto);
+  background: rgba(79, 143, 224, 0.14);
+  border: 2px solid var(--color-busqueda);
+  border-radius: var(--radio-2);
+  box-shadow: var(--sombra-boton);
+  touch-action: manipulation;
+}
+
+.mensaje-pista:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+}
+
+@media (hover: hover) {
+  .mensaje-pista:not(:disabled):hover {
+    background: rgba(79, 143, 224, 0.26);
+  }
+}
+
+/* La lupa solo cabe desde 600 px (en 360 px el titulo ocupa todo el ancho de la mitad de la fila) */
+.mensaje-pista-icono {
+  display: none;
+  width: 24px;
+  height: 24px;
+  background: url("../img/ui/lupa.svg") no-repeat center / contain;
+}
+
+.mensaje-pista-titulo {
+  grid-column: 1;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+}
+
+/* Estado: reserva dos lineas para que el boton no cambie de alto al pasar de "1 disponible" a "En uso · ..." */
+.mensaje-pista-estado {
+  grid-column: 1;
+  min-height: 2.3em;
+  font-family: var(--fuente-datos);
+  font-size: 0.6875rem;
+  line-height: 1.15;
+  color: var(--color-ambar);
+}
+
+.mensaje-pista-estado:empty {
+  min-height: 0;
+}
+
+.mensaje-pista[data-pista="en_uso"] {
+  background: rgba(79, 143, 224, 0.26);
+}
+
+.mensaje-pista[data-pista="en_uso"] .mensaje-pista-estado {
+  color: var(--color-busqueda-trazo);
+}
+
+/* Desactivado: se apagan el borde, el fondo y la lupa; el texto conserva >= 4.5:1 (#a9b2c1 sobre #0b0f17: 8:1) */
+.mensaje-pista:disabled {
+  cursor: not-allowed;
+  color: var(--color-texto-suave);
+  box-shadow: none;
+  transform: none;
+}
+
+.mensaje-pista:disabled:not([data-pista="en_uso"]) {
+  background: transparent;
+  border-color: rgba(79, 143, 224, 0.45);
+}
+
+.mensaje-pista:disabled .mensaje-pista-icono {
+  opacity: 0.45;
+}
+
+.mensaje-pista[data-pista="agotada"] .mensaje-pista-estado {
+  color: var(--color-barra-etiqueta);
+}
+
+/* ---------- Barra de puntos (21.8) ---------- */
+#mensaje-barra {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  padding-inline: 4px;
+}
+
+/* 10 px de pista + 28 de etiquetas (dos lineas de 12 px) = 38 px (maximo 40 en movil) */
+.barra-pista {
+  position: relative;
+  height: var(--alto-barra-pista);
+  margin-bottom: 28px;
+  background: var(--color-barra-fondo);
+  border: 1px solid var(--color-barra-borde);
+  border-radius: calc(var(--alto-barra-pista) / 2);
+}
+
+.barra-tramo {
+  --c: var(--color-puntos-alto);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--inicio, 0) * 100%);
+  width: calc(var(--ancho, 0) * 100%);
+  background: var(--c);
+  box-shadow: inset -1px 0 0 var(--color-barra-fondo);
+}
+
+.barra-tramo[data-tramo="alto"] {
+  --c: var(--color-puntos-alto);
+}
+
+.barra-tramo[data-tramo="medio"] {
+  --c: var(--color-puntos-medio);
+}
+
+.barra-tramo[data-tramo="bajo"] {
+  --c: var(--color-puntos-bajo);
+}
+
+/* Con pista: rayado en diagonal, que no depende solo del color */
+.barra-tramo[data-pista="si"] {
+  background: repeating-linear-gradient(45deg, var(--c) 0 6px, var(--color-barra-raya) 6px 9px);
+}
+
+.barra-tramo[data-posicion="1"] {
+  border-radius: 4px 0 0 4px;
+}
+
+#mensaje-barra[data-pleno="si"] .barra-tramo[data-posicion="5"] {
+  border-radius: 0 4px 4px 0;
+}
+
+/* Marcas en 1.500, 2.500, 3.500 y 4.500 (30, 50, 70 y 90 % de 5.000): grises; ambar al cruzarlas */
+.barra-marca {
+  position: absolute;
+  z-index: 2;
+  top: -2px;
+  width: 2px;
+  height: calc(100% + 4px);
+  margin-left: -1px;
+  background: var(--color-barra-marca);
+  border-radius: 1px;
+}
+
+.barra-marca[data-umbral="1500"] { left: 30%; }
+.barra-marca[data-umbral="2500"] { left: 50%; }
+.barra-marca[data-umbral="3500"] { left: 70%; }
+.barra-marca[data-umbral="4500"] { left: 90%; }
+
+.barra-marca[data-encendida="si"] {
+  background: var(--color-ambar);
+  box-shadow: 0 0 0 1px rgba(11, 15, 23, 0.85), 0 0 6px rgba(242, 169, 59, 0.7);
+}
+
+/* Etiqueta bajo su marca, centrada; puede partirse en dos lineas ("No se te / da mal"), nunca se corta */
+.barra-marca-etiqueta {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: max-content;
+  max-width: 64px;
+  font-family: var(--fuente-datos);
+  font-size: 0.6875rem;
+  line-height: 12px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--color-barra-etiqueta);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* La ultima se corre a la izquierda para no salirse por el borde derecho */
+.barra-marca[data-umbral="4500"] .barra-marca-etiqueta {
+  transform: translateX(-62%);
+}
+
+.barra-marca[data-encendida="si"] .barra-marca-etiqueta {
+  color: var(--color-ambar);
+}
+
+/* Pleno (5.000): todo dorado, sin rayas (con pista no hay pleno) */
+#mensaje-barra[data-pleno="si"] .barra-tramo {
+  background: var(--color-barra-dorado);
+}
+
+#mensaje-barra[data-pleno="si"] .barra-pista {
+  border-color: var(--color-barra-dorado);
+  box-shadow: 0 0 10px rgba(242, 193, 46, 0.5);
+}
+
+/* Destello: franja clara que recorre la barra una vez. Solo con data-destello="si" (main.js, en vivo; al reanudar no se pone) */
+.barra-destello {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 0 42%, rgba(255, 255, 255, 0.85) 50%, transparent 58% 100%) no-repeat 100% 0 / 250% 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#mensaje-barra[data-pleno="si"][data-destello="si"] .barra-destello {
+  opacity: 1;
+  animation: barra-destello var(--duracion-barra-destello) ease-in-out 1 both;
+}
+
+@keyframes barra-destello {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+
+/* Sello de nivel: flota bajo la barra (no ocupa sitio). main.js pone el texto (con la frase del nivel) y lo vacia a los 2 s;
+   vacio no existe. Sin animacion (reduced-motion) queda invisible: base opacity 0 */
+#mensaje-barra-sello {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 0.05em 0.5em;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: clamp(1.25rem, 6.5vw, 2rem);
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--color-barra-sello-tinta);
+  background: var(--color-barra-sello-papel);
+  border: 3px solid var(--color-barra-sello-tinta);
+  border-radius: var(--radio-1);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translate(-50%, 0) rotate(-6deg);
+  cursor: pointer;
+}
+
+#mensaje-barra-sello:empty {
+  display: none;
+}
+
+#mensaje-barra-sello:not(:empty) {
+  animation: barra-sello var(--duracion-barra-sello) linear both;
+}
+
+/* 0-250 ms: entra desde arriba con escala 1,4 -> 1; despues se queda y se desvanece hasta los 2 s */
+@keyframes barra-sello {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -28px) rotate(-6deg) scale(1.4);
+    animation-timing-function: cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+  12.5% {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(-6deg) scale(1);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(-6deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0) rotate(-6deg) scale(1);
+  }
+}
+
+/* ---------- Revelacion y ficha del resultado con pista ---------- */
+#mensaje-pista-nota {
+  grid-area: pista;
+  font-family: var(--fuente-datos);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--color-busqueda-trazo);
+}
+
+#ficha-mensaje-pista {
+  font-family: var(--fuente-datos);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--color-tinta-azul);
+}
+
+/* Casilla del resultado con pista: lupa dibujada con CSS (color = el del texto de la casilla) */
+.mini-lupa {
+  position: absolute;
+  z-index: 1;
+  top: 3px;
+  right: 5px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+
+.mini-lupa::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.mini-lupa::after {
+  content: "";
+  position: absolute;
+  left: 8.5px;
+  top: 7.5px;
+  width: 6px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  transform-origin: 0 50%;
+}
+
+/* ---------- Linea del porcentaje de jugadores (21.12.2): resultado de los cuatro juegos ---------- */
+#resultado-posicion,
+#ya-jugado-posicion {
+  font-family: var(--fuente-datos);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+#resultado-posicion {
+  flex: none;
+  width: 100%;
+  color: var(--color-papel);
+}
+
+#resultado-posicion .posicion-cifra {
+  color: var(--color-ambar);
+}
+
+#ya-jugado-posicion {
+  grid-column: 1 / -1;
+  color: var(--color-tinta);
+}
+
+#ya-jugado-posicion .posicion-cifra {
+  color: var(--color-sello);
+}
+
+/* Desde 640 px el pie es una rejilla de dos columnas (rachas | botones) para que la linea ocupe una fila propia sin
+   hacer que los botones salten (con flex-wrap saltarian). Oculta no existe, asi que no deja fila ni hueco */
+@media (min-width: 640px) {
+  #resultado-pie {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  #resultado-posicion {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+}
+
+/* La caja en horizontal bajo apila rachas y botones (ver su regla de flex-direction): una columna */
+@media (orientation: landscape) and (max-height: 420px) and (min-width: 640px) {
+  #app[data-reto="caja"] #resultado-pie {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Pantalla de partida: movil bajo (<= 700 px de alto: 360 x 640) ---------- */
+@media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) {
+  #mensaje-barra {
+    margin-top: -2px;
+  }
+}
+
+/* ---------- Movil ancho y tableta (>= 600 px): lupa y estado a 13 px ---------- */
+@media (min-width: 600px) {
+  .mensaje-pista {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+  }
+
+  .mensaje-pista-icono {
+    display: block;
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+
+  .mensaje-pista-titulo,
+  .mensaje-pista-estado {
+    grid-column: 2;
+  }
+
+  .mensaje-pista-estado {
+    min-height: 0;
+    font-size: 0.8125rem;
+  }
+}
+
+/* ---------- Ordenador (>= 900 x 560) ---------- */
+@media (min-width: 900px) and (min-height: 560px) {
+  .barra-pista {
+    margin-bottom: 18px;
+  }
+
+  .barra-marca-etiqueta {
+    max-width: 160px;
+    font-size: 0.75rem;
+    line-height: 14px;
+  }
+
+  .barra-marca[data-umbral="4500"] .barra-marca-etiqueta {
+    transform: translateX(-50%);
+  }
+
+  #mensaje-barra-sello {
+    font-size: clamp(1.75rem, 2.6vw, 3rem);
+    border-width: 4px;
+  }
+
+  .mensaje-pista {
+    min-height: 52px;
+    padding: 4px 12px;
+    border-radius: var(--radio-2);
+  }
+
+  .mensaje-pista-titulo {
+    font-size: 1.25rem;
+  }
+
+  #resultado-posicion,
+  #ya-jugado-posicion {
+    font-size: 1rem;
+  }
+}
+
+/* ---------- Apaisado bajo (alto < 560; 640 x 360): barra de 22 px, boton compacto ---------- */
+@media (max-height: 559px) and (orientation: landscape) {
+  #mensaje-barra {
+    --alto-barra-pista: 8px;
+  }
+
+  .barra-pista {
+    margin-bottom: 14px;
+  }
+
+  .barra-marca-etiqueta {
+    max-width: 140px;
+    font-size: 0.625rem;
+    line-height: 11px;
+  }
+
+  .barra-marca[data-umbral="4500"] .barra-marca-etiqueta {
+    transform: translateX(-50%);
+  }
+
+  #mensaje-barra-sello {
+    font-size: 1.25rem;
+    border-width: 2px;
+  }
+
+  .mensaje-pista {
+    min-height: var(--tactil-min);
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1px 4px;
+    box-shadow: none;
+  }
+
+  .mensaje-pista-icono {
+    display: none;
+  }
+
+  .mensaje-pista-titulo,
+  .mensaje-pista-estado {
+    grid-column: 1;
+  }
+
+  .mensaje-pista-titulo {
+    font-size: 0.875rem;
+    letter-spacing: 0;
+  }
+
+  .mensaje-pista-estado {
+    min-height: 2.2em;
+    font-size: 0.625rem;
+    line-height: 1.1;
+  }
+
+  .mensaje-pista-estado:empty {
+    min-height: 0;
+  }
+
+  #mensaje-pista-nota {
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  #ya-jugado-posicion,
+  #resultado-posicion {
+    font-size: 0.8125rem;
+    line-height: 1.2;
+  }
+}
+
+/* ---------- Movimiento reducido: el sello aparece fijo, sin caida; barra y destello sin animacion (base.css quita animation y transition) ---------- */
 @media (prefers-reduced-motion: reduce) {
   .mensaje-ficha-sello,
   #mensaje-revelacion-sello {
     animation: none;
+  }
+
+  #mensaje-barra-sello,
+  .barra-destello {
+    display: none;
+    animation: none;
+  }
+
+  .mensaje-pista:active {
+    transform: none;
   }
 }
 
