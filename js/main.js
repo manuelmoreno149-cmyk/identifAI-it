@@ -135,7 +135,9 @@ import {
   resolverAusenciaMensaje,
   cerrarMensajePasado,
   partidaMensajeDeCaso,
-  resumenPartidaMensaje
+  resumenPartidaMensaje,
+  registrarEstadisticas,
+  estadisticasDePartida
 } from './almacen.js';
 import {
   pruebaMensaje,
@@ -215,18 +217,21 @@ const claveMensaje = prueba ? CLAVES_PRUEBA_MENSAJE.dia : CLAVE_MENSAJE;
 const claveMensajeArchivo = prueba ? CLAVES_PRUEBA_MENSAJE.archivo : CLAVE_MENSAJE_ARCHIVO;
 let fechaPrueba = null;
 
-// Porcentaje de jugadores [21.13.7]: con URL_ESTADISTICAS = null, fuera de identifaiit.com, en previsualización o en prueba
-// no hace nada (ni crea el id ni pide nada). Solo localStorage: sin él no se envía.
-function almacenEstadisticas() {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
+// Porcentaje de jugadores [21.13.7, DP-216]: con URL_ESTADISTICAS = null, fuera de identifaiit.com, en previsualización o en prueba
+// no hace nada. No hay clave propia: el estado del envío (`est`, con un id aleatorio por partida mientras está pendiente) va en el
+// registro de la propia partida de hoy. Sin localStorage no se guarda y, por tanto, no se envía.
 const estadisticas = crearEstadisticas({
   activa: estadisticasActivas({ hostname: location.hostname, previsualizacion: fechaFija !== null, prueba: modoPrueba || prueba !== null }),
-  almacen: almacenEstadisticas()
+  partidas: {
+    leer: (juego, fecha) => estadisticasDePartida(juego === 'caja' ? datosCaja : juego === 'mensaje' ? datosMensaje : datos, juego, fecha),
+    escribir: (juego, fecha, est) => {
+      const cambio = (d) => registrarEstadisticas(d, juego, fecha, est);
+      if (juego === 'caja') aplicarCaja(false, cambio);
+      else if (juego === 'mensaje') aplicarMensaje(false, cambio);
+      else aplicar(cambio);
+      return estadisticasDePartida(juego === 'caja' ? datosCaja : juego === 'mensaje' ? datosMensaje : datos, juego, fecha)?.estado === est.estado && disponible;
+    }
+  }
 });
 
 // Fecha efectiva: previsualización, día elegido en modo prueba o fecha de Madrid [11.3].

@@ -520,17 +520,18 @@ Otras rutas → 404; otros métodos → 405.
 - **Registros**: `[observability] enabled = false`; ningún `console.log` con datos de la petición (solo «error interno» genérico).
 - Con IP compartida (CGNAT, institutos), 20 envíos por minuto bastan: cada jugador manda como mucho 4 al día.
 
-### 21.13.6 Id de dispositivo y un envío por partida [D-424, DP-216]
+### 21.13.6 Id por partida y un envío por partida [D-424, DP-216 cerrada]
 
-- **Id**: 16 bytes de `crypto.getRandomValues` en base64url (22 caracteres), creado **solo la primera vez que hay que enviar algo** (nunca con el servicio sin configurar), en `localStorage` bajo `identifaiit.estadisticas.v1`:
+- **Id**: 16 bytes de `crypto.getRandomValues` en base64url (22 caracteres), creado **por partida, solo al terminarla en vivo y con el servicio configurado**. No hay id de dispositivo ni clave de estadísticas: nada persistente que reconozca al jugador de un juego o día a otro.
+- **Dónde vive el estado**: en el campo opcional `est` de la propia partida de hoy (el registro de `identifaiit.v3`, `identifaiit.caja.v1` o `identifaiit.mensaje.v1`; ausente = sin envío; retrocompatible, sin subir la versión de la clave):
   ```json
-  {"version":1,"dispositivo":"Zq3kW9…","envios":{"caja|2026-12-22":{"modo":"normal","valor":7,"estado":"enviado"}}}
+  "est": {"estado":"pendiente","id":"Zq3kW9…","modo":"normal","valor":7}   // sin respuesta del servicio todavía
+  "est": {"estado":"enviado","modo":"normal","valor":7}                    // confirmado: el id se olvida
   ```
-  `envios` guarda solo los de los 3 últimos días (se poda al escribir). `estado`: `pendiente` (sin respuesta del servicio) o `enviado`.
-- **Servidor**: guarda solo `huella = SHA-256(SAL|dispositivo|juego|fecha)` (hex, 32 primeros caracteres) durante 2 días: no puede unir partidas de días o juegos distintos ni saber qué dispositivo es (sin la sal, que es secreta, ni siquiera se puede comprobar un id).
-- **Un envío por partida y dispositivo**: (1) el juego solo envía una vez por `juego|fecha` (si ya está `enviado`, solo consulta con GET); (2) el servidor ignora una huella repetida. Un reintento tras un fallo de red no duplica nada.
-- **Alternativa recomendada por privacidad** (DP-216): un id aleatorio **por partida** en lugar de por dispositivo (misma protección contra duplicados por reintento; nada persistente en el dispositivo). Contra un tramposo ninguna de las dos protege más que la otra: basta borrar el almacén. Además, guardar un identificador en el dispositivo para estadísticas puede exigir consentimiento según el art. 22.2 de la LSSI salvo que encaje en una exención; con el id por partida el caso es más claro. Lo decide el usuario.
-- Si `localStorage` no está disponible (respaldo en `sessionStorage` incluido), **no se envía** (no se podría garantizar un solo envío).
+  Solo se escribe en una partida `terminada`, nunca vuelve de `enviado` a `pendiente` y las funciones puras son `registrarEstadisticas` y `estadisticasDePartida` (almacen.js) y `normalizarEst` (estadisticas.js).
+- **Servidor**: guarda solo `huella = SHA-256(SAL|partida|juego|fecha)` (hex, 32 primeros caracteres) durante 2 días; con el id por partida la huella ya no une nada entre partidas.
+- **Un envío por partida**: (1) el juego solo envía si la partida no tiene `est`; con `pendiente` reintenta con **el mismo id** (una vez por visita a la pantalla), y con `enviado` solo consulta con GET; (2) el servidor ignora una huella repetida. Un reintento tras un fallo de red no duplica nada. Contra un tramposo no protege más que antes: basta borrar el almacén.
+- Si la partida no se puede guardar (`localStorage` no disponible; el respaldo en `sessionStorage` no cuenta), **no se envía** (no se podría garantizar un solo envío).
 
 ### 21.13.7 Cuándo envía y consulta el juego [D-425]
 
@@ -614,7 +615,7 @@ enabled = false
   - qué se guarda y cuánto: una huella del identificador, sin la IP, durante 2 días para evitar duplicados; los recuentos agregados (sin nada personal) indefinidamente;
   - la IP: Cloudflare la procesa para entregar la petición y limitar abusos; el servicio no la guarda;
   - sin cookies; el juego funciona igual si el servicio no responde.
-- **Cookies** (`cookies.html`, bloque `solo-estadisticas`): la clave `identifaiit.estadisticas.v1` de `localStorage` (identificador aleatorio y registro de envíos de los 3 últimos días). Con DP-216 en su alternativa, sin identificador de dispositivo.
+- **Cookies** (`cookies.html`, bloque `solo-estadisticas`): la clave `identifaiit.estadisticas.v1` de `localStorage` (identificador aleatorio y registro de envíos de los 3 últimos días). Con DP-216 cerrada, no hay clave propia: el estado va en el campo `est` de la partida.
 - `modificado` de esas páginas se actualiza al publicar los bloques.
 - **No es un dato personal en `docs/`**: nada de nombres ni correos aquí; el titular sigue solo en el aviso legal.
 

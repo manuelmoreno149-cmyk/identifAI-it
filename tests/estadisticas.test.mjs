@@ -5,7 +5,6 @@ import {
   LIMITES_ESTADISTICAS,
   HOSTS_ESTADISTICAS,
   URL_ESTADISTICAS,
-  CLAVE_ESTADISTICAS,
   valorEstadistica,
   esPlenoEstadistica,
   valoresPleno,
@@ -14,22 +13,35 @@ import {
   textoPosicion,
   partesPosicion,
   estadisticasActivas,
-  nuevoDispositivo,
+  nuevoIdPartida,
   enviarResultado,
   pedirPercentil,
   crearEstadisticas,
-  leerRegistro,
-  podarEnvios
+  normalizarEst
 } from '../js/estadisticas.js';
 import { MODOS } from '../js/juego.js';
 import { CAJA_MODOS, esPlenoCaja } from '../js/caja.js';
-import { crearAlmacenMemoria } from '../js/almacen.js';
+import { crearAlmacenMemoria, datosIniciales, registrarEstadisticas, estadisticasDePartida, registrarInicio, registrarFin, cajaInicial, mensajeInicial } from '../js/almacen.js';
 import { TEXTOS } from '../js/textos.js';
+
+// Registro de partidas en memoria con la forma {leer, escribir} que usa el servicio (en el juego es el campo `est` de la partida).
+function memoriaPartidas({ falla = false } = {}) {
+  const mapa = new Map();
+  return {
+    mapa,
+    leer: (juego, fecha) => mapa.get(`${juego}|${fecha}`) ?? null,
+    escribir: (juego, fecha, est) => {
+      if (falla) return false;
+      mapa.set(`${juego}|${fecha}`, est);
+      return true;
+    }
+  };
+}
 
 const AHORA = Date.parse('2026-12-22T12:00:00Z'); // 13:00 en Madrid
 const HOY = '2026-12-22';
 const ID = 'Zq3kW9AbCdEfGhIjKlMnOp';
-const envio = (extra = {}) => ({ v: 1, juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, dispositivo: ID, ...extra });
+const envio = (extra = {}) => ({ v: 1, juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, partida: ID, ...extra });
 
 test('653: la URL del servicio es null en el repositorio y LIMITES coincide con MODOS y CAJA_MODOS', () => {
   assert.equal(URL_ESTADISTICAS, null);
@@ -71,7 +83,7 @@ test('653: esPlenoEstadistica coincide con esPlenoCaja para todos los intentos y
 });
 
 test('654: validarEnvio acepta un envío correcto y devuelve el modo guardado', () => {
-  assert.deepEqual(validarEnvio(envio(), AHORA), { juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, dispositivo: ID });
+  assert.deepEqual(validarEnvio(envio(), AHORA), { juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, partida: ID });
   assert.equal(validarEnvio(envio({ juego: 'afirmaciones', modo: null, valor: 5 }), AHORA).modo, '-');
   assert.equal(validarEnvio(envio({ juego: 'mensaje', modo: null, valor: 5000, fecha: '2026-12-22' }), AHORA).valor, 5000);
 });
@@ -95,7 +107,7 @@ test('654: validarEnvio rechaza los valores imposibles y los campos mal formados
     envio({ fecha: '22/12/2026' }),
     envio({ juego: 'caja', modo: 'normal', valor: 3, fecha: '2026-12-11' }),
     envio({ juego: 'mensaje', modo: null, valor: 3, fecha: '2026-12-20' }),
-    envio({ dispositivo: ID.slice(0, 21) }),
+    envio({ partida: ID.slice(0, 21) }),
     envio({ dispositivo: `${ID}=` }),
     envio({ extra: 1 }),
     envio({ v: 2 }),
@@ -106,7 +118,7 @@ test('654: validarEnvio rechaza los valores imposibles y los campos mal formados
   ];
   for (const m of malos) assert.equal(validarEnvio(m, AHORA), null, JSON.stringify(m));
   const sinClave = envio();
-  delete sinClave.dispositivo;
+  delete sinClave.partida;
   assert.equal(validarEnvio(sinClave, AHORA), null);
   assert.equal(validarEnvio(envio(), NaN), null);
 });
@@ -179,25 +191,25 @@ test('657: estadisticasActivas solo con URL, host del sitio y caso de hoy', () =
 });
 
 test('657: inactivo, no pide nada ni crea el almacén', async () => {
-  const almacen = crearAlmacenMemoria();
+  const partidas = memoriaPartidas();
   let llamadas = 0;
-  const est = crearEstadisticas({ activa: false, url: 'https://s.ejemplo.workers.dev', almacen, pedir: async () => (llamadas++, null), ahora: () => AHORA });
+  const est = crearEstadisticas({ activa: false, url: 'https://s.ejemplo.workers.dev', partidas, pedir: async () => (llamadas++, null), ahora: () => AHORA });
   assert.equal(est.terminar({ juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4 }), null);
   assert.equal(est.mostrar({ juego: 'imagenes', fecha: HOY }), null);
   assert.equal(llamadas, 0);
-  assert.equal(almacen.getItem(CLAVE_ESTADISTICAS), null);
+  assert.equal(partidas.mapa.size, 0);
 });
 
-test('dispositivo: 22 caracteres base64url y distinto cada vez', () => {
-  const a = nuevoDispositivo();
+test('id de partida: 22 caracteres base64url y distinto cada vez', () => {
+  const a = nuevoIdPartida();
   assert.match(a, /^[A-Za-z0-9_-]{22}$/);
-  assert.notEqual(a, nuevoDispositivo());
+  assert.notEqual(a, nuevoIdPartida());
 });
 
 // ---- Cliente con fetch simulado ----
 const URL_PRUEBA = 'https://s.ejemplo.workers.dev';
 const respuestaJson = (obj, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => obj });
-const ENVIO = { juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, dispositivo: ID };
+const ENVIO = { juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, partida: ID };
 
 test('658: enviarResultado hace un POST simple y valida la respuesta', async () => {
   const vistos = [];
@@ -211,7 +223,7 @@ test('658: enviarResultado hace un POST simple y valida la respuesta', async () 
   assert.equal(opciones.credentials, 'omit');
   assert.equal(opciones.cache, 'no-store');
   assert.equal(opciones.referrerPolicy, 'no-referrer');
-  assert.deepEqual(JSON.parse(opciones.body), { v: 1, juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, dispositivo: ID });
+  assert.deepEqual(JSON.parse(opciones.body), { v: 1, juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, partida: ID });
   // Sin modos se manda null
   await enviarResultado({ url: URL_PRUEBA, envio: { ...ENVIO, juego: 'afirmaciones', modo: '-' }, pedir });
   assert.equal(JSON.parse(vistos[1].opciones.body).modo, null);
@@ -264,7 +276,7 @@ test('658: pedirPercentil hace un GET con los parámetros', async () => {
 });
 
 // ---- Servicio del juego ----
-function servicio({ respuestas = [], almacen = crearAlmacenMemoria(), activa = true, tiempoMs = 200 } = {}) {
+function servicio({ respuestas = [], partidas = memoriaPartidas(), activa = true, tiempoMs = 200 } = {}) {
   const llamadas = [];
   const pedir = async (url, opciones) => {
     llamadas.push({ url, metodo: opciones.method, cuerpo: opciones.body ? JSON.parse(opciones.body) : null });
@@ -272,24 +284,30 @@ function servicio({ respuestas = [], almacen = crearAlmacenMemoria(), activa = t
     if (siguiente instanceof Error) throw siguiente;
     return siguiente === null ? respuestaJson({}, false) : respuestaJson(siguiente);
   };
-  const est = crearEstadisticas({ activa, url: URL_PRUEBA, almacen, pedir, ahora: () => AHORA, tiempoMs });
-  return { est, llamadas, almacen };
+  const est = crearEstadisticas({ activa, url: URL_PRUEBA, partidas, pedir, ahora: () => AHORA, tiempoMs });
+  return { est, llamadas, partidas };
 }
 
-test('servicio: un envío por partida, marca enviado y devuelve la posición', async () => {
-  const { est, llamadas, almacen } = servicio({ respuestas: [{ estado: 'nuevo', n: 143, peores: 96, plenos: 11 }, { n: 144, peores: 97, plenos: 11 }] });
+test('servicio: un envío por partida, marca enviado, olvida el id y devuelve la posición', async () => {
+  const { est, llamadas, partidas } = servicio({ respuestas: [{ estado: 'nuevo', n: 143, peores: 96, plenos: 11 }, { n: 144, peores: 97, plenos: 11 }] });
   const r = await est.terminar({ juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4 });
   assert.deepEqual(r.posicion, { tipo: 'posicion', x: 67, y: null });
   assert.equal(llamadas.length, 1);
   assert.equal(llamadas[0].metodo, 'POST');
-  const registro = leerRegistro(almacen);
-  assert.match(registro.dispositivo, /^[A-Za-z0-9_-]{22}$/);
-  assert.deepEqual(registro.envios[`imagenes|${HOY}`], { modo: 'normal', valor: 4, estado: 'enviado' });
+  assert.match(llamadas[0].cuerpo.partida, /^[A-Za-z0-9_-]{22}$/);
+  assert.deepEqual(partidas.leer('imagenes', HOY), { estado: 'enviado', modo: 'normal', valor: 4 }, 'sin id guardado');
   // Terminar otra vez no vuelve a mandar un POST; mostrar consulta con GET
   const otra = await est.terminar({ juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4 });
   assert.equal(otra.posicion.x, 67);
   assert.deepEqual(llamadas.map((l) => l.metodo), ['POST', 'GET']);
   assert.equal(JSON.stringify(llamadas[0].cuerpo).includes('AAFAA'), false);
+});
+
+test('servicio: cada partida lleva su propio id', async () => {
+  const { est, llamadas } = servicio({ respuestas: [{ estado: 'nuevo', n: 5, peores: 1, plenos: 1 }, { estado: 'nuevo', n: 5, peores: 1, plenos: 1 }] });
+  await est.terminar({ juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4 });
+  await est.terminar({ juego: 'afirmaciones', fecha: HOY, modo: null, valor: 4 });
+  assert.notEqual(llamadas[0].cuerpo.partida, llamadas[1].cuerpo.partida);
 });
 
 test('servicio: pleno muestra Y; con pocos jugadores, pocos', async () => {
@@ -300,15 +318,19 @@ test('servicio: pleno muestra Y; con pocos jugadores, pocos', async () => {
   assert.deepEqual((await b.est.terminar({ juego: 'afirmaciones', fecha: HOY, modo: null, valor: 3 })).posicion, { tipo: 'pocos' });
 });
 
-test('servicio: si falla queda pendiente y se reintenta al volver, sin duplicar', async () => {
-  const { est, llamadas, almacen } = servicio({ respuestas: [null, { estado: 'nuevo', n: 50, peores: 25, plenos: 5 }] });
+test('servicio: si falla queda pendiente con su id y se reintenta con el mismo id, sin duplicar', async () => {
+  const { est, llamadas, partidas } = servicio({ respuestas: [null, { estado: 'nuevo', n: 50, peores: 25, plenos: 5 }] });
   assert.equal(await est.terminar({ juego: 'caja', fecha: HOY, modo: 'normal', valor: 7 }), null);
-  assert.equal(leerRegistro(almacen).envios[`caja|${HOY}`].estado, 'pendiente');
+  const pendiente = partidas.leer('caja', HOY);
+  assert.equal(pendiente.estado, 'pendiente');
+  assert.match(pendiente.id, /^[A-Za-z0-9_-]{22}$/);
   const r = await est.mostrar({ juego: 'caja', fecha: HOY });
   assert.deepEqual(r.posicion, { tipo: 'posicion', x: 50, y: 10 });
-  assert.equal(leerRegistro(almacen).envios[`caja|${HOY}`].estado, 'enviado');
+  assert.equal(partidas.leer('caja', HOY).estado, 'enviado');
+  assert.equal('id' in partidas.leer('caja', HOY), false);
   assert.deepEqual(llamadas.map((l) => l.metodo), ['POST', 'POST']);
-  assert.equal(llamadas[0].cuerpo.dispositivo, llamadas[1].cuerpo.dispositivo);
+  assert.equal(llamadas[0].cuerpo.partida, pendiente.id);
+  assert.equal(llamadas[1].cuerpo.partida, pendiente.id);
 });
 
 test('servicio: mostrar sin envío apuntado no hace nada; la respuesta repetida usa el valor guardado', async () => {
@@ -337,23 +359,36 @@ test('servicio: rechaza lo que el servidor rechazaría (valor imposible, fecha d
   assert.equal(llamadas.length, 0);
 });
 
-test('servicio: sin localStorage utilizable no se envía', () => {
-  const roto = { getItem: () => null, setItem: () => { throw new Error('lleno'); }, removeItem() {} };
-  const { est, llamadas } = servicio({ almacen: roto });
+test('servicio: si no se puede guardar en la partida, no se envía', () => {
+  const { est, llamadas } = servicio({ partidas: memoriaPartidas({ falla: true }) });
   assert.equal(est.terminar({ juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 3 }), null);
-  const { est: sin } = servicio({ almacen: null });
+  const { est: sin } = servicio({ partidas: null });
   assert.equal(sin.terminar({ juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 3 }), null);
   assert.equal(llamadas.length, 0);
 });
 
-test('registro: se poda a los 3 últimos días y se descarta lo corrupto', () => {
-  const envios = { [`imagenes|2026-12-19`]: 1, [`imagenes|2026-12-20`]: 2, [`imagenes|2026-12-22`]: 3 };
-  assert.deepEqual(Object.keys(podarEnvios(envios, '2026-12-22')), ['imagenes|2026-12-20', 'imagenes|2026-12-22']);
-  const almacen = crearAlmacenMemoria();
-  almacen.setItem(CLAVE_ESTADISTICAS, '{no es json');
-  assert.deepEqual(leerRegistro(almacen), { version: 1, dispositivo: null, envios: {} });
-  almacen.setItem(CLAVE_ESTADISTICAS, JSON.stringify({ version: 1, dispositivo: 'corto', envios: { 'caja|2026-12-22': { modo: 'normal', valor: 99, estado: 'enviado' }, 'imagenes|2026-12-22': { modo: 'normal', valor: 3, estado: 'enviado' } } }));
-  const r = leerRegistro(almacen);
-  assert.equal(r.dispositivo, null);
-  assert.deepEqual(Object.keys(r.envios), ['imagenes|2026-12-22']);
+test('est: normalizarEst descarta lo corrupto', () => {
+  assert.deepEqual(normalizarEst({ estado: 'enviado', modo: 'normal', valor: 3, extra: 1 }, 'imagenes'), { estado: 'enviado', modo: 'normal', valor: 3 });
+  assert.deepEqual(normalizarEst({ estado: 'pendiente', id: ID, modo: '-', valor: 3 }, 'afirmaciones'), { estado: 'pendiente', id: ID, modo: '-', valor: 3 });
+  assert.equal(normalizarEst({ estado: 'pendiente', id: 'corto', modo: 'normal', valor: 3 }, 'imagenes'), null);
+  assert.equal(normalizarEst({ estado: 'enviado', modo: 'normal', valor: 99 }, 'caja'), null);
+  assert.equal(normalizarEst({ estado: 'otro', modo: 'normal', valor: 3 }, 'imagenes'), null);
+  assert.equal(normalizarEst(null, 'imagenes'), null);
+});
+
+test('est en el almacén: solo en partida terminada, nunca vuelve de enviado y no cambia otros campos', () => {
+  let d = datosIniciales();
+  const est = { estado: 'pendiente', id: ID, modo: 'normal', valor: 4 };
+  d = registrarInicio(d, 'imagenes', { fecha: HOY, n: 1, modo: 'normal', sesion: 's' });
+  assert.equal(registrarEstadisticas(d, 'imagenes', HOY, est), d, 'en curso: nada');
+  d = registrarFin(d, 'imagenes', HOY, HOY, 's');
+  const antes = JSON.stringify(d.retos.imagenes.partidas[HOY]);
+  d = registrarEstadisticas(d, 'imagenes', HOY, est);
+  assert.deepEqual(estadisticasDePartida(d, 'imagenes', HOY), est);
+  assert.equal(JSON.stringify({ ...d.retos.imagenes.partidas[HOY], est: undefined }), antes);
+  d = registrarEstadisticas(d, 'imagenes', HOY, { estado: 'enviado', modo: 'normal', valor: 4 });
+  assert.equal(estadisticasDePartida(d, 'imagenes', HOY).estado, 'enviado');
+  assert.equal(registrarEstadisticas(d, 'imagenes', HOY, est), d, 'no se vuelve a pendiente');
+  assert.equal(estadisticasDePartida(cajaInicial(), 'caja', HOY), null);
+  assert.equal(estadisticasDePartida(mensajeInicial(), 'mensaje', HOY), null);
 });

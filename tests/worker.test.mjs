@@ -101,7 +101,7 @@ function entorno({ limite = true } = {}) {
   return { db, env, claves, control, manejador };
 }
 
-const cuerpo = (extra = {}) => ({ v: 1, juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, dispositivo: 'Zq3kW9AbCdEfGhIjKlMnOp', ...extra });
+const cuerpo = (extra = {}) => ({ v: 1, juego: 'imagenes', fecha: HOY, modo: 'normal', valor: 4, partida: 'Zq3kW9AbCdEfGhIjKlMnOp', ...extra });
 const post = (datos, { origen = ORIGEN, texto = null } = {}) =>
   new Request('https://servicio.ejemplo.workers.dev/v1/resultado', {
     method: 'POST',
@@ -120,7 +120,7 @@ test('659: POST nuevo cuenta en el histograma y responde con n, peores y plenos'
   assert.equal(r.status, 200);
   assert.deepEqual(await json(r), { estado: 'nuevo', n: 1, peores: 0, plenos: 0 });
   assert.deepEqual(db.histogramas.get(`imagenes|${HOY}|normal`), [0, 0, 0, 0, 1, 0]);
-  const r2 = await manejador.fetch(post(cuerpo({ valor: 5, dispositivo: 'AAAAAAAAAAAAAAAAAAAAAA' })));
+  const r2 = await manejador.fetch(post(cuerpo({ valor: 5, partida: 'AAAAAAAAAAAAAAAAAAAAAA' })));
   assert.deepEqual(await json(r2), { estado: 'nuevo', n: 2, peores: 1, plenos: 1 });
   assert.equal(db.envios.size, 2);
 });
@@ -136,7 +136,7 @@ test('659: cabeceras de las respuestas (CORS solo para el sitio, sin caché ni c
   }
 });
 
-test('659: el mismo dispositivo, juego y fecha otra vez es repetido y no cambia nada', async () => {
+test('659: la misma partida, juego y fecha otra vez es repetido y no cambia nada', async () => {
   const { manejador, db } = entorno();
   await manejador.fetch(post(cuerpo({ valor: 2 })));
   const antes = JSON.stringify([...db.histogramas]);
@@ -210,7 +210,7 @@ test('659: cuerpo de 513 bytes, JSON roto o valor imposible son 400', async () =
     post(cuerpo({ juego: 'mensaje', modo: null, valor: 5001 })),
     post(cuerpo({ juego: 'caja', modo: 'normal', valor: 9 })),
     post(cuerpo({ fecha: '2026-12-23' })),
-    post(cuerpo({ dispositivo: 'corto' })),
+    post(cuerpo({ partida: 'corto' })),
     post(cuerpo({ extra: 1 })),
     post(null, { texto: '[1,2]' })
   ];
@@ -228,7 +228,7 @@ test('659: GET con datos devuelve n, peores y plenos; sin histograma, n = 0', as
   const { manejador } = entorno();
   const ids = ['AAAAAAAAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBBBBBBBB', 'CCCCCCCCCCCCCCCCCCCCCC', 'DDDDDDDDDDDDDDDDDDDDDD'];
   const valores = [8, 7, 3, 1];
-  for (const [i, id] of ids.entries()) await manejador.fetch(post(cuerpo({ juego: 'caja', modo: 'normal', valor: valores[i], dispositivo: id })));
+  for (const [i, id] of ids.entries()) await manejador.fetch(post(cuerpo({ juego: 'caja', modo: 'normal', valor: valores[i], partida: id })));
   const g = await manejador.fetch(get({ juego: 'caja', fecha: HOY, modo: 'normal', valor: '7' }));
   assert.equal(g.status, 200);
   assert.deepEqual(await json(g), { n: 4, peores: 2, plenos: 2 });

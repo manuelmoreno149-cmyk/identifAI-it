@@ -1087,7 +1087,7 @@ Para cambiar una decisión:
 - DP-213 · La pista se gasta con un toque, sin confirmación. Alternativa: dos toques («¿Seguro? −50 %»).
 - DP-214 · La barra sustituye a la tira en todos los tamaños. Alternativa: mantener la tira en ordenador.
 - DP-215 · El texto compartido no marca la pista. Alternativa: «🔍» tras la fila de cuadros.
-- DP-216 · Id aleatorio por dispositivo, como pide el encargo. Alternativa recomendada: id por partida (sin identificador persistente; evita la duda de consentimiento de la LSSI 22.2).
+- DP-216 · CERRADA por el usuario: id aleatorio POR PARTIDA (la alternativa recomendada), sin identificador de dispositivo ni clave propia de estadísticas (`identifaiit.estadisticas.v1` desaparece). El estado del envío vive en el campo opcional `est` de la propia partida de hoy de cada juego (`identifaiit.v3`, `identifaiit.caja.v1`, `identifaiit.mensaje.v1`; retrocompatible, sin subir versión de clave, como `pista`): `{estado:'pendiente', id, modo, valor}` hasta que el servicio responde y `{estado:'enviado', modo, valor}` después (el id se olvida al confirmar). Un reintento tras un fallo reutiliza el id guardado en la partida; el Worker sigue ignorando la huella repetida `SHA-256(SAL|partida|juego|fecha)`. El campo del envío se llama `partida` (antes `dispositivo`). Desde entonces R108 queda cubierto y C6 no necesita clave nueva.
 - DP-217 · El porcentaje se ve en el resultado y en ya jugado (de hoy). Alternativa: solo en el resultado.
 - DP-218 · Límites por IP: 20 envíos y 60 consultas por minuto. Alternativa: otros valores.
 - DP-219 · El Worker vive en `*.workers.dev`. Alternativa: `estadisticas.identifaiit.com` si el DNS está en Cloudflare.

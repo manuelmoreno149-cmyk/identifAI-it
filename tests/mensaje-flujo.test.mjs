@@ -361,10 +361,10 @@ async function lotePublicado(t, dias = 8) {
   return ctx;
 }
 
-test('643 --rehacer-desde: con N <= nHoy + 1, heredado, sin días publicados o con una propuesta pendiente: error y nada escrito', async (t) => {
+test('643 --rehacer-desde: con N <= nHoy, heredado, sin días publicados o con una propuesta pendiente: error y nada escrito', async (t) => {
   const { raiz, r } = await lotePublicado(t);
   const antes = foto(raiz);
-  for (const [n, hoy] of [[3, HOY], [2, HOY], [4, '2026-12-23'], [6, '2026-12-25'], [1, HOY], [9, HOY]]) {
+  for (const [n, hoy] of [[3, HOY], [2, HOY], [3, '2026-12-23'], [5, '2026-12-25'], [1, HOY], [9, HOY]]) {
     const res = await orden(raiz, [`--rehacer-desde=${n}`], { hoy });
     assert.equal(res.codigo, 1, `${n} con hoy ${hoy}: ${res.mensajes.join(' ')}`);
   }
@@ -413,7 +413,7 @@ test('643 --rehacer-desde: la propuesta lleva `reemplaza`, no usa nada retirado 
   consola.push(await bien(raiz, ['--descartar=6.2'], { hoy: HOY }));
   assert.deepEqual(leer(r.propuesta).reemplaza, [5, 8]);
 
-  // --revisado: nunca con N <= nHoy + 1 (también aquí).
+  // --revisado: nunca con N <= nHoy (también aquí).
   const tarde = await orden(raiz, ['--revisado'], { hoy: '2026-12-26' });
   assert.equal(tarde.codigo, 1);
   assert.deepEqual(datosPublicados(raiz), viejos);

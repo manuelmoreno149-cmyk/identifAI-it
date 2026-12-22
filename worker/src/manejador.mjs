@@ -108,7 +108,7 @@ export function crearManejador(env, { ahora = () => Date.now() } = {}) {
     if (envio === null) return error(400, 'invalido');
     if (typeof env.SAL !== 'string' || env.SAL === '') return error(500, 'interno');
 
-    const huella = (await sha256Hex(`${env.SAL}|${envio.dispositivo}|${envio.juego}|${envio.fecha}`)).slice(0, 32);
+    const huella = (await sha256Hex(`${env.SAL}|${envio.partida}|${envio.juego}|${envio.fecha}`)).slice(0, 32);
     const max = maximoEstadistica(envio.juego, envio.modo === SIN_MODO ? null : envio.modo);
     const ceros = new Array(max + 1).fill(0);
     ceros[envio.valor] = 1;

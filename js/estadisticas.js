@@ -8,7 +8,6 @@ export const HOSTS_ESTADISTICAS = Object.freeze(['identifaiit.com']);
 export const UMBRAL_JUGADORES = 30;
 export const TIEMPO_ESTADISTICAS_MS = 4000;
 export const GRACIA_MEDIANOCHE_MS = 15 * 60 * 1000;
-export const CLAVE_ESTADISTICAS = 'identifaiit.estadisticas.v1';
 export const VERSION_ESTADISTICAS = 1;
 export const SIN_MODO = '-';
 export const JUEGOS_ESTADISTICAS = Object.freeze(['imagenes', 'afirmaciones', 'caja', 'mensaje']);
@@ -22,8 +21,8 @@ export const LIMITES_ESTADISTICAS = Object.freeze({
 });
 
 const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const RE_DISPOSITIVO = /^[A-Za-z0-9_-]{22}$/;
-const CLAVES_ENVIO = ['dispositivo', 'fecha', 'juego', 'modo', 'v', 'valor'];
+const RE_PARTIDA = /^[A-Za-z0-9_-]{22}$/;
+const CLAVES_ENVIO = ['fecha', 'juego', 'modo', 'partida', 'v', 'valor'];
 
 const esObjeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const esEntero = (x) => typeof x === 'number' && Number.isInteger(x);
@@ -98,17 +97,17 @@ export function validarCampos({ juego, fecha, modo, valor }, ahoraMs) {
   return { juego, fecha, modo: sinModo ? SIN_MODO : modo, valor };
 }
 
-// Envío del cliente: claves exactas, v === 1 y `modo` null (sin modos) o su texto. Devuelve {juego, fecha, modo, valor, dispositivo}
+// Envío del cliente: claves exactas, v === 1 y `modo` null (sin modos) o su texto. Devuelve {juego, fecha, modo, valor, partida}
 // con modo '-' si el juego no tiene modos, o null.
 export function validarEnvio(obj, ahoraMs) {
   if (!esObjeto(obj)) return null;
   const claves = Object.keys(obj).sort();
   if (claves.length !== CLAVES_ENVIO.length || claves.some((c, i) => c !== CLAVES_ENVIO[i])) return null;
   if (obj.v !== VERSION_ESTADISTICAS) return null;
-  if (typeof obj.dispositivo !== 'string' || !RE_DISPOSITIVO.test(obj.dispositivo)) return null;
+  if (typeof obj.partida !== 'string' || !RE_PARTIDA.test(obj.partida)) return null;
   if (obj.modo === SIN_MODO) return null; // el cliente manda null; '-' es solo la forma guardada
   const campos = validarCampos(obj, ahoraMs);
-  return campos === null ? null : { ...campos, dispositivo: obj.dispositivo };
+  return campos === null ? null : { ...campos, partida: obj.partida };
 }
 
 // ---- Percentil (21.13.4) ----
@@ -165,8 +164,8 @@ export function estadisticasActivas({ url = URL_ESTADISTICAS, hostname, previsua
   );
 }
 
-// ---- Identificador del dispositivo (22 caracteres base64url, 16 bytes) ----
-export function nuevoDispositivo(rellenar = (b) => globalThis.crypto.getRandomValues(b)) {
+// ---- Identificador de la partida (22 caracteres base64url, 16 bytes; DP-216: nunca del dispositivo) ----
+export function nuevoIdPartida(rellenar = (b) => globalThis.crypto.getRandomValues(b)) {
   const bytes = rellenar(new Uint8Array(16));
   let binario = '';
   for (const b of bytes) binario += String.fromCharCode(b);
@@ -219,7 +218,7 @@ function respuestaValida(obj, conEstado) {
 
 const sinBarra = (url) => String(url).replace(/\/+$/, '');
 
-// POST /v1/resultado. `envio` = {juego, fecha, modo, valor, dispositivo} (modo null si el juego no tiene modos).
+// POST /v1/resultado. `envio` = {juego, fecha, modo, valor, partida} (modo null si el juego no tiene modos).
 export async function enviarResultado({ url = URL_ESTADISTICAS, envio, pedir = globalThis.fetch, tiempoMs = TIEMPO_ESTADISTICAS_MS } = {}) {
   try {
     if (typeof url !== 'string' || typeof pedir !== 'function' || !esObjeto(envio)) return null;
@@ -229,7 +228,7 @@ export async function enviarResultado({ url = URL_ESTADISTICAS, envio, pedir = g
       fecha: envio.fecha,
       modo: envio.modo === SIN_MODO ? null : (envio.modo ?? null),
       valor: envio.valor,
-      dispositivo: envio.dispositivo
+      partida: envio.partida
     });
     const obj = await conTiempo(tiempoMs, async (signal) =>
       leerJson(
@@ -262,116 +261,78 @@ export async function pedirPercentil({ url = URL_ESTADISTICAS, juego, fecha, mod
   }
 }
 
-// ---- Registro local (identifaiit.estadisticas.v1): id del dispositivo y envíos de los 3 últimos días ----
-export function registroInicial() {
-  return { version: VERSION_ESTADISTICAS, dispositivo: null, envios: {} };
-}
-
-export function claveEnvio(juego, fecha) {
-  return `${juego}|${fecha}`;
-}
-
-export function normalizarRegistro(crudo) {
-  const base = registroInicial();
-  if (!esObjeto(crudo) || crudo.version !== VERSION_ESTADISTICAS) return base;
-  if (typeof crudo.dispositivo === 'string' && RE_DISPOSITIVO.test(crudo.dispositivo)) base.dispositivo = crudo.dispositivo;
-  if (esObjeto(crudo.envios)) {
-    for (const [clave, e] of Object.entries(crudo.envios)) {
-      const [juego, fecha, resto] = clave.split('|');
-      if (resto !== undefined || !fechaIsoValida(fecha) || !esObjeto(e)) continue;
-      const max = maximoEstadistica(juego, e.modo === SIN_MODO ? null : e.modo);
-      if (max === null || !esEntero(e.valor) || e.valor < 0 || e.valor > max) continue;
-      if (e.estado !== 'pendiente' && e.estado !== 'enviado') continue;
-      base.envios[clave] = { modo: e.modo, valor: e.valor, estado: e.estado };
-    }
-  }
-  return base;
-}
-
-// Se queda con los envíos de los 3 últimos días (hoy y los 2 anteriores).
-export function podarEnvios(envios, hoyISO) {
-  const limite = sumarDias(hoyISO, -2);
-  const nuevo = {};
-  for (const [clave, e] of Object.entries(envios)) if (clave.split('|')[1] >= limite) nuevo[clave] = e;
-  return nuevo;
-}
-
-export function leerRegistro(almacen) {
-  try {
-    const texto = almacen.getItem(CLAVE_ESTADISTICAS);
-    return texto === null || texto === undefined ? registroInicial() : normalizarRegistro(JSON.parse(texto));
-  } catch {
-    return registroInicial();
-  }
-}
-
-export function guardarRegistro(almacen, registro) {
-  try {
-    almacen.setItem(CLAVE_ESTADISTICAS, JSON.stringify(registro));
-    return almacen.getItem(CLAVE_ESTADISTICAS) !== null;
-  } catch {
-    return false;
-  }
+// ---- Estado de envío dentro del registro de la partida (campo `est`, DP-216; sin clave propia) ----
+// pendiente: {estado, id, modo, valor} (el id solo vive hasta la confirmación, para reintentar sin duplicar);
+// enviado: {estado, modo, valor}. Devuelve la copia limpia o null.
+export function normalizarEst(e, juego) {
+  if (!esObjeto(e)) return null;
+  const max = maximoEstadistica(juego, e.modo === SIN_MODO ? null : e.modo);
+  if (max === null || !esEntero(e.valor) || e.valor < 0 || e.valor > max) return null;
+  if (e.estado === 'enviado') return { estado: 'enviado', modo: e.modo, valor: e.valor };
+  if (e.estado === 'pendiente' && typeof e.id === 'string' && RE_PARTIDA.test(e.id)) return { estado: 'pendiente', id: e.id, modo: e.modo, valor: e.valor };
+  return null;
 }
 
 // ---- Servicio del juego ----
 // `activa` lo decide estadisticasActivas una vez. Si es falsa, ningún método hace nada (ni crea el id ni pide nada).
-// `almacen` = localStorage (sin respaldo: sin localStorage no se envía, 21.13.6). Nunca lanzan.
+// `partidas` = {leer(juego, fecha) -> est | null, escribir(juego, fecha, est) -> boolean}: el registro de la propia partida
+// (sin escribirlo no se envía, 21.13.6). Nunca lanzan.
 export function crearEstadisticas({
   activa = false,
   url = URL_ESTADISTICAS,
-  almacen,
+  partidas,
   pedir = globalThis.fetch,
   ahora = () => Date.now(),
   tiempoMs = TIEMPO_ESTADISTICAS_MS,
   rellenar
 } = {}) {
   const enVuelo = new Map();
+  const clave = (juego, fecha) => `${juego}|${fecha}`;
 
-  const resultado = (entrada, respuesta) => {
+  const leer = (juego, fecha) => {
+    try {
+      return normalizarEst(partidas.leer(juego, fecha), juego);
+    } catch {
+      return null;
+    }
+  };
+
+  const resultado = (entrada, respuesta, juego) => {
     const modo = respuesta.modo ?? entrada.modo;
     const valor = respuesta.valor ?? entrada.valor;
-    const juego = entrada.juego;
     return { posicion: posicionJugador(respuesta, { pleno: esPlenoEstadistica(juego, modo === SIN_MODO ? null : modo, valor) }) };
   };
 
-  const marcar = (clave, cambio) => {
-    const registro = leerRegistro(almacen);
-    if (!registro.envios[clave]) return;
-    registro.envios[clave] = { ...registro.envios[clave], ...cambio };
-    guardarRegistro(almacen, registro);
-  };
-
-  async function enviar(juego, fecha, entrada, dispositivo) {
+  async function enviar(juego, fecha, entrada) {
     const respuesta = await enviarResultado({
       url,
-      envio: { juego, fecha, modo: entrada.modo === SIN_MODO ? null : entrada.modo, valor: entrada.valor, dispositivo },
+      envio: { juego, fecha, modo: entrada.modo === SIN_MODO ? null : entrada.modo, valor: entrada.valor, partida: entrada.id },
       pedir,
       tiempoMs
     });
     if (respuesta === null) return null;
-    marcar(claveEnvio(juego, fecha), { estado: 'enviado' });
-    return resultado({ juego, ...entrada }, respuesta);
+    try {
+      partidas.escribir(juego, fecha, { estado: 'enviado', modo: entrada.modo, valor: entrada.valor }); // el id se olvida
+    } catch {
+      // ya está contado en el servidor; sin escribir solo se repetiría el POST (el servidor lo ignora)
+    }
+    return resultado(entrada, respuesta, juego);
   }
 
   const api = {
-    // Apunta `pendiente` y manda el POST sin esperar. Devuelve la promesa (resultado o null) o null si no hace nada.
+    // Apunta `pendiente` (con su id) en la partida y manda el POST sin esperar. Devuelve la promesa (resultado o null) o null.
     terminar({ juego, fecha, modo = null, valor }) {
       try {
-        if (!activa || typeof almacen?.getItem !== 'function') return null;
-        const instante = ahora();
-        const campos = validarCampos({ juego, fecha, modo, valor }, instante);
+        if (!activa || typeof partidas?.leer !== 'function' || typeof partidas?.escribir !== 'function') return null;
+        const campos = validarCampos({ juego, fecha, modo, valor }, ahora());
         if (campos === null) return null;
-        const clave = claveEnvio(juego, fecha);
-        if (enVuelo.has(clave)) return enVuelo.get(clave);
-        const registro = leerRegistro(almacen);
-        if (registro.envios[clave]) return api.mostrar({ juego, fecha });
-        registro.dispositivo ??= nuevoDispositivo(rellenar);
-        registro.envios[clave] = { modo: campos.modo, valor, estado: 'pendiente' };
-        registro.envios = podarEnvios(registro.envios, fechaMadrid(instante));
-        if (!guardarRegistro(almacen, registro)) return null; // sin localStorage no se envía
-        const promesa = enviar(juego, fecha, registro.envios[clave], registro.dispositivo).finally(() => enVuelo.delete(clave));
-        enVuelo.set(clave, promesa);
+        const k = clave(juego, fecha);
+        if (enVuelo.has(k)) return enVuelo.get(k);
+        if (leer(juego, fecha)) return api.mostrar({ juego, fecha });
+        const entrada = { estado: 'pendiente', id: nuevoIdPartida(rellenar), modo: campos.modo, valor };
+        if (partidas.escribir(juego, fecha, entrada) !== true) return null; // sin guardar no se envía
+        const promesa = enviar(juego, fecha, entrada).finally(() => enVuelo.delete(k));
+        enVuelo.set(k, promesa);
         return promesa;
       } catch {
         return null;
@@ -381,22 +342,21 @@ export function crearEstadisticas({
     // Al pintar resultado o ya-jugado de hoy: reintenta el POST (pendiente) o consulta (enviado). Una promesa o null.
     mostrar({ juego, fecha }) {
       try {
-        if (!activa || typeof almacen?.getItem !== 'function') return null;
-        const clave = claveEnvio(juego, fecha);
-        if (enVuelo.has(clave)) return enVuelo.get(clave);
-        const registro = leerRegistro(almacen);
-        const entrada = registro.envios[clave];
-        if (!entrada || registro.dispositivo === null) return null;
+        if (!activa || typeof partidas?.leer !== 'function') return null;
+        const k = clave(juego, fecha);
+        if (enVuelo.has(k)) return enVuelo.get(k);
+        const entrada = leer(juego, fecha);
+        if (!entrada) return null;
         if (!validarCampos({ juego, fecha, modo: entrada.modo === SIN_MODO ? null : entrada.modo, valor: entrada.valor }, ahora())) {
           // Fuera de plazo (más de 15 min tras la medianoche): solo se consulta si ya se envió.
           if (entrada.estado !== 'enviado') return null;
         }
         const hacer =
           entrada.estado === 'pendiente'
-            ? enviar(juego, fecha, entrada, registro.dispositivo)
-            : pedirPercentil({ url, juego, fecha, modo: entrada.modo, valor: entrada.valor, pedir, tiempoMs }).then((r) => (r === null ? null : resultado({ juego, ...entrada }, r)));
-        const promesa = hacer.finally(() => enVuelo.delete(clave));
-        enVuelo.set(clave, promesa);
+            ? enviar(juego, fecha, entrada)
+            : pedirPercentil({ url, juego, fecha, modo: entrada.modo, valor: entrada.valor, pedir, tiempoMs }).then((r) => (r === null ? null : resultado(entrada, r, juego)));
+        const promesa = hacer.finally(() => enVuelo.delete(k));
+        enVuelo.set(k, promesa);
         return promesa;
       } catch {
         return null;

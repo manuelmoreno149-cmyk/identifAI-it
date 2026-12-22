@@ -1,6 +1,6 @@
 -- Esquema de D1 del servicio de estadísticas (spec 21.13.1). Sin IP, agente de usuario, idioma, país ni hora exacta.
 CREATE TABLE IF NOT EXISTS envios (
-  huella TEXT PRIMARY KEY,        -- SHA-256 (hex, 32 car.) de SAL|dispositivo|juego|fecha
+  huella TEXT PRIMARY KEY,        -- SHA-256 (hex, 32 car.) de SAL|partida|juego|fecha
   fecha  TEXT NOT NULL,           -- AAAA-MM-DD (Madrid)
   modo   TEXT NOT NULL,           -- '-' si el juego no tiene modos
   valor  INTEGER NOT NULL

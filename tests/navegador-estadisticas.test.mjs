@@ -311,12 +311,17 @@ for (const [ancho, alto, idioma] of [[390, 844, 'en'], [640, 360, 'es']]) {
       assert.equal(envio.length, 1, 'un solo POST');
       assert.match(envio[0].tipo, /^text\/plain/);
       const cuerpo = JSON.parse(envio[0].cuerpo);
-      assert.deepEqual(Object.keys(cuerpo).sort(), ['dispositivo', 'fecha', 'juego', 'modo', 'v', 'valor']);
+      assert.deepEqual(Object.keys(cuerpo).sort(), ['fecha', 'juego', 'modo', 'partida', 'v', 'valor']);
       assert.equal(cuerpo.juego, juego);
       assert.equal(cuerpo.fecha, HOY);
       assert.equal(cuerpo.modo, modo);
       assert.ok(Number.isInteger(cuerpo.valor) && cuerpo.valor >= 0 && cuerpo.valor <= (juego === 'mensaje' ? 5000 : juego === 'caja' ? 8 : 5));
-      assert.match(cuerpo.dispositivo, /^[A-Za-z0-9_-]{22}$/);
+      assert.match(cuerpo.partida, /^[A-Za-z0-9_-]{22}$/);
+      // DP-216: ninguna clave de estadísticas y el id de la partida ya no está en el almacenamiento (envío confirmado)
+      const guardado = await page.evaluate(() => ({ claves: Object.keys(localStorage), volcado: JSON.stringify(localStorage) }));
+      assert.deepEqual(guardado.claves.filter((k) => /estad/i.test(k)), [], 'sin clave de estadísticas');
+      assert.equal(guardado.volcado.includes(cuerpo.partida), false, 'el id de la partida no queda guardado');
+      assert.match(guardado.volcado, /est\\":\{\\"estado\\":\\"enviado/);
       const m = await sinScroll(page);
       assert.ok(m.scroll <= m.alto, `scroll vertical ${m.scroll} > ${m.alto}`);
       assert.ok(m.ancho <= m.anchoV, 'scroll horizontal');
@@ -350,9 +355,9 @@ prueba('665: con pleno (valor guardado = máximo) se añade «Pleno, como el 8 %
       await page.waitForSelector('#resultado-posicion:not([hidden])', { timeout: 6000 });
       // Se deja guardado un pleno (5 aciertos) como si hubiera salido así y se vuelve a la pantalla de ya jugado.
       await page.evaluate(() => {
-        const k = 'identifaiit.estadisticas.v1';
+        const k = 'identifaiit.v3';
         const r = JSON.parse(localStorage.getItem(k));
-        for (const e of Object.values(r.envios)) (e.valor = 5), (e.estado = 'enviado');
+        for (const p of Object.values(r.retos.afirmaciones.partidas)) p.est = { estado: 'enviado', modo: '-', valor: 5 };
         localStorage.setItem(k, JSON.stringify(r));
       });
       await page.reload();
@@ -445,21 +450,21 @@ prueba('665: un caso anterior, la previsualización y localhost sin parchear no 
   await a.waitForSelector('#pantalla-resultado:not([hidden])');
   await a.waitForTimeout(800);
   assert.equal(await textoPosicion(a), null);
-  assert.equal(await a.evaluate(() => localStorage.getItem('identifaiit.estadisticas.v1')), null, 'sin id creado');
+  assert.equal(await a.evaluate(() => JSON.stringify(localStorage).includes('\\"est\\":')), false, 'sin estado de envío');
   await a.close();
   // Previsualización de un día con ?fecha=
   const b = await abrir(ctx, '/en/?fecha=2026-12-20', { fecha: null, esperar: '#pantalla-portada:not([hidden])' });
   await jugarPruebas(b, 'afirmaciones');
   await b.waitForTimeout(800);
   assert.equal(await textoPosicion(b), null);
-  assert.equal(await b.evaluate(() => localStorage.getItem('identifaiit.estadisticas.v1')), null);
+  assert.equal(await b.evaluate(() => JSON.stringify(localStorage).includes('\\"est\\":')), false);
   await b.close();
   // localhost (no está en HOSTS_ESTADISTICAS de la copia de prueba)
   const c = await abrir(ctx, '/en/', { host: 'localhost' });
   await jugarPruebas(c, 'afirmaciones');
   await c.waitForTimeout(800);
   assert.equal(await textoPosicion(c), null);
-  assert.equal(await c.evaluate(() => localStorage.getItem('identifaiit.estadisticas.v1')), null);
+  assert.equal(await c.evaluate(() => JSON.stringify(localStorage).includes('\\"est\\":')), false);
   assert.equal(peticiones.length, 0, `peticiones al servicio: ${JSON.stringify(peticiones)}`);
   await ctx.close();
 });

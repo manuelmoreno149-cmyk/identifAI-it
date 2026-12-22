@@ -1,6 +1,7 @@
 // Almacenamiento local con clave versionada. Ninguna función lanza.
 import { sumarDias, idiomaValido, LANZAMIENTOS } from './diario.js';
 import { CAJA_MODOS, MODO_CAJA_POR_DEFECTO, cifrasDistintas, modoCajaValido } from './caja.js';
+import { normalizarEst } from './estadisticas.js';
 import { respuestaMensajeValida, respondidosMensaje, pistaGuardadaValida } from './mensaje.js';
 
 export const CLAVE = 'identifaiit.v3';
@@ -246,6 +247,27 @@ export function registrarFin(datos, reto, fecha, hoyISO, sesion) {
   });
 }
 
+// ---- Estado de envío de estadísticas dentro de la partida (campo opcional `est`, DP-216, 21.13.6) ----
+// Sin clave propia ni versión nueva: ausente = sin envío. Solo se escribe en una partida terminada y nunca se vuelve de enviado.
+function estDe(p, reto) {
+  const est = normalizarEst(p?.est, reto);
+  return est ? { est } : {};
+}
+
+// `est` de la partida de ese reto y fecha en `datos` (el almacén del día de ese reto), o null.
+export function estadisticasDePartida(datos, reto, fecha) {
+  const p = esReto(reto) ? datos?.retos?.[reto]?.partidas?.[fecha] : datos?.partidas?.[fecha];
+  return esObjeto(p) ? normalizarEst(p.est, reto) : null;
+}
+
+export function registrarEstadisticas(datos, reto, fecha, est) {
+  const p = esReto(reto) ? datos?.retos?.[reto]?.partidas?.[fecha] : datos?.partidas?.[fecha];
+  const limpia = normalizarEst(est, reto);
+  if (!esObjeto(p) || p.estado !== 'terminada' || !limpia || p.est?.estado === 'enviado') return datos;
+  const nueva = { ...p, est: limpia };
+  return esReto(reto) ? conPartida(datos, reto, fecha, nueva) : { ...datos, partidas: { ...datos.partidas, [fecha]: nueva } };
+}
+
 export function cerrarAbandonada(datos, reto, fecha, hoyISO) {
   const partida = partidaDe(datos, reto, fecha);
   if (!editable(partida)) return datos;
@@ -445,7 +467,8 @@ function partidaCajaLimpia(p) {
     final: p.final,
     cierre,
     codigo: p.codigo,
-    sesion: p.sesion
+    sesion: p.sesion,
+    ...estDe(p, 'caja')
   };
 }
 
@@ -690,6 +713,7 @@ function partidaMensajeLimpia(p) {
     sesion: p.sesion
   };
   if (Number.isInteger(p.pista)) limpia.pista = p.pista;
+  Object.assign(limpia, estDe(p, 'mensaje'));
   return limpia;
 }
 
