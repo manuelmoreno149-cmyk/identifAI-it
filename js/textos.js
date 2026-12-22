@@ -47,7 +47,7 @@ export const TEXTOS = {
       boton_continuar: 'Continue · {k}/{max}',
       boton_otra_pestana: 'In another tab',
       nuevos_casos: 'New cases in {tiempo}',
-      nuevos_casos_sin_hora: 'New cases every day at midnight, Spanish time (CET)'
+      nuevos_casos_sin_hora: 'New cases every day at midnight, Spanish time'
     },
 
     casos: {
@@ -601,8 +601,8 @@ export const TEXTOS = {
       caja_indice: 'Every finished safe and its two codes are listed on one page.',
       caja_enlace: 'See the safe archive',
       caja_h1: 'The Safe: past codes',
-      caja_intro: 'The safe holds a code of different digits. Each attempt gives clues: ● in place, ◐ elsewhere, ○ not in the code. Easy and Normal share a 4-digit code, with 12 and 8 attempts; Extreme has its own 5-digit code and 6 attempts. One safe a day since December 12, 2026. Each one is archived at midnight, Spanish time (CET).',
-      caja_vacia: 'No safe has closed yet. Each one is archived at midnight, Spanish time (CET).',
+      caja_intro: 'The safe holds a code of different digits. Each attempt gives clues: ● in place, ◐ elsewhere, ○ not in the code. Easy and Normal share a 4-digit code, with 12 and 8 attempts; Extreme has its own 5-digit code and 6 attempts. One safe a day since December 12, 2026. Each one is archived at midnight, Spanish time.',
+      caja_vacia: 'No safe has closed yet. Each one is archived at midnight, Spanish time.',
       caja_tabla: 'Finished safes',
       caja_col_n: 'Safe',
       caja_col_fecha: 'Date',
