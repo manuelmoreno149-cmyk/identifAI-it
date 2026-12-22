@@ -19,6 +19,7 @@ import {
   pasoTeclado,
   interpolarVista,
   areaLibre,
+  liberarPunto,
   encuadrarEnArea
 } from '../js/mapa.js';
 
@@ -175,4 +176,18 @@ test('528 encuadrarEnArea deja la caja fuera de los botones de zoom (fila arriba
     }
   }
   assert.deepEqual(areaLibre(300, 200, null), { x0: 0, y0: 0, x1: 300, y1: 200 });
+});
+
+test('liberarPunto: un punto bajo los botones de zoom sale de su rectángulo (mapa 331x170, fila arriba a la derecha)', () => {
+  const vista = vistaInicial(331, 170);
+  const reservado = { x0: 220, y0: 1, x1: 330, y1: 61 };
+  // Punto proyectado que cae en (263, 32) a zoom 1.
+  const punto = dePantalla(vista, { px: 263, py: 32 });
+  const nueva = liberarPunto(vista, punto, reservado);
+  const { px, py } = aPantalla(nueva, punto);
+  assert.ok(!(px >= reservado.x0 && px <= reservado.x1 && py >= reservado.y0 && py <= reservado.y1), `${px},${py}`);
+  assert.ok(px >= 0 && px <= 331 && py >= 0 && py <= 170);
+  // Un punto ya libre no cambia la vista.
+  assert.equal(liberarPunto(vista, dePantalla(vista, { px: 50, py: 120 }), reservado), vista);
+  assert.equal(liberarPunto(vista, punto, null), vista);
 });

@@ -566,6 +566,8 @@ test('lote de prueba servido: tarjeta activa, instrucciones, aviso y partida com
       assert.equal(ficha.enlaces, fichas[1].s.length + new Set(fichas[1].s.map((x) => x[2])).size);
       await page.keyboard.press('Escape');
       await page.waitForSelector('#ficha:not([open])', { state: 'attached' });
+      // El vaciado va en el evento close del diálogo, que llega de forma asíncrona.
+      await page.waitForFunction(() => document.getElementById('ficha-mensaje-texto').textContent === '', null, { timeout: 3000 });
       assert.equal(await page.evaluate(() => document.getElementById('ficha-mensaje-texto').textContent), '');
       assert.equal(await page.evaluate(() => [...document.fonts].filter((f) => f.family.includes('mensaje-actual')).length), 0, 'la cara del mensaje se quita al cerrar');
       // Vaciado de la partida

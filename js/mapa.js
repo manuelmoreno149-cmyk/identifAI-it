@@ -163,6 +163,31 @@ export function encuadrarEnArea(vista, caja, area, margen = 0.15) {
   return acotarVista({ ...vista, zoom, cx, cy });
 }
 
+// Si el punto proyectado {x, y} cae bajo el rectángulo reservado (botones de zoom), acerca el zoom y lo lleva al centro
+// del área libre hasta sacarlo; si no cae, devuelve la vista tal cual.
+export function liberarPunto(vista, punto, reservado) {
+  if (!punto || !reservado) return vista;
+  const dentro = (v) => {
+    const { px, py } = aPantalla(v, punto);
+    return px >= reservado.x0 && px <= reservado.x1 && py >= reservado.y0 && py <= reservado.y1;
+  };
+  if (!dentro(vista)) return vista;
+  const area = areaLibre(vista.ancho, vista.alto, reservado);
+  let actual = vista;
+  for (let zoom = Math.max(vista.zoom, 1) * 1.25; zoom <= ZOOM.max * 1.25; zoom *= 1.25) {
+    const z = Math.min(ZOOM.max, zoom);
+    const s = vista.escala0 * z;
+    actual = acotarVista({
+      ...vista,
+      zoom: z,
+      cx: punto.x - ((area.x0 + area.x1) / 2 - vista.ancho / 2) / s,
+      cy: punto.y + ((area.y0 + area.y1) / 2 - vista.alto / 2) / s
+    });
+    if (!dentro(actual)) return actual;
+  }
+  return actual;
+}
+
 // Caja proyectada de una lista de {lat, lon}; null si está vacía.
 export function cajaDePuntos(puntos) {
   if (!Array.isArray(puntos) || puntos.length === 0) return null;
@@ -665,7 +690,9 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
   function destinoDeEncuadre({ zonas, chincheta: pin, cercano, arco }) {
     const { circulos, poligonos } = figurasDeZona(zonas);
     const hayZonas = zonas.p.length + zonas.c.length > 0;
-    if (!hayZonas) return pin ? { ...vista, cx: proyectar(pin.lat, pin.lon).x, cy: proyectar(pin.lat, pin.lon).y } : null;
+    const pinXY = pin ? proyectar(pin.lat, pin.lon) : null;
+    const libre = (v) => (pinXY ? liberarPunto(v, pinXY, rectZoom()) : v);
+    if (!hayZonas) return pin ? libre({ ...vista, cx: pinXY.x, cy: pinXY.y }) : null;
     let puntos = [];
     if (pin && cercano) {
       const z = cercano.zona;
@@ -679,8 +706,8 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     const caja = cajaDePuntos(puntos);
     if (!caja) return null;
     const cruza = puntos.some((p) => p.lon < -180 || p.lon > 180);
-    if (cruza || caja.xmax - caja.xmin > 0.7 * 2 * X_MAX) return { ...vistaInicial(vista.ancho, vista.alto), escala0: vista.escala0 };
-    return encuadrarEnArea(vista, caja, areaDeZoom(), 0.15);
+    if (cruza || caja.xmax - caja.xmin > 0.7 * 2 * X_MAX) return libre({ ...vistaInicial(vista.ancho, vista.alto), escala0: vista.escala0 });
+    return libre(encuadrarEnArea(vista, caja, areaDeZoom(), 0.15));
   }
 
   function colorCss(nombre, porDefecto) {
@@ -693,12 +720,15 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
   }
 
   // Rectángulo de los botones de zoom (con 8 px de seguridad) respecto al mapa; null si no se ven.
-  function areaDeZoom() {
+  function rectZoom() {
     const zoom = contenedor.querySelector('#mensaje-zoom');
     const r = zoom?.getBoundingClientRect?.();
     const c = contenedor.getBoundingClientRect();
-    if (!r || !r.width || !r.height) return areaLibre(vista.ancho, vista.alto, null);
-    return areaLibre(vista.ancho, vista.alto, { x0: r.left - c.left - 8, y0: r.top - c.top - 8, x1: r.right - c.left + 8, y1: r.bottom - c.top + 8 });
+    if (!r || !r.width || !r.height) return null;
+    return { x0: r.left - c.left - 8, y0: r.top - c.top - 8, x1: r.right - c.left + 8, y1: r.bottom - c.top + 8 };
+  }
+  function areaDeZoom() {
+    return areaLibre(vista.ancho, vista.alto, rectZoom());
   }
 
   return {
