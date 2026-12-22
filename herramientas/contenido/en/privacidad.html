@@ -17,7 +17,7 @@ tipo: pagina
 <li><strong>identifaiit.caja.v1</strong>: your progress in The Safe: attempts, clues, notes, your mode, your streak and your best streak.</li>
 <li><strong>identifaiit.caja.archivo.v1</strong>: your tries and results for earlier cases of The Safe.</li>
 <!-- solo-mensaje -->
-<li><strong>identifaiit.mensaje.v1</strong>: your progress in Intercepted message: the pins and stamps you chose, your points, your streak and your best streak.</li>
+<li><strong>identifaiit.mensaje.v1</strong>: your progress in Intercepted message: your pins and answers, your points, your streak and your best streak.</li>
 <li><strong>identifaiit.mensaje.archivo.v1</strong>: your answers and points for earlier messages played in the game.</li>
 <!-- /solo-mensaje -->
 <!-- solo-estadisticas -->
@@ -30,7 +30,7 @@ tipo: pagina
 <p>You can delete all of it at any time by clearing this site's data in your browser.</p>
 <!-- solo-estadisticas -->
 <h2>Players' percentage</h2>
-<p>When you finish today's case of a game, the game sends a score to our statistics service: the game, the date, the mode (where there is one) and the result, that is, how many answers were right, how many attempts a safe took, or your points. It doesn't send your answers, the content of the case or anything that identifies you. It also sends a random identifier, kept in your browser's local storage, so that the service can tell a repeated send from a new one. Apart from the analytics and ad scripts described below, this is the only data the game sends to a server.</p>
+<p>When you finish today's case of a game, the game sends a score to our statistics service: the game, the date, the mode (where there is one) and the result, that is, how many answers were right, how many attempts a safe took, or your points. It doesn't send your answers or the content of the case. It also sends a random identifier, a pseudonym kept in your browser's local storage, so that the service can tell a repeated send from a new one. The identifier holds no personal data and can't tell anyone who you are. Apart from the analytics and ad scripts described below, this is the only data the game sends to a server.</p>
 <p>The score is used only to show you how many players you beat that day. The service runs on Cloudflare Workers and Cloudflare D1, provided by Cloudflare, Inc., which processes the data on our behalf under its own terms. Where the data is stored and which guarantees apply are set out in <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare's privacy policy</a>. The service doesn't store your IP address: Cloudflare processes it only to deliver the request and to limit abuse. For two days the service keeps a hash of the identifier, not the identifier itself, so that a repeated send isn't counted twice; after that it's deleted. The counts (how many players got each result, with no personal data) are kept without a time limit.</p>
 <p>The game sends nothing for earlier cases, for previews or when it runs on a local address. If the service doesn't answer, the game works the same. To remove the identifier, clear this site's data in your browser.</p>
 <!-- /solo-estadisticas -->

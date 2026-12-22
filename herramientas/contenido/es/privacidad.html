@@ -17,7 +17,7 @@ tipo: pagina
 <li><strong>identifaiit.caja.v1</strong>: tu progreso en La caja fuerte: intentos, pistas, notas, modo, racha y mejor racha.</li>
 <li><strong>identifaiit.caja.archivo.v1</strong>: tus intentos y resultados de casos anteriores de La caja fuerte.</li>
 <!-- solo-mensaje -->
-<li><strong>identifaiit.mensaje.v1</strong>: tu progreso en Mensaje interceptado: las chinchetas y los sellos que elegiste, tus puntos, tu racha y tu mejor racha.</li>
+<li><strong>identifaiit.mensaje.v1</strong>: tu progreso en Mensaje interceptado: tus chinchetas y respuestas, tus puntos, tu racha y tu mejor racha.</li>
 <li><strong>identifaiit.mensaje.archivo.v1</strong>: tus respuestas y puntos de mensajes anteriores jugados desde el juego.</li>
 <!-- /solo-mensaje -->
 <!-- solo-estadisticas -->
@@ -30,7 +30,7 @@ tipo: pagina
 <p>Puedes borrar todo esto en cualquier momento borrando los datos de este sitio en tu navegador.</p>
 <!-- solo-estadisticas -->
 <h2>Porcentaje de jugadores</h2>
-<p>Al terminar el caso de hoy de un juego, el juego envía una puntuación al servicio de estadísticas: el juego, la fecha, el modo (si lo hay) y el resultado, es decir, cuántas respuestas acertaste, cuántos intentos necesitó la caja o tus puntos. No envía tus respuestas, el contenido del caso ni nada que te identifique. Envía también un identificador aleatorio, guardado en el almacenamiento local de tu navegador, para que el servicio distinga un envío repetido de uno nuevo. Aparte de los scripts de medición y publicidad que se describen más abajo, es lo único que el juego envía a un servidor.</p>
+<p>Al terminar el caso de hoy de un juego, el juego envía una puntuación al servicio de estadísticas: el juego, la fecha, el modo (si lo hay) y el resultado, es decir, cuántas respuestas acertaste, cuántos intentos necesitó la caja o tus puntos. No envía tus respuestas ni el contenido del caso. Envía también un identificador aleatorio (un seudónimo), guardado en el almacenamiento local de tu navegador, para que el servicio distinga un envío repetido de uno nuevo. El identificador no contiene datos personales y no sirve para saber quién eres. Aparte de los scripts de medición y publicidad que se describen más abajo, es lo único que el juego envía a un servidor.</p>
 <p>La puntuación solo sirve para mostrarte cuántos jugadores has superado ese día. El servicio funciona con Cloudflare Workers y Cloudflare D1, de Cloudflare, Inc., que trata los datos por nuestra cuenta y con sus propias condiciones. Dónde se guardan los datos y qué garantías se aplican se explica en la <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">política de privacidad de Cloudflare</a>. El servicio no guarda tu dirección IP: Cloudflare la procesa solo para entregar la petición y limitar los abusos. Durante dos días, el servicio guarda una huella del identificador, no el identificador, para no contar dos veces un envío repetido; después se borra. Los recuentos (cuántos jugadores obtuvieron cada resultado, sin ningún dato personal) se conservan sin límite de tiempo.</p>
 <p>El juego no envía nada de los casos anteriores, de la vista previa ni cuando funciona en una dirección local. Si el servicio no responde, el juego funciona igual. Para borrar el identificador, borra los datos de este sitio en tu navegador.</p>
 <!-- /solo-estadisticas -->
