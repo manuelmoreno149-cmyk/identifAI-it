@@ -8,7 +8,7 @@ export const MAX_CUERPO_BYTES = 512;
 export const SQL = Object.freeze({
   insertarEnvio: 'INSERT INTO envios (huella, fecha, modo, valor) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (huella) DO NOTHING',
   sumarHistograma:
-    "INSERT INTO histogramas (juego, fecha, modo, conteos) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (juego, fecha, modo) DO UPDATE SET conteos = json_replace(conteos, '$[' || ?5 || ']', json_extract(conteos, '$[' || ?5 || ']') + 1)",
+    "INSERT INTO histogramas (juego, fecha, modo, conteos) SELECT ?1, ?2, ?3, ?4 WHERE changes() = 1 ON CONFLICT (juego, fecha, modo) DO UPDATE SET conteos = json_replace(conteos, '$[' || ?5 || ']', json_extract(conteos, '$[' || ?5 || ']') + 1)",
   leerEnvio: 'SELECT modo, valor FROM envios WHERE huella = ?1',
   borrarEnvio: 'DELETE FROM envios WHERE huella = ?1',
   leerHistograma: 'SELECT conteos FROM histogramas WHERE juego = ?1 AND fecha = ?2 AND modo = ?3',
@@ -16,6 +16,31 @@ export const SQL = Object.freeze({
 });
 
 const encoder = new TextEncoder();
+
+// Lee el cuerpo en streaming con tope: null si lo supera (con o sin Content-Length).
+async function leerCuerpoLimitado(request, maximo) {
+  if (!request.body) return '';
+  const lector = request.body.getReader();
+  const trozos = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maximo) {
+      await lector.cancel().catch(() => {});
+      return null;
+    }
+    trozos.push(value);
+  }
+  const todo = new Uint8Array(total);
+  let pos = 0;
+  for (const t of trozos) {
+    todo.set(t, pos);
+    pos += t.byteLength;
+  }
+  return new TextDecoder().decode(todo);
+}
 
 async function sha256Hex(texto) {
   const resumen = await crypto.subtle.digest('SHA-256', encoder.encode(texto));
@@ -71,8 +96,8 @@ export function crearManejador(env, { ahora = () => Date.now() } = {}) {
     if (!(await dentroDelLimite(env.LIMITE_ENVIOS, request))) return error(429, 'limite');
     const declarado = Number(request.headers.get('Content-Length'));
     if (Number.isFinite(declarado) && declarado > MAX_CUERPO_BYTES) return error(400, 'invalido');
-    const texto = await request.text();
-    if (encoder.encode(texto).length > MAX_CUERPO_BYTES) return error(400, 'invalido');
+    const texto = await leerCuerpoLimitado(request, MAX_CUERPO_BYTES);
+    if (texto === null) return error(400, 'invalido');
     let obj;
     try {
       obj = JSON.parse(texto);
@@ -84,21 +109,19 @@ export function crearManejador(env, { ahora = () => Date.now() } = {}) {
     if (typeof env.SAL !== 'string' || env.SAL === '') return error(500, 'interno');
 
     const huella = (await sha256Hex(`${env.SAL}|${envio.dispositivo}|${envio.juego}|${envio.fecha}`)).slice(0, 32);
-    const alta = await env.DB.prepare(SQL.insertarEnvio).bind(huella, envio.fecha, envio.modo, envio.valor).run();
+    const max = maximoEstadistica(envio.juego, envio.modo === SIN_MODO ? null : envio.modo);
+    const ceros = new Array(max + 1).fill(0);
+    ceros[envio.valor] = 1;
+    // Un lote es una transacción: o se apunta el envío y se cuenta, o ninguna de las dos cosas.
+    const [alta] = await env.DB.batch([
+      env.DB.prepare(SQL.insertarEnvio).bind(huella, envio.fecha, envio.modo, envio.valor),
+      env.DB.prepare(SQL.sumarHistograma).bind(envio.juego, envio.fecha, envio.modo, JSON.stringify(ceros), envio.valor)
+    ]);
     let modo = envio.modo;
     let valor = envio.valor;
     let estado = 'nuevo';
     if (alta?.meta?.changes === 1) {
-      const max = maximoEstadistica(envio.juego, envio.modo === SIN_MODO ? null : envio.modo);
-      const ceros = new Array(max + 1).fill(0);
-      ceros[valor] = 1;
-      try {
-        await env.DB.prepare(SQL.sumarHistograma).bind(envio.juego, envio.fecha, envio.modo, JSON.stringify(ceros), valor).run();
-      } catch (e) {
-        // Sin contar en el histograma, el envío no debe quedar apuntado: se podrá reintentar.
-        await env.DB.prepare(SQL.borrarEnvio).bind(huella).run().catch(() => {});
-        throw e;
-      }
+      // nuevo: ya contado en el lote
     } else {
       const guardado = await env.DB.prepare(SQL.leerEnvio).bind(huella).first();
       if (!guardado) return error(500, 'interno');

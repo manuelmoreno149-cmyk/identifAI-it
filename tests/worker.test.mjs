@@ -19,6 +19,29 @@ function crearD1() {
     histogramas,
     recibido,
     fallarHistograma: false,
+    // Lote transaccional: sumarHistograma solo corre si la sentencia anterior cambió una fila (changes() = 1); si algo falla, se deshace todo.
+    async batch(sentencias) {
+      const copiaE = new Map([...envios].map(([k, v]) => [k, { ...v }]));
+      const copiaH = new Map([...histogramas].map(([k, v]) => [k, [...v]]));
+      const resultados = [];
+      try {
+        for (const st of sentencias) {
+          const previo = resultados[resultados.length - 1];
+          if (st.sql === SQL.sumarHistograma && previo?.meta?.changes !== 1) {
+            resultados.push({ meta: { changes: 0 } });
+            continue;
+          }
+          resultados.push(await st.run());
+        }
+      } catch (e) {
+        envios.clear();
+        for (const [k, v] of copiaE) envios.set(k, v);
+        histogramas.clear();
+        for (const [k, v] of copiaH) histogramas.set(k, v);
+        throw e;
+      }
+      return resultados;
+    },
     prepare(sql) {
       return {
         bind: (...args) => {
@@ -47,6 +70,7 @@ function crearD1() {
             throw new Error(`sentencia desconocida: ${sql}`);
           };
           return {
+            sql,
             run: async () => ejecutar(),
             first: async () => {
               if (sql === SQL.leerEnvio) return envios.get(args[0]) ? { modo: envios.get(args[0]).modo, valor: envios.get(args[0]).valor } : null;
@@ -301,4 +325,24 @@ test('worker: archivos del servicio sin palabras prohibidas ni registros', () =>
   assert.match(toml, /database_id = "PENDIENTE"/);
   assert.match(toml, /ORIGEN = "https:\/\/identifaiit\.com"/);
   assert.ok(!/SAL\s*=/.test(toml), 'la sal no va en el repositorio');
+});
+
+test('659: cuerpo demasiado grande sin Content-Length se corta en streaming', async () => {
+  const { manejador, db } = entorno();
+  const grande = new Request('https://servicio.ejemplo.workers.dev/v1/resultado', {
+    method: 'POST',
+    headers: { Origin: ORIGEN, 'CF-Connecting-IP': IP },
+    body: new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('x'.repeat(400)));
+        c.enqueue(new TextEncoder().encode('x'.repeat(400)));
+        c.close();
+      }
+    }),
+    duplex: 'half'
+  });
+  assert.equal(grande.headers.get('Content-Length'), null);
+  const r = await manejador.fetch(grande);
+  assert.equal(r.status, 400);
+  assert.equal(db.envios.size, 0);
 });

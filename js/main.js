@@ -579,6 +579,21 @@ function pedirPosicion(nuevo) {
   });
 }
 
+// Región de anuncios global y vacía desde el principio (una región viva que aparece ya con texto no se anuncia).
+function anunciarPosicion(texto) {
+  let el = $('posicion-anuncio');
+  if (!el) {
+    el = document.createElement('p');
+    el.id = 'posicion-anuncio';
+    el.className = 'solo-lectores';
+    el.setAttribute('aria-live', 'polite');
+    document.body.append(el);
+    setTimeout(() => (el.textContent = texto), 100);
+    return;
+  }
+  el.textContent = texto;
+}
+
 function pintarPosicion(pantalla) {
   const destino = pantalla === 'resultado' ? 'resultado-posicion' : pantalla === 'ya-jugado' ? 'ya-jugado-posicion' : null;
   for (const id of ['resultado-posicion', 'ya-jugado-posicion']) {
@@ -599,8 +614,13 @@ function pintarPosicion(pantalla) {
       })
     );
     el.hidden = false;
+    if (id === destino && el.textContent !== ultimaPosicionAnunciada) {
+      ultimaPosicionAnunciada = el.textContent;
+      anunciarPosicion(el.textContent);
+    }
   }
 }
+let ultimaPosicionAnunciada = '';
 
 function movimientoReducido() {
   try {
@@ -2828,6 +2848,12 @@ function quitarSelloNivel() {
   if (el) el.textContent = '';
 }
 
+// Tocar el sello lo quita (21.8.2 punto 3); también con Enter o espacio si tiene el foco.
+$('mensaje-barra-sello')?.addEventListener('click', quitarSelloNivel);
+$('mensaje-barra-sello')?.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' || ev.key === ' ') quitarSelloNivel();
+});
+
 // El sello cae con la frase del nivel, se desvanece (CSS) y se quita a los 2 s. Sin movimiento reducido no se muestra.
 function mostrarSelloNivel(k) {
   if (movimientoReducido()) return;
@@ -2982,6 +3008,10 @@ function renderMensaje(e) {
   sello.setAttribute('aria-pressed', !rev && m.seleccion?.tipo === 'sello' ? 'true' : 'false');
   sello.disabled = rev || !m.activo;
   sello.hidden = rev || !heredado;
+  // Las palabras del sello solo existen en el DOM en los días heredados (21.8, M2): en los demás días la plantilla va vacía.
+  poner('mensaje-sello-titulo', heredado ? g.sello_titulo : '');
+  poner('mensaje-sello-desc', heredado ? g.sello_desc : '');
+  poner('mensaje-ficha-sello-texto', heredado ? g.sello_titulo : '');
   pintarBotonPista(e, heredado);
   const confirmar = seccion.querySelector('[data-accion="mensaje-confirmar"]');
   confirmar.disabled = rev || !m.activo || m.seleccion === null;

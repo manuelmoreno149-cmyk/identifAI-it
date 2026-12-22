@@ -683,7 +683,7 @@
           </div>
           <p id="mensaje-cargando" data-texto="mensaje.descifrando" hidden>Decoding the transmission...</p>
           <button type="button" id="mensaje-traduccion-boton" class="mensaje-traduccion-boton" data-accion="mensaje-traduccion" aria-expanded="false" aria-controls="mensaje-traduccion" hidden><span class="boton-texto" id="mensaje-traduccion-boton-texto"></span></button>
-          <p class="mensaje-ficha-sello" aria-hidden="true" data-texto="mensaje.sello_titulo">FORGERY</p>
+          <p class="mensaje-ficha-sello" id="mensaje-ficha-sello-texto" aria-hidden="true"></p>
         </article>
         <p id="mensaje-consigna" data-texto="mensaje.consigna">WHERE DOES THIS MESSAGE COME FROM? POINT TO IT ON THE MAP.</p>
         <div id="mensaje-revelacion" role="status" aria-live="polite" hidden>
@@ -718,8 +718,8 @@
           <span class="mensaje-pista-estado" id="mensaje-pista-estado"></span>
         </button>
         <button type="button" id="mensaje-sello" class="mensaje-sello" data-accion="mensaje-sello" aria-pressed="false" aria-keyshortcuts="F">
-          <span class="mensaje-sello-titulo" data-texto="mensaje.sello_titulo">FORGERY</span>
-          <span class="mensaje-sello-desc" data-texto="mensaje.sello_desc">made-up language</span>
+          <span class="mensaje-sello-titulo" id="mensaje-sello-titulo"></span>
+          <span class="mensaje-sello-desc" id="mensaje-sello-desc"></span>
         </button>
         <button type="button" class="boton boton-primario" data-accion="mensaje-confirmar" aria-keyshortcuts="Enter" disabled><span class="boton-texto" data-texto="mensaje.confirmar">Confirm origin</span></button>
         <button type="button" class="boton boton-primario" data-accion="siguiente" aria-keyshortcuts="Enter" hidden><span class="boton-texto" id="mensaje-siguiente-texto"></span></button>
@@ -756,7 +756,7 @@
     </div>
     <!-- Pie: rachas y cuenta atras a la izquierda, botones a la derecha -->
     <footer id="resultado-pie">
-      <p id="resultado-posicion" aria-live="polite" hidden></p>
+      <p id="resultado-posicion" hidden></p>
       <div id="resultado-rachas">
         <p id="resultado-archivo" data-texto="resultado.nota_archivo" hidden>Archive cases don&#39;t count toward your streak.</p>
         <p class="cifra"><span class="cifra-etiqueta" data-texto="resultado.etiqueta_racha">Streak</span><span class="cifra-valor" id="resultado-racha"></span></p>
@@ -788,7 +788,7 @@
       <p id="ya-jugado-cuadros" role="img"></p>
       <p id="ya-jugado-codigo" hidden></p>
       <p id="ya-jugado-archivo" data-texto="resultado.nota_archivo" hidden>Archive cases don&#39;t count toward your streak.</p>
-      <p id="ya-jugado-posicion" aria-live="polite" hidden></p>
+      <p id="ya-jugado-posicion" hidden></p>
       <p id="ya-jugado-racha"></p>
       <p id="ya-jugado-cuenta-atras" aria-live="off"></p>
     </div>
