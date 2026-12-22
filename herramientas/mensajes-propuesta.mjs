@@ -315,7 +315,7 @@ function carpetaRetirados(base, hoy) {
 // Condiciones de --rehacer-desde (también en --revisado): sin tocar nada.
 export function comprobarRehacer({ desde, hoy, hastaPublicado }) {
   const nHoy = numeroDeReto('mensaje', hoy);
-  if (nHoy === null || !Number.isInteger(desde) || desde <= nHoy + 1) throw new Error(`--rehacer-desde exige un n.º mayor que el de mañana (n.º ${(nHoy ?? 0) + 1}): hoy y mañana ya son jugables.`);
+  if (nHoy === null || !Number.isInteger(desde) || desde <= nHoy) throw new Error(`--rehacer-desde exige un n.º posterior al de hoy (n.º ${nHoy ?? 0}): el de hoy ya es jugable. El de mañana (n.º ${(nHoy ?? 0) + 1}) solo se rehace si el merge llega a main antes de la medianoche de Madrid (decisión del usuario, 2026-12-23).`);
   if (desde <= MENSAJES_HEREDADOS_HASTA) throw new Error(`Los n.º 1 a ${MENSAJES_HEREDADOS_HASTA} (heredados) no se rehacen.`);
   if (hastaPublicado === null || desde > hastaPublicado) throw new Error(`No hay nada publicado desde el n.º ${desde}: no hay nada que rehacer.`);
 }
