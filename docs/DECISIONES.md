@@ -1056,3 +1056,53 @@ Para cambiar una decisión:
 - DP-206 · El enlace de consentimiento sigue llamándose «Gestionar consentimiento» (así lo citan privacidad y cookies) y oculto hasta activar los anuncios. Alternativa: «Configurar cookies» y cambiar esas dos páginas.
 - DP-207 · Los SVG originales de `img/ui/portada/` pasan a `capturas/portada/` y no se publican; solo se publica la copia limpia en la plantilla. Alternativa: publicarlos limpios y con nombres neutros (`portada-afirmaciones.svg`).
 - DP-208 · El número de la tarjeta va en mayúsculas por CSS también en inglés («CASE NO. 52»). Alternativa: conservar «No.» como en 14.1.1.
+
+### 2026-12-22 · Versión 3.11: Mensaje interceptado v2 (sin inventados, pista, barra) y porcentaje de jugadores (pedido del usuario; sube versión)
+
+- D-411 · **Especificación 3.11** (`docs/especificacion/21-mensaje-v2.md`). Sube versión: cambian reglas de `CLAUDE.md` (inventados, sello, pista, porcentaje), el formato de `data/mensajes` (v3), un almacén (campo `pista`) y la regla «ninguna petición a dominios externos» (D-29). Requisito **P22** (21.17).
+- D-412 · **Sin inventados ni sello** desde el Mensaje n.º 4: solo chincheta y «Confirmar origen»; se retiran `mensajes-inventar.mjs`, `--inventar` y las ramas de inventados de las herramientas, y toda mención en contenido, FAQ y créditos.
+- D-413 · **Modo heredado** decidido por la versión del archivo: los n.º 1–3 (versión 2) conservan sello y tecla F y no tienen pista (`data-dia="heredado"`). Sus textos quedan en `js/textos.js` solo para eso.
+- D-414 · **Regeneración** con `npm run mensajes -- --rehacer-desde=N` (`N > nHoy + 1`): los días retirados van a `privado/mensajes/retirados/`, sus fragmentos y frases quedan vetados para siempre y `--revisado` publica de forma atómica. Única excepción a «un archivo publicado nunca se reescribe»; el merge debe llegar antes de la fecha del n.º N.
+- D-415 · **`data/mensajes/{n}.json` versión 3** = versión 2 + `pistas` (5 bloques de 48 bytes, 64 caracteres, semilla `…|mensaje-pista`, JSON `{"v":1,"c":[lat,lon],"r":2000}`). Versión 2 solo para n ≤ 3; en v3, todas las fichas con `t: 0`.
+- D-416 · **Pista**: círculo de 2.000 km; centro = destino desde el origen (`ficha.c[0]`, Glottolog) con rumbo uniforme y distancia `1200·√u` km (uniforme en el disco), a 2 decimales; semilla privada de la propuesta. Elegibilidad con motivo nuevo `sin_origen`.
+- D-417 · **Pista en la partida**: una por partida (hoy, o cada caso anterior), solo con el mensaje presentado y antes de confirmar; se gasta al pedirla y se guarda (`pista`, campo opcional del almacén, sin cambiar de versión) antes de dibujarla; puntos `floor(base / 2)`; revelación «Con pista: 932 → 466»; lupa en el PNG; descifrado solo al pedirla y solo del mensaje actual.
+- D-418 · **Tecla de la pista**: H en inglés y P en español; F solo en días heredados.
+- D-419 · **Barra de puntos** bajo la cabecera: tramos por mensaje con su color (rayado con pista), marcas en 1.500/2.500/3.500/4.500 con etiquetas, animación de 900 ms *ease-out* cúbico con contador, sello de nivel de 2 s al cruzar una marca, dorado `#f2c12e` con destello en 5.000; con `prefers-reduced-motion`, estado final sin animación ni sello.
+- D-420 · **La tira de puntos se retira** (la sustituye la barra; su texto accesible pasa a `#mensaje-barra-lista`); el chip se parte en dos.
+- D-421 · **Servicio de estadísticas en Cloudflare Workers + D1** (no KV: 1.000 escrituras al día y sin atomicidad): `POST /v1/resultado` y `GET /v1/percentil`; tablas `envios` (huella, 2 días) e `histogramas` (una fila JSON por juego, fecha y modo, actualizada con una sentencia atómica).
+- D-422 · **Valor** entero con mayor = mejor: aciertos (Images por modo, Fact or Fake), caja `max + 1 − usados` si se abrió y 0 si no (por modo), puntos en Mensaje interceptado; rangos validados por juego y modo; pleno = 5 aciertos, caja en ≤ 2 intentos, 5.000 puntos.
+- D-423 · **Percentil**: `x = floor(100·peores/n)` con `n` incluido el jugador; con pleno, `y = max(1, round(100·plenos/n))`; con `n < 30`, «Aún hay pocos detectives hoy…»; sin respuesta en 4 s, nada.
+- D-424 · **Privacidad del servicio**: id aleatorio de 22 caracteres en `identifaiit.estadisticas.v1`; el servidor solo guarda `SHA-256(SAL|id|juego|fecha)` 2 días; sin IP (límite con el binding `ratelimits`, clave = hash de la IP), sin registros, sin cookies.
+- D-425 · **Solo se envían partidas de hoy terminadas en vivo** en `identifaiit.com` (fecha de Madrid con 15 min de gracia); nunca casos anteriores, previsualización, prueba, hosts locales, partidas cerradas por medianoche ni abandonadas; un envío por partida con reintento si no hubo respuesta.
+- D-426 · **`URL_ESTADISTICAS = null`** en `js/estadisticas.js` hasta que el usuario cree el servicio: con `null` el juego no hace nada y `paginas.mjs` no toca la CSP ni publica los bloques `solo-estadisticas`; con URL, su origen entra en `connect-src`.
+- D-427 · **Estructura**: `worker/` (`wrangler.toml`, `schema.sql`, `src/index.mjs`, `src/manejador.mjs`, que importa `js/estadisticas.js`), wrangler solo con `npx wrangler@4`, tests en `tests/estadisticas.test.mjs` y `tests/worker.test.mjs`; `SAL` como secreto.
+- D-428 · **Margen con 5 reales al día**: 249 grupos elegibles (informe del 2026-12-19) frente a 225 ocupados en la ventana de 45 → **+24**; F en el 84 % de los días, M cubierto con D. Simulación de 365 días × 8 semillas obligatoria antes de proponer; se para si hay algún «Sin idiomas».
+
+### Decisiones pendientes nuevas (3.11)
+
+- DP-209 · Los n.º 1–3 se juegan en modo heredado (sello y F, sin pista). Alternativa: quitar el sello del código y dejar los n.º 1–3 fuera de los casos anteriores.
+- DP-210 · El lote rehecho cubre n.º 4–14. Alternativa: llegar más lejos (p. ej. 4–31) en la misma revisión.
+- DP-211 · Con pista, `floor(base / 2)`. Alternativa: `round(base / 2)`.
+- DP-212 · Tecla de la pista: H en inglés y P en español. Alternativa: una sola tecla para los dos idiomas.
+- DP-213 · La pista se gasta con un toque, sin confirmación. Alternativa: dos toques («¿Seguro? −50 %»).
+- DP-214 · La barra sustituye a la tira en todos los tamaños. Alternativa: mantener la tira en ordenador.
+- DP-215 · El texto compartido no marca la pista. Alternativa: «🔍» tras la fila de cuadros.
+- DP-216 · CERRADA por el usuario: id aleatorio POR PARTIDA (la alternativa recomendada), sin identificador de dispositivo ni clave propia de estadísticas (`identifaiit.estadisticas.v1` desaparece). El estado del envío vive en el campo opcional `est` de la propia partida de hoy de cada juego (`identifaiit.v3`, `identifaiit.caja.v1`, `identifaiit.mensaje.v1`; retrocompatible, sin subir versión de clave, como `pista`): `{estado:'pendiente', id, modo, valor}` hasta que el servicio responde y `{estado:'enviado', modo, valor}` después (el id se olvida al confirmar). Un reintento tras un fallo reutiliza el id guardado en la partida; el Worker sigue ignorando la huella repetida `SHA-256(SAL|partida|juego|fecha)`. El campo del envío se llama `partida` (antes `dispositivo`). Desde entonces R108 queda cubierto y C6 no necesita clave nueva.
+- DP-217 · El porcentaje se ve en el resultado y en ya jugado (de hoy). Alternativa: solo en el resultado.
+- DP-218 · Límites por IP: 20 envíos y 60 consultas por minuto. Alternativa: otros valores.
+- DP-219 · El Worker vive en `*.workers.dev`. Alternativa: `estadisticas.identifaiit.com` si el DNS está en Cloudflare.
+- DP-220 · Los histogramas (solo recuentos) se guardan indefinidamente. Alternativa: borrarlos a los 400 días.
+- DP-221 · Los idiomas sin coordenadas de Glottolog dejan de ser elegibles (`sin_origen`). Alternativa: origen en un punto interior del país mayor de su zona.
+- DP-222 · «Has superado al 0 %» se muestra tal cual. Alternativa: no mostrar la línea con x = 0.
+- DP-223 · Se rehace desde el n.º 4 solo si el merge a `main` llega antes del 2026-12-24 00:00 de Madrid; si no, desde el primer día posterior al merge previsto (los anteriores quedan heredados). Alternativa: hacer el merge urgente del lote y la interfaz antes de esa hora.
+
+## Ajustes menores del archivero (Mensaje v2, sin subir versión de la spec)
+- D-415 (vector de regresión): `ofuscarPistaMensaje(PISTA_EJEMPLO,'AAAAAAAA',1,0,()=>0)` = `9m2YEzU5fv+p0QkivSJI+ni/ckZ/rvKvaXtB6tZxcYk+0+682aEqe91zgjkJh2zr` (fijado en tests/mensaje-datos.test.mjs).
+- Lista de revisión de Mensaje: 9 puntos (los 7 de 21.4 más el de traducción y el de textos cortos, que se conservan).
+- `npm run mensajes -- --informe` muestra el informe y la simulación sin tocar nada (código de salida 2 si hay parada).
+- La propuesta pasa a `version: 2` (lleva `reemplaza` y la pista de cada mensaje); `publicar` rechaza una propuesta con `reemplaza` fuera de `--rehacer-desde`.
+- `elegibles()` exige además círculos de Glottolog (`sin_origen`, DP-221), por compatibilidad con bancos antiguos.
+- `--rehacer-desde=N` admite `--nueva`; N debe ser mayor que el día de hoy + 1 y mayor que 3; `--dias` debe llegar al último día publicado. La carpeta de retirados es `privado/mensajes/retirados/AAAA-MM-DD`, con sufijo `-k` si ya existe.
+- Los usos de días retirados llevan `retirado: true` y `frases`: no cuentan para la ventana de 45 días, pero sus fragmentos y frases quedan vetados para siempre.
+- Marcas de contenido: se añade `sin-estadisticas` (contrario de `solo-estadisticas`), cada una sola en su línea; se resuelven según `URL_ESTADISTICAS` de js/estadisticas.js, que debe definirse una sola vez como `export const URL_ESTADISTICAS = null;` o con un origen https entre comillas simples (única URL permitida en js/).
+- `privado/mensajes/corpus/` queda sin uso y sin borrar (el usuario puede eliminarlo).

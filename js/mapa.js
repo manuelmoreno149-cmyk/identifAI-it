@@ -163,6 +163,31 @@ export function encuadrarEnArea(vista, caja, area, margen = 0.15) {
   return acotarVista({ ...vista, zoom, cx, cy });
 }
 
+// Si el punto proyectado {x, y} cae bajo el rectángulo reservado (botones de zoom), acerca el zoom y lo lleva al centro
+// del área libre hasta sacarlo; si no cae, devuelve la vista tal cual.
+export function liberarPunto(vista, punto, reservado) {
+  if (!punto || !reservado) return vista;
+  const dentro = (v) => {
+    const { px, py } = aPantalla(v, punto);
+    return px >= reservado.x0 && px <= reservado.x1 && py >= reservado.y0 && py <= reservado.y1;
+  };
+  if (!dentro(vista)) return vista;
+  const area = areaLibre(vista.ancho, vista.alto, reservado);
+  let actual = vista;
+  for (let zoom = Math.max(vista.zoom, 1) * 1.25; zoom <= ZOOM.max * 1.25; zoom *= 1.25) {
+    const z = Math.min(ZOOM.max, zoom);
+    const s = vista.escala0 * z;
+    actual = acotarVista({
+      ...vista,
+      zoom: z,
+      cx: punto.x - ((area.x0 + area.x1) / 2 - vista.ancho / 2) / s,
+      cy: punto.y + ((area.y0 + area.y1) / 2 - vista.alto / 2) / s
+    });
+    if (!dentro(actual)) return actual;
+  }
+  return actual;
+}
+
 // Caja proyectada de una lista de {lat, lon}; null si está vacía.
 export function cajaDePuntos(puntos) {
   if (!Array.isArray(puntos) || puntos.length === 0) return null;
@@ -202,6 +227,9 @@ const COLORES = {
   tierra: '#7d725b',
   frontera: '#121826',
   zona: '#f2a93b',
+  // Pista «Zona de búsqueda» (21.5.4): azul, nunca el ámbar de las zonas. Se releen de --color-busqueda-* al dibujarla.
+  busquedaRelleno: 'rgba(79, 143, 224, 0.22)',
+  busquedaTrazo: '#9cc0f0',
   linea: '#e9dcc0',
   halo: '#0b0f17'
 };
@@ -263,6 +291,7 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
   let chincheta = null; // {lat, lon} | null; la posición en pantalla sale de la vista
   let arrastrada = null; // {lat, lon} mientras se arrastra la chincheta
   let revelacion = null; // {paises: Path2D, circulos: Path2D, fueraDePaises: Path2D, linea: [{lat, lon}], punto, etiqueta, km}
+  let pista = null; // {trazo: Path2D, atenuada, relleno, borde}: solo si el jugador la pidió; el lienzo no sabe nada más
   let bloqueado = true;
   let gesto = false;
   let pendiente = false;
@@ -313,6 +342,7 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
       ctx.lineJoin = 'round';
       ctx.stroke(tierra);
     }
+    if (pista) dibujarPista(s);
     if (revelacion) {
       ctx.globalAlpha = 0.9;
       ctx.fillStyle = COLORES.zona;
@@ -335,6 +365,20 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     posicionarMarca();
     avisarZoom();
     actualizarBotonesZoom();
+  }
+
+  // Círculo de la pista: relleno translúcido y trazo discontinuo (px de pantalla), debajo de la chincheta y de las zonas.
+  function dibujarPista(s) {
+    ctx.save();
+    ctx.globalAlpha = pista.atenuada ? 0.5 : 1;
+    ctx.fillStyle = pista.relleno;
+    ctx.fill(pista.trazo, 'nonzero');
+    ctx.strokeStyle = pista.borde;
+    ctx.lineWidth = 2 / s;
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([6 / s, 4 / s]);
+    ctx.stroke(pista.trazo);
+    ctx.restore();
   }
 
   // `+` desactivado en el zoom máximo y `−` en el mínimo [18.5.2].
@@ -646,7 +690,9 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
   function destinoDeEncuadre({ zonas, chincheta: pin, cercano, arco }) {
     const { circulos, poligonos } = figurasDeZona(zonas);
     const hayZonas = zonas.p.length + zonas.c.length > 0;
-    if (!hayZonas) return pin ? { ...vista, cx: proyectar(pin.lat, pin.lon).x, cy: proyectar(pin.lat, pin.lon).y } : null;
+    const pinXY = pin ? proyectar(pin.lat, pin.lon) : null;
+    const libre = (v) => (pinXY ? liberarPunto(v, pinXY, rectZoom()) : v);
+    if (!hayZonas) return pin ? libre({ ...vista, cx: pinXY.x, cy: pinXY.y }) : null;
     let puntos = [];
     if (pin && cercano) {
       const z = cercano.zona;
@@ -660,17 +706,29 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     const caja = cajaDePuntos(puntos);
     if (!caja) return null;
     const cruza = puntos.some((p) => p.lon < -180 || p.lon > 180);
-    if (cruza || caja.xmax - caja.xmin > 0.7 * 2 * X_MAX) return { ...vistaInicial(vista.ancho, vista.alto), escala0: vista.escala0 };
-    return encuadrarEnArea(vista, caja, areaDeZoom(), 0.15);
+    if (cruza || caja.xmax - caja.xmin > 0.7 * 2 * X_MAX) return libre({ ...vistaInicial(vista.ancho, vista.alto), escala0: vista.escala0 });
+    return libre(encuadrarEnArea(vista, caja, areaDeZoom(), 0.15));
+  }
+
+  function colorCss(nombre, porDefecto) {
+    try {
+      const v = ventana.getComputedStyle(contenedor).getPropertyValue(nombre).trim();
+      return v || porDefecto;
+    } catch {
+      return porDefecto;
+    }
   }
 
   // Rectángulo de los botones de zoom (con 8 px de seguridad) respecto al mapa; null si no se ven.
-  function areaDeZoom() {
+  function rectZoom() {
     const zoom = contenedor.querySelector('#mensaje-zoom');
     const r = zoom?.getBoundingClientRect?.();
     const c = contenedor.getBoundingClientRect();
-    if (!r || !r.width || !r.height) return areaLibre(vista.ancho, vista.alto, null);
-    return areaLibre(vista.ancho, vista.alto, { x0: r.left - c.left - 8, y0: r.top - c.top - 8, x1: r.right - c.left + 8, y1: r.bottom - c.top + 8 });
+    if (!r || !r.width || !r.height) return null;
+    return { x0: r.left - c.left - 8, y0: r.top - c.top - 8, x1: r.right - c.left + 8, y1: r.bottom - c.top + 8 };
+  }
+  function areaDeZoom() {
+    return areaLibre(vista.ancho, vista.alto, rectZoom());
   }
 
   return {
@@ -718,6 +776,43 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
       const destino = destinoDeEncuadre({ zonas, chincheta: pin, cercano, arco });
       if (destino) animarA(destino, DURACION_ENCUADRE_MS);
     },
+    // Pista «Zona de búsqueda»: única entrada del círculo, que main.js solo llama tras pedirla [21.5.4].
+    // Recibe solo el círculo (centro y radio), nunca la ficha. Encuadra el círculo salvo con { encuadrar: false }.
+    mostrarPista({ centro, radioKm } = {}, { atenuada = false, encuadrar: encuadra = true } = {}) {
+      if (!centro || !Number.isFinite(centro.lat) || !Number.isFinite(centro.lon) || !Number.isFinite(radioKm)) return;
+      const anillo = circuloGeodesico([centro.lat, centro.lon, radioKm], 96);
+      const trazo = new Path2D();
+      for (const d of COPIAS) anadirAnillo(trazo, anillo, d);
+      pista = {
+        trazo,
+        atenuada: Boolean(atenuada),
+        relleno: colorCss('--color-busqueda-relleno', COLORES.busquedaRelleno),
+        borde: colorCss('--color-busqueda-trazo', COLORES.busquedaTrazo)
+      };
+      pedir();
+      if (!encuadra) return;
+      const puntos = anillo.map(([lon, lat]) => ({ lat, lon }));
+      const caja = cajaDePuntos(puntos);
+      if (!caja) return;
+      const cruza = puntos.some((q) => q.lon < -180 || q.lon > 180);
+      const destino =
+        cruza || caja.xmax - caja.xmin > 0.7 * 2 * X_MAX
+          ? { ...vistaInicial(vista.ancho, vista.alto), escala0: vista.escala0 }
+          : encuadrarEnArea(vista, caja, areaDeZoom(), 0.15);
+      animarA(destino, DURACION_ENCUADRE_MS);
+    },
+    // En la revelación el círculo se queda, con la mitad de opacidad.
+    atenuarPista(si = true) {
+      if (!pista) return;
+      pista = { ...pista, atenuada: Boolean(si) };
+      pedir();
+    },
+    hayPista: () => pista !== null,
+    limpiarPista() {
+      if (!pista) return;
+      pista = null;
+      pedir();
+    },
     // Cambia solo el texto de la etiqueta de km (cambio de idioma en la revelación), sin tocar la vista.
     ponerEtiqueta(texto) {
       if (revelacion?.punto && typeof texto === 'string') {
@@ -727,6 +822,7 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     },
     limpiarRevelacion() {
       revelacion = null;
+      pista = null;
       cancelarAnimacion();
       vista = vistaInicial(vista.ancho, vista.alto);
       ventana.clearTimeout(temporizadorZoom);
@@ -749,6 +845,7 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, lienzo.width, lienzo.height);
       revelacion = null;
+      pista = null;
       chincheta = null;
       arrastrada = null;
       if (marca) marca.hidden = true;

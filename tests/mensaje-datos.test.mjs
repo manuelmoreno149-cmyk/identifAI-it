@@ -15,8 +15,19 @@ import {
   validarMapa,
   validarDiaMensajes,
   rutaMensajes,
-  rutaFuenteMensaje
+  rutaFuenteMensaje,
+  PISTA_EJEMPLO,
+  PISTA_RADIO_KM,
+  MENSAJE_PISTA_BLOQUE,
+  pistaMensajeValida,
+  pistaCorresponde,
+  ofuscarPistaMensaje,
+  desofuscarPistaMensaje,
+  destinoGeodesico,
+  distanciaKm
 } from '../js/mensaje.js';
+import { calcularPista } from '../herramientas/mensajes-pista.mjs';
+import { azarDe } from '../herramientas/mensajes-azar.mjs';
 
 const FICHA_REAL = {
   v: 1,
@@ -311,4 +322,110 @@ test('597 vectores de la traducción', () => {
     assert.deepEqual(desofuscarTraduccionMensaje(cadena, 'AAAAAAAA', 1, 0), tr);
     assert.equal(desofuscarTraduccionMensaje(cadena, 'AAAAAAAA', 1, 1), null);
   }
+});
+
+// ---------- Versión 3 y pista (spec 21.2.4 y 21.3; criterios 639 a 641) ----------
+
+const PISTAS_DIA = Array.from({ length: 5 }, (_, i) => ofuscarPistaMensaje({ v: 1, c: [10 + i, 20], r: 2000 }, 'q7Zr0xKc', 4, i, () => 0.5));
+const DIA_V3 = { version: 3, n: 4, clave: 'q7Zr0xKc', textos: DIA.textos, fichas: DIA.fichas, traducciones: DIA.traducciones, pistas: PISTAS_DIA };
+
+test('639 validarDiaMensajes: acepta la versión 2 (heredados) y la 3 (con pistas) y rechaza el resto', () => {
+  assert.equal(validarDiaMensajes(DIA, 1), true);
+  assert.equal(validarDiaMensajes(DIA_V3, 4), true);
+  const { pistas, ...sinPistas } = DIA_V3;
+  assert.equal(PISTAS_DIA.every((p) => /^[A-Za-z0-9+/]{64}$/.test(p)), true);
+  const malos = [
+    { ...sinPistas },
+    { ...DIA_V3, pistas: PISTAS_DIA.slice(1) },
+    { ...DIA_V3, pistas: [...PISTAS_DIA, PISTAS_DIA[0]] },
+    { ...DIA_V3, pistas: [PISTAS_DIA[0].slice(1), ...PISTAS_DIA.slice(1)] },
+    { ...DIA_V3, pistas: [`${PISTAS_DIA[0]}A`, ...PISTAS_DIA.slice(1)] },
+    { ...DIA_V3, pistas: [`${PISTAS_DIA[0].slice(2)}==`, ...PISTAS_DIA.slice(1)] },
+    { ...DIA_V3, version: 4 },
+    { ...DIA_V3, version: 2 },
+    { ...DIA, pistas: PISTAS_DIA },
+    { ...DIA_V3, extra: 1 }
+  ];
+  for (const malo of malos) assert.equal(validarDiaMensajes(malo, 4), false);
+  assert.equal(validarDiaMensajes(DIA_V3, 5), false);
+});
+
+test('640 pista: ida y vuelta en 300 casos, bloques de 64 caracteres y vector de regresión', () => {
+  assert.equal(MENSAJE_PISTA_BLOQUE, 48);
+  assert.equal(PISTA_RADIO_KM, 2000);
+  // Vector de regresión (D-415): fijado con ofuscarPistaMensaje(PISTA_EJEMPLO, 'AAAAAAAA', 1, 0, () => 0).
+  assert.equal(ofuscarPistaMensaje(PISTA_EJEMPLO, 'AAAAAAAA', 1, 0, () => 0), '9m2YEzU5fv+p0QkivSJI+ni/ckZ/rvKvaXtB6tZxcYk+0+682aEqe91zgjkJh2zr');
+  assert.deepEqual(desofuscarPistaMensaje('9m2YEzU5fv+p0QkivSJI+ni/ckZ/rvKvaXtB6tZxcYk+0+682aEqe91zgjkJh2zr', 'AAAAAAAA', 1, 0), { v: 1, c: [48.17, 16.42], r: 2000 });
+  const azar = azarDe('pista-640');
+  const casos = [[90, -180], [-90, 179.99], [90, 179.99], [-90, -180], [0, 0], [-0.01, -0.01]];
+  while (casos.length < 300) casos.push([Math.round((azar() * 180 - 90) * 100) / 100, Math.round((azar() * 359.99 - 180) * 100) / 100]);
+  casos.forEach(([lat, lon], k) => {
+    const pista = { v: 1, c: [lat, lon], r: 2000 };
+    assert.equal(pistaMensajeValida(pista), true, JSON.stringify(pista));
+    const bloque = ofuscarPistaMensaje(pista, 'q7Zr0xKc', 4, k % 5, () => azar());
+    assert.equal(bloque.length, 64);
+    assert.deepEqual(desofuscarPistaMensaje(bloque, 'q7Zr0xKc', 4, k % 5), pista);
+    if (k < 20) {
+      assert.notDeepEqual(desofuscarPistaMensaje(bloque, 'q7Zr0xKc', 5, k % 5), pista);
+      assert.notDeepEqual(desofuscarPistaMensaje(bloque, 'q7Zr0xKd', 4, k % 5), pista);
+      assert.notDeepEqual(desofuscarPistaMensaje(bloque, 'q7Zr0xKc', 4, (k + 1) % 5), pista);
+    }
+  });
+  // Un bloque de texto o de ficha, descifrado como pista, no es una pista.
+  assert.equal(desofuscarPistaMensaje(DIA.textos[0], 'q7Zr0xKc', 1, 0), null);
+  assert.equal(desofuscarPistaMensaje(DIA.fichas[0], 'q7Zr0xKc', 1, 0), null);
+  assert.equal(desofuscarPistaMensaje(undefined, 'q7Zr0xKc', 1, 0), null);
+  // Inválidas: r distinto, 3 decimales, claves de más, lon fuera de rango, lat fuera de rango.
+  const invalidas = [
+    { v: 1, c: [1, 2], r: 1999 },
+    { v: 1, c: [1.005, 2], r: 2000 },
+    { v: 1, c: [1, 2.001], r: 2000 },
+    { v: 1, c: [1, 2], r: 2000, x: 1 },
+    { v: 2, c: [1, 2], r: 2000 },
+    { v: 1, c: [1, 180], r: 2000 },
+    { v: 1, c: [91, 0], r: 2000 },
+    { v: 1, c: [1, 2, 3], r: 2000 },
+    { v: 1, c: ['1', 2], r: 2000 },
+    { v: 1, c: [NaN, 2], r: 2000 },
+    { c: [1, 2], r: 2000 },
+    null,
+    []
+  ];
+  for (const p of invalidas) {
+    assert.equal(pistaMensajeValida(p), false, JSON.stringify(p));
+    assert.throws(() => ofuscarPistaMensaje(p, 'q7Zr0xKc', 1, 0, () => 0), TypeError);
+  }
+});
+
+test('641 generación de la pista: contiene el origen, es uniforme en el disco y es determinista', () => {
+  const azar = azarDe('origenes-641');
+  const origenes = [[89.5, 10], [-89.9, -170], [0, 179.99], [0, -179.99], [64, -179.5], [-60, 179.9], [89.99, 0]];
+  while (origenes.length < 10000) origenes.push([Math.round((azar() * 180 - 90) * 100) / 100, Math.round((azar() * 359.99 - 180) * 100) / 100]);
+  const normalizadas = [];
+  origenes.forEach(([lat, lon], k) => {
+    const ficha = { v: 2, t: 0, i: 'lit', s: [[1, 'ana', 0]], l: { en: 'A', es: 'B' }, a: 'Latn', p: [], c: [[lat, lon, 250]], x: null, m: null };
+    const pista = calcularPista(ficha, { semilla: 'semilla-641', n: 4 + Math.floor(k / 5), i: k % 5 });
+    const d = distanciaKm({ lat: pista.c[0], lon: pista.c[1] }, { lat, lon });
+    assert.ok(d <= 1201, `${lat},${lon}: ${d}`);
+    assert.equal(pistaCorresponde(pista, ficha), true);
+    assert.ok(pista.c[1] >= -180 && pista.c[1] < 180);
+    if (k < 9 || k % 7 === 0) assert.deepEqual(calcularPista(ficha, { semilla: 'semilla-641', n: 4 + Math.floor(k / 5), i: k % 5 }), pista, 'misma semilla, mismo centro');
+    normalizadas.push(Math.min(1, (d / 1200) ** 2));
+  });
+  // (d / 1200)² uniforme en [0, 1]: prueba de Kolmogórov–Smirnov (p > 0,01 → D < 1,63 / √n).
+  normalizadas.sort((a, b) => a - b);
+  const n = normalizadas.length;
+  const D = Math.max(...normalizadas.map((x, k) => Math.max((k + 1) / n - x, x - k / n)));
+  assert.ok(D < 1.63 / Math.sqrt(n), `D = ${D}`);
+  // Otra semilla o posición, otro centro.
+  const ficha = { v: 2, t: 0, i: 'lit', s: [[1, 'ana', 0]], l: { en: 'A', es: 'B' }, a: 'Latn', p: [], c: [[48, 16, 250]], x: null, m: null };
+  assert.notDeepEqual(calcularPista(ficha, { semilla: 'a', n: 4, i: 0 }), calcularPista(ficha, { semilla: 'b', n: 4, i: 0 }));
+  assert.notDeepEqual(calcularPista(ficha, { semilla: 'a', n: 4, i: 0 }), calcularPista(ficha, { semilla: 'a', n: 4, i: 1 }));
+  // Sin origen o inventado: error.
+  assert.throws(() => calcularPista({ ...ficha, c: [] }, { semilla: 'a', n: 4, i: 0 }));
+  assert.equal(pistaCorresponde({ v: 1, c: [48, 16], r: 2000 }, { ...ficha, c: [] }), false);
+  assert.equal(pistaCorresponde({ v: 1, c: [60, 16], r: 2000 }, ficha), false, 'a más de 1.201 km');
+  assert.equal(pistaCorresponde({ v: 1, c: [48, 16], r: 2000 }, FICHA_EJEMPLO_INVENTADO), false);
+  const d = destinoGeodesico({ lat: 0, lon: 179 }, 90, 300);
+  assert.ok(d.lon < -170 && Math.abs(distanciaKm(d, { lat: 0, lon: 179 }) - 300) < 0.01);
 });

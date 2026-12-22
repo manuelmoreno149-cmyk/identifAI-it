@@ -55,7 +55,7 @@ import {
 import { TIPOGRAFIAS, ARCHIVOS_CREDITOS, creditosParaBanco } from './creditos.mjs';
 import {
   ARCHIVOS_CREDITOS_REDIRECCION,
-  CSP,
+  cspDe,
   RECURSOS_PENDIENTES,
   SUBCADENAS_GOOGLE,
   RE_SCRIPT_ADSENSE,
@@ -63,6 +63,7 @@ import {
   scriptAdsense,
   SUBCADENAS_GUIAS,
   leerAjustes,
+  leerEstadisticas,
   contenidoAdsTxt,
   huecosSinRellenar,
   leerAdsense,
@@ -449,6 +450,9 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
   for (const e of adsense.errores) error(e);
   const editor = adsense.editor;
   const ajustesCreditos = leerAjustes(raiz);
+  for (const e of ajustesCreditos.errores ?? []) if (!adsense.errores.includes(e)) error(e);
+  const urlEstadisticas = leerEstadisticas(raiz).url;
+  const CSP = cspDe(urlEstadisticas);
   {
     const esperado = contenidoAdsTxt(editor);
     const hay = existsSync(p('ads.txt'));
@@ -556,6 +560,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     const enDisco = ultimoArchivadoEnDisco(raiz);
     try {
       entradas = leerEntradas(raiz);
+      entradas.estadisticas = urlEstadisticas;
       mapa = generarSitio({ entradas, ahoraMs, limiteN: enDisco, lanzamientos: lanzamientoMensaje === null ? {} : { mensaje: lanzamientoMensaje } });
     } catch (e) {
       error('No se pueden regenerar las páginas: ' + e.message);
@@ -599,7 +604,7 @@ export async function validar({ raiz = RAIZ_REAL, estricto = false, hoyISO = fec
     }
     for (const nombre of propios) if (existsSync(p(nombre))) publicado.set(nombre, leer(nombre));
     const existentes = existentesDeDisco(raiz);
-    for (const e of comprobarSitio(publicado, existentes, { pendientes: RECURSOS_PENDIENTES })) error(e);
+    for (const e of comprobarSitio(publicado, existentes, { pendientes: RECURSOS_PENDIENTES, estadisticas: urlEstadisticas })) error(e);
     for (const r of ['en/index.html', 'es/index.html']) {
       if (publicado.has(r)) for (const e of comprobarIlustraciones(r, publicado.get(r))) error(e);
     }

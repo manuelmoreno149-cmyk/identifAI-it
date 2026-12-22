@@ -11,7 +11,6 @@ import {
   leerRevisiones,
   frasesUtiles,
   fragmentosDeFrases,
-  corpusDeFrases,
   delatores,
   noEsProsa,
   nivelDe,
@@ -19,7 +18,6 @@ import {
   MIN_FRASES
 } from '../herramientas/mensajes-tatoeba.mjs';
 import { leerIndiceTatoeba, leerListado, listaArchivos, descargarTatoeba, PIVOTES, MINIMO_ENLACES, BASE_TATOEBA } from '../herramientas/mensajes-tatoeba-descargas.mjs';
-import { escritorCorpus, estaEnArchivo, rutaCorpus } from '../herramientas/mensajes-corpus.mjs';
 import { paisesDe, oficialPrincipal, GRANDES, VARIANTES } from '../herramientas/mensajes-zonas.mjs';
 import { construirBancoTatoeba, nombreDe, MOTIVOS, FUENTE_UDHR } from '../herramientas/mensajes-banco.mjs';
 import { ESCRITURAS } from '../herramientas/mensajes-texto.mjs';
@@ -101,7 +99,6 @@ const oracion = (k) => `Ši sakinio numeris ${k} yra skirtas tik banko bandymams
 
 test('filtros: forma, escritura, delatores, repetidas y fuente', () => {
   const cuentas = {};
-  const todas = [];
   const utiles = frasesUtiles(
     [
       base(1, oracion(1)),
@@ -115,14 +112,13 @@ test('filtros: forma, escritura, delatores, repetidas y fuente', () => {
       base(9, 'Skliaustai [čia] netinka.'),
       base(10, 'Labas   rytas.')
     ],
-    { iso: 'lit', delata: delatores(['lietuvių', 'Lietuva', 'Lietuvoj']), contar: (m) => (cuentas[m] = (cuentas[m] ?? 0) + 1), todas: (a) => todas.push(a), cubre: (a) => a === 'Latn' }
+    { iso: 'lit', delata: delatores(['lietuvių', 'Lietuva', 'Lietuvoj']), contar: (m) => (cuentas[m] = (cuentas[m] ?? 0) + 1), cubre: (a) => a === 'Latn' }
   );
   assert.deepEqual(utiles.map((f) => [f.id, f.texto, f.alfabeto, f.nivel]), [
     [1, oracion(1), 'Latn', 2],
     [10, 'Labas rytas.', 'Latn', 2]
   ]);
   assert.deepEqual(cuentas, { repetida: 1, forma: 3, delata: 3, 'sin fuente': 1 });
-  assert.equal(todas.length, 10);
   for (const t of ['Uno ---- dos.', 'KA KHUN:::THE END.', 'Primero: 1. Uno. 2. Dos.', 'Al revés ) y luego ( mal.', 'THE DAUGHTER HAS NOT FINISHED eating.']) assert.ok(noEsProsa(t), t);
   for (const t of ['Bueno... (quizá) el 1. de mayo.', 'La ONU y la UNESCO lo dicen.', 'ქართული ენა.']) assert.ok(!noEsProsa(t), t);
   assert.ok(delatores(['Україна'])('Слава України!') && delatores(['France'])('Vive la Francia.'));
@@ -165,7 +161,6 @@ test('fragmentos: sueltas o grupos del mismo autor, sin repetir frase, con los m
   assert.ok(fragmentos.some((f) => f.id === '20' && f.art === 2));
   assert.ok(fragmentos.some((f) => f.art === 1) && fragmentos.some((f) => f.art === 4));
   assert.equal(fragmentosDeFrases(frases, 2).length, 2);
-  assert.deepEqual(corpusDeFrases(frases, 3).map((c) => [c.alfabeto, c.parrafos.length]), [['Latn', 3]]);
 });
 
 const TERRITORIOS = new Map([
@@ -235,12 +230,12 @@ test('banco con Tatoeba: mínimo de frases, lenguas antiguas y ficha con ids y a
   assert.equal(banco.fuente_textos, 'tatoeba');
   const lit = banco.idiomas.lit;
   assert.deepEqual([lit.elegible, lit.frases, lit.paises, lit.sin_es], [true, 30, ['LT'], false]);
-  assert.ok(lit.fragmentos.length >= 3 && lit.corpus[0].parrafos.length === 30);
+  assert.ok(lit.fragmentos.length >= 3);
+  assert.equal(Object.hasOwn(lit, 'corpus'), false, 'el banco ya no guarda el corpus de los inventados (21.1.3)');
   assert.deepEqual(banco.idiomas.xaa.motivos, [MOTIVOS.frases]);
   assert.equal(banco.idiomas.xaa.sin_es, true);
   assert.ok(banco.idiomas.lat.motivos.includes(MOTIVOS.antigua));
   assert.ok(banco.idiomas.epo.motivos.includes(MOTIVOS.construida));
-  assert.deepEqual(banco.idiomas.xaa.corpus, []);
 
   const f = lit.fragmentos[0];
   const ficha = { v: 2, t: 0, i: 'lit', s: f.frases.map((x) => [x.id, x.autor, 0]), l: lit.nombre, a: 'Latn', p: lit.paises, c: lit.circulos, x: null, m: null };
@@ -257,30 +252,6 @@ test('banco con Tatoeba: mínimo de frases, lenguas antiguas y ficha con ids y a
     [3, 'jon', 'CC BY 2.0 FR', 'https://tatoeba.org/en/sentences/show/3'],
     [7, 'ana', 'CC0 1.0', 'https://tatoeba.org/en/sentences/show/7']
   ]);
-});
-
-test('corpus completo: encuentra una ventana en cualquier sitio del archivo, también entre trozos', (t) => {
-  const dir = carpeta(t);
-  const escritor = escritorCorpus(dir, (s) => s.toLocaleLowerCase('und'));
-  const relleno = 'palabra de relleno sin interés alguno para nadie en absoluto';
-  for (let k = 0; k < 120000; k++) escritor.anadir('Latn', `${k} ${relleno}`);
-  escritor.anadir('Latn', 'La Aguja está aquí, al final del todo.');
-  escritor.anadir('Cyrl', 'Привет всем, это последняя строка файла.');
-  escritor.anadir('../x', 'nada');
-  escritor.cerrar();
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['Cyrl.txt', 'Latn.txt']);
-  const latn = rutaCorpus(dir, 'Latn');
-  assert.ok(fs.statSync(latn).size > 4 * 1024 * 1024);
-  assert.equal(estaEnArchivo(latn, ['no está en ninguna parte', 'la aguja está aquí, al']), true);
-  assert.equal(estaEnArchivo(latn, ['0 palabra de relleno sin']), true);
-  assert.equal(estaEnArchivo(latn, ['al final del todo.\n']), true);
-  assert.equal(estaEnArchivo(latn, ['no está en ninguna parte', 'la aguja estaba allí, al']), false);
-  assert.equal(estaEnArchivo(latn, []), false);
-  // La línea que cruza el límite del primer trozo.
-  const todo = fs.readFileSync(latn, 'utf8');
-  const corte = Buffer.from(todo).subarray(4 * 1024 * 1024 - 40, 4 * 1024 * 1024 + 40).toString('utf8').replace(/^�+|�+$/g, '');
-  assert.equal(estaEnArchivo(latn, [corte.slice(0, 30), 'zzzzzzzzzzzzzzzzzzzzzz']), true);
-  assert.equal(estaEnArchivo(rutaCorpus(dir, 'Cyrl'), ['это последняя строка']), true);
 });
 
 // ---------- Enlaces de traducción (spec 18c.1, criterios 555 y 556) ----------

@@ -30,8 +30,37 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const DOMINIO = 'https://identifaiit.com/';
 export const CORREO = 'contacto@301juegodiario.es';
-// script-src admite solo los scripts de AdSense (D-248) y de Cloudflare Web Analytics (D-251); connect-src solo el envío de Cloudflare.
-export const CSP = "default-src 'self'; script-src 'self' https://pagead2.googlesyndication.com https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; object-src 'none'; form-action 'none'";
+// Origen del servicio de estadísticas (21.13.9): https, sin ruta ni barra final.
+export const RE_URL_ESTADISTICAS = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
+// script-src admite solo los scripts de AdSense (D-248) y de Cloudflare Web Analytics (D-251); connect-src solo el envío de
+// Cloudflare y, solo con URL_ESTADISTICAS, el origen del servicio de estadísticas (21.14, D-426).
+export function cspDe(estadisticas = null) {
+  const origen = typeof estadisticas === 'string' && RE_URL_ESTADISTICAS.test(estadisticas) ? ` ${estadisticas}` : '';
+  return `default-src 'self'; script-src 'self' https://pagead2.googlesyndication.com https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com${origen}; base-uri 'none'; object-src 'none'; form-action 'none'`;
+}
+// La de hoy (sin servicio de estadísticas).
+export const CSP = cspDe(null);
+
+// {url, errores} de js/estadisticas.js: `export const URL_ESTADISTICAS = null;` o con el origen del Worker. Nunca lanza.
+export function analizarEstadisticas(texto) {
+  const archivo = 'js/estadisticas.js';
+  if (typeof texto !== 'string') return { url: null, errores: [`${archivo} no es un texto.`] };
+  const definiciones = texto.match(/\bURL_ESTADISTICAS\s*=/g) ?? [];
+  const m = /^export const URL_ESTADISTICAS = (null|'([^'\n]*)');[ \t]*\r?$/m.exec(texto);
+  if (m === null || definiciones.length !== 1) {
+    return { url: null, errores: [`${archivo}: debe definir una sola vez \`export const URL_ESTADISTICAS = null;\` (o con el origen del Worker entre comillas simples).`] };
+  }
+  if (m[1] === 'null') return { url: null, errores: [] };
+  if (!RE_URL_ESTADISTICAS.test(m[2])) return { url: null, errores: [`${archivo}: URL_ESTADISTICAS debe ser null o un origen https sin ruta ni barra final (https://servicio.subdominio.workers.dev).`] };
+  return { url: m[2], errores: [] };
+}
+
+// Sin js/estadisticas.js (aún no creado) no hay servicio: {url: null, errores: []}.
+export function leerEstadisticas(raiz = RAIZ) {
+  const f = path.join(raiz, 'js', 'estadisticas.js');
+  return fs.existsSync(f) ? analizarEstadisticas(fs.readFileSync(f, 'utf8')) : { url: null, errores: [] };
+}
 
 function congelar(o) {
   for (const v of Object.values(o)) if (v && typeof v === 'object') congelar(v);
@@ -93,7 +122,7 @@ export const RE_EDITOR = /^ca-pub-\d{16}$/;
 export const RE_HUECO = /(?<!\[)\[[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ0-9 ,.;:'’()\/_-]*\](?!\])/gu;
 // Subcadenas que nada publicado ni js/ puede contener mientras ANUNCIOS_ACTIVOS = false [13.2.1].
 export const SUBCADENAS_GOOGLE = Object.freeze(['adsbygoogle', 'googlesyndication', 'googletagservices', 'doubleclick', 'fundingchoices']);
-export const AJUSTES_NULOS = Object.freeze({ editor: null, anunciosActivos: false, publicable: false });
+export const AJUSTES_NULOS = Object.freeze({ editor: null, anunciosActivos: false, publicable: false, estadisticas: null });
 export const RE_ADS_TXT = /^google\.com, pub-\d{16}, DIRECT, f08c47fec0942fa0\n$/;
 
 // {editor, errores}. Nunca lanza.
@@ -158,10 +187,11 @@ export function paginasPublicadas(publicable) {
 }
 
 // {editor, anunciosActivos, publicable} a partir de las entradas (o de lo que inyecten los tests).
-export function ajustesDe({ adsense, anunciosActivos, contenido } = {}) {
+export function ajustesDe({ adsense, anunciosActivos, contenido, estadisticas = null } = {}) {
   const editor = typeof adsense?.editor === 'string' && RE_EDITOR.test(adsense.editor) ? adsense.editor : null;
   const activos = anunciosActivos === true;
-  return { editor, anunciosActivos: activos, publicable: avisoLegalPublicable({ anunciosActivos: activos, contenido }) };
+  const url = typeof estadisticas === 'string' && RE_URL_ESTADISTICAS.test(estadisticas) ? estadisticas : null;
+  return { editor, anunciosActivos: activos, publicable: avisoLegalPublicable({ anunciosActivos: activos, contenido }), estadisticas: url };
 }
 
 // Ajustes de AdSense de un proyecto sin leer el calendario (los usa creditos.mjs): {editor, anunciosActivos, publicable, errores}.
@@ -174,7 +204,8 @@ export function leerAjustes(raiz = RAIZ) {
   }
   const fMain = path.join(raiz, 'js', 'main.js');
   const anunciosActivos = fs.existsSync(fMain) ? analizarAnunciosActivos(fs.readFileSync(fMain, 'utf8')) === true : false;
-  return { ...ajustesDe({ adsense, anunciosActivos, contenido }), errores: adsense.errores };
+  const stats = leerEstadisticas(raiz);
+  return { ...ajustesDe({ adsense, anunciosActivos, contenido, estadisticas: stats.url }), errores: [...adsense.errores, ...stats.errores] };
 }
 
 // Recursos que las páginas enlazan y que aún no existen (comprobarSitio no los da por error y validar solo avisa).
@@ -337,14 +368,14 @@ function jsonLdWebSite(inLanguage, description) {
   return { '@context': 'https://schema.org', '@type': 'WebSite', name: 'identifAI-it', alternateName: ['identifaiit', 'IdentifAI-it', 'identifai it', 'IdentifAI'], url: DOMINIO, inLanguage, description };
 }
 
-export function cabecera({ idioma, titulo, descripcion, ruta: rutaCanonica, alternativas, xDefault, noindex = false, og = 'website', pref, css, jsonld = null, editor = null }) {
+export function cabecera({ idioma, titulo, descripcion, ruta: rutaCanonica, alternativas, xDefault, noindex = false, og = 'website', pref, css, jsonld = null, editor = null, estadisticas = null }) {
   const e = escaparHtml;
   const otro = idioma === 'en' ? 'es' : 'en';
   const url = (r) => `${DOMINIO}${r}`;
   const lineas = [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
-    `<meta http-equiv="Content-Security-Policy" content="${CSP}">`,
+    `<meta http-equiv="Content-Security-Policy" content="${cspDe(estadisticas)}">`,
     `<title>${e(titulo)}</title>`,
     `<meta name="description" content="${e(descripcion)}">`
   ];
@@ -383,8 +414,9 @@ const CAMPOS_ARTICULO = ['publicado', 'modificado'];
 const RE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const largo = (s) => [...s].length;
 
-// Marcas de contenido condicionado a Mensaje interceptado: solo-mensaje (solo con lanzamiento) y sin-mensaje (solo sin él).
-const MARCAS = ['solo-mensaje', 'sin-mensaje'];
+// Marcas de contenido condicionado: solo-mensaje (solo con lanzamiento) y sin-mensaje (solo sin él) de Mensaje interceptado;
+// solo-estadisticas (solo con URL_ESTADISTICAS, 21.11.2) y sin-estadisticas (solo sin ella, para frases que cambian).
+const MARCAS = ['solo-mensaje', 'sin-mensaje', 'solo-estadisticas', 'sin-estadisticas'];
 
 /**
  * Contenido condicionado de Mensaje interceptado [18.11.2, 18c.10.1]: entre <!-- solo-mensaje --> y <!-- /solo-mensaje -->,
@@ -392,7 +424,8 @@ const MARCAS = ['solo-mensaje', 'sin-mensaje'];
  * <!-- /sin-mensaje --> es al revés. Lanza un Error con la línea si no están emparejadas o se anidan (ni dentro de sí mismas
  * ni un tipo dentro del otro).
  */
-export function resolverMarcasMensaje(texto, lanzado) {
+export function resolverMarcasMensaje(texto, lanzado, estadisticas = false) {
+  const visible = (tipo) => (tipo === 'solo-mensaje' ? lanzado : tipo === 'sin-mensaje' ? !lanzado : tipo === 'solo-estadisticas' ? estadisticas : !estadisticas);
   const salida = [];
   let abierta = null; // {tipo, linea}
   const lineas = lf(texto).split('\n');
@@ -402,7 +435,7 @@ export function resolverMarcasMensaje(texto, lanzado) {
     if (!m) {
       const mala = MARCAS.find((tipo) => linea.includes(tipo));
       if (mala) throw new Error(`línea ${k + 1}: marca ${mala} mal escrita (debe ir sola en su línea).`);
-      if (abierta === null || (abierta.tipo === 'solo-mensaje' ? lanzado : !lanzado)) salida.push(linea);
+      if (abierta === null || visible(abierta.tipo)) salida.push(linea);
       return;
     }
     const [tipo, accion] = m;
@@ -418,14 +451,14 @@ export function resolverMarcasMensaje(texto, lanzado) {
   return salida.join('\n');
 }
 
-export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LANZAMIENTOS.mensaje !== undefined) {
+export function analizarContenido(texto, rutaArchivo = 'contenido', lanzado = LANZAMIENTOS.mensaje !== undefined, estadisticas = false) {
   const errores = [];
   const err = (m) => errores.push(`${rutaArchivo}: ${m}`);
   try {
     if (typeof texto !== 'string') return { meta: {}, cuerpo: '', errores: [`${rutaArchivo}: el contenido no es un texto.`] };
     let t = lf(texto).replace(/^\uFEFF/, '');
     try {
-      t = resolverMarcasMensaje(t, lanzado);
+      t = resolverMarcasMensaje(t, lanzado, estadisticas);
     } catch (e) {
       return { meta: {}, cuerpo: '', errores: [`${rutaArchivo}: ${e.message}`] };
     }
@@ -673,7 +706,8 @@ export function generarPagina({
     pref,
     css: ['variables', 'base', 'paginas'],
     jsonld,
-    editor: ajustes.editor
+    editor: ajustes.editor,
+    estadisticas: ajustes.estadisticas ?? null
   });
   const html = llenar(plantillas.pagina, {
     idioma,
@@ -704,7 +738,7 @@ function cuerpoDeContenido(cuerpo, { idioma, carpeta, ejemplos }) {
 }
 
 function analizarOFalla(texto, rutaArchivo, ajustes = AJUSTES_NULOS) {
-  const a = analizarContenido(texto, rutaArchivo, ajustes.mensaje === true);
+  const a = analizarContenido(texto, rutaArchivo, ajustes.mensaje === true, (ajustes.estadisticas ?? null) !== null);
   if (a.errores.length > 0) throw new Error(a.errores.join('\n'));
   return a;
 }
@@ -713,8 +747,8 @@ function analizarOFalla(texto, rutaArchivo, ajustes = AJUSTES_NULOS) {
  * Bloque de texto estático de la portada [20.6, 20.10]. Pura. Los {{enlace:…}} (guías incluidas) se resuelven desde la carpeta
  * del juego de SU idioma ('en/' o 'es/'), {{correo}} y data-reto-texto en los cuatro h3 de juego (por orden de los retos).
  */
-export function bloquePortada({ idioma, texto, lanzado = LANZAMIENTOS.mensaje !== undefined }) {
-  const a = analizarContenido(texto, `herramientas/contenido/${idioma}/${CLAVE_PORTADA}.html`, lanzado);
+export function bloquePortada({ idioma, texto, lanzado = LANZAMIENTOS.mensaje !== undefined, estadisticas = false }) {
+  const a = analizarContenido(texto, `herramientas/contenido/${idioma}/${CLAVE_PORTADA}.html`, lanzado, estadisticas);
   if (a.errores.length > 0) throw new Error(a.errores.join('\n'));
   const nombres = RETOS_PORTADA.map((r) => TEXTOS[idioma].portada[`reto_${r}`]);
   const cuerpo = cuerpoDeContenido(a.cuerpo, { idioma, carpeta: ruta(idioma, 'juego'), ejemplos: '' });
@@ -786,7 +820,8 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS, port
     pref: prefijo(1),
     css: ['variables', 'base', 'componentes'],
     jsonld: jsonLdWebSite(idioma, descripcion),
-    editor: ajustes.editor
+    editor: ajustes.editor,
+    estadisticas: ajustes.estadisticas ?? null
   });
   const html = llenar(plantillas.juego, {
     idioma,
@@ -805,8 +840,8 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS, port
       // Guía de desinformación: mismo mecanismo de par de ids en el pie (D-403, D-407).
       guia_desinformacion_en: `../${ruta('en', 'guia_desinformacion')}`,
       guia_desinformacion_es: `../${ruta('es', 'guia_desinformacion')}`,
-      texto_portada: bloquePortada({ idioma, texto: portada[idioma], lanzado: ajustes.mensaje === true }),
-      texto_portada_otro: bloquePortada({ idioma: otro, texto: portada[otro], lanzado: ajustes.mensaje === true }),
+      texto_portada: bloquePortada({ idioma, texto: portada[idioma], lanzado: ajustes.mensaje === true, estadisticas: (ajustes.estadisticas ?? null) !== null }),
+      texto_portada_otro: bloquePortada({ idioma: otro, texto: portada[otro], lanzado: ajustes.mensaje === true, estadisticas: (ajustes.estadisticas ?? null) !== null }),
       oculta_en: idioma === 'en' ? '' : ' hidden',
       oculta_es: idioma === 'es' ? '' : ' hidden',
       otro_idioma: otro,
@@ -843,20 +878,21 @@ export function generarRaiz({ plantillas, ajustes = AJUSTES_NULOS }) {
     pref: '',
     css: ['variables', 'base', 'paginas'],
     jsonld: jsonLdWebSite(['en', 'es'], T.seo.descripcion_raiz),
-    editor: ajustes.editor
+    editor: ajustes.editor,
+    estadisticas: ajustes.estadisticas ?? null
   });
   return conSaltoFinal(llenar(plantillas.raiz, { idioma: 'en', carpeta: '', mensaje: ajustes.mensaje === true, valores: { cabecera: cab, pie_raiz: pieRaiz(ajustes) } }));
 }
 
-export function generarNoEncontrada({ plantillas, editor = null }) {
-  let html = llenar(plantillas['404'], { idioma: 'en', carpeta: '', valores: { dominio: DOMINIO, csp: CSP } });
+export function generarNoEncontrada({ plantillas, editor = null, estadisticas = null }) {
+  let html = llenar(plantillas['404'], { idioma: 'en', carpeta: '', valores: { dominio: DOMINIO, csp: cspDe(estadisticas) } });
   const meta = metaAdsense(editor);
   if (meta) html = html.replace('<meta name="robots" content="noindex">', () => `<meta name="robots" content="noindex">\n${meta}\n${scriptAdsense(editor)}`);
   return conSaltoFinal(html);
 }
 
 // Redirección de créditos.html / creditos.es.html a sus nuevas direcciones [10.10].
-export function generarRedireccion(idioma, editor = null) {
+export function generarRedireccion(idioma, editor = null, estadisticas = null) {
   const e = escaparHtml;
   const meta = metaAdsense(editor);
   const script = scriptAdsense(editor);
@@ -867,7 +903,7 @@ export function generarRedireccion(idioma, editor = null) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta http-equiv="Content-Security-Policy" content="${cspDe(estadisticas)}">
 <meta http-equiv="refresh" content="0; url=${destino}">
 <title>${e(nombre)}${SUFIJO_TITULO}</title>
 ${meta ? `${meta}\n${script}\n` : ''}<link rel="canonical" href="${DOMINIO}${destino}">
@@ -1171,8 +1207,8 @@ export function generarSitio({ entradas, ahoraMs, limiteN = Infinity, desofuscad
 
   const mapa = new Map();
   mapa.set('index.html', generarRaiz({ plantillas, ajustes }));
-  mapa.set('404.html', generarNoEncontrada({ plantillas, editor }));
-  for (const idioma of IDIOMAS) mapa.set(ARCHIVOS_CREDITOS_REDIRECCION[idioma], generarRedireccion(idioma, editor));
+  mapa.set('404.html', generarNoEncontrada({ plantillas, editor, estadisticas: ajustes.estadisticas }));
+  for (const idioma of IDIOMAS) mapa.set(ARCHIVOS_CREDITOS_REDIRECCION[idioma], generarRedireccion(idioma, editor, ajustes.estadisticas));
   for (const idioma of IDIOMAS) {
     mapa.set(`${ruta(idioma, 'juego')}index.html`, generarJuego({ idioma, plantillas, ajustes, portada: { en: contenido.en?.[CLAVE_PORTADA], es: contenido.es?.[CLAVE_PORTADA] } }));
     // Preparado: el aviso legal se analiza (sus errores son errores) pero no se genera [13.7.3].
@@ -1314,7 +1350,8 @@ export function comprobarListaBlanca({ direcciones = DIRECCIONES_EXCEPTUADAS, gu
  * Errores de un conjunto de páginas generadas. `mapa`: Map<ruta, contenido>; `existentes`: rutas de archivos que existen fuera
  * del mapa (css/, js/, img/, fonts/, casos/, data/ y los créditos). `pendientes`: recursos que aún no existen y no se exigen.
  */
-export function comprobarSitio(mapa, existentes = [], { pendientes = [] } = {}) {
+export function comprobarSitio(mapa, existentes = [], { pendientes = [], estadisticas = null } = {}) {
+  const csp = cspDe(estadisticas);
   const errores = [];
   const err = (r, m) => errores.push(`${r}: ${m}`);
   const fuera = new Set(existentes);
@@ -1360,7 +1397,7 @@ export function comprobarSitio(mapa, existentes = [], { pendientes = [] } = {}) 
     if (palabraProhibidaEnRuta(rutaPagina)) err(rutaPagina, `la ruta lleva una palabra prohibida (${contienePalabraProhibida(rutaPagina)}).`);
     if (typeof texto === 'string') {
       // El script de AdSense y la CSP que lo admite son lo único permitido de Google en lo publicado (D-248).
-      const minusculas = texto.replace(RE_SCRIPT_ADSENSE, '').replace(RE_SCRIPT_CLOUDFLARE, '').split(CSP).join('').toLowerCase();
+      const minusculas = texto.replace(RE_SCRIPT_ADSENSE, '').replace(RE_SCRIPT_CLOUDFLARE, '').split(csp).join('').toLowerCase();
       for (const s of SUBCADENAS_GOOGLE) if (minusculas.includes(s)) err(rutaPagina, `contiene "${s}" (prohibido mientras ANUNCIOS_ACTIVOS = false).`);
       if (rutaPagina.endsWith('.html')) for (const h of huecosSinRellenar(texto)) err(rutaPagina, `hueco sin rellenar ${h}.`);
     }
@@ -1433,8 +1470,8 @@ export function comprobarSitio(mapa, existentes = [], { pendientes = [] } = {}) 
     }
 
     if (/\{\{|\}\}|\[\[|\]\]/.test(html)) err(rutaPagina, 'quedan marcadores sin sustituir ({{…}} o [[…]]).');
-    const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
-    if (csp === undefined || csp !== CSP) err(rutaPagina, 'la CSP no es la de la spec.');
+    const cspPagina = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
+    if (cspPagina === undefined || cspPagina !== csp) err(rutaPagina, 'la CSP no es la de la spec.');
     if (juego) {
       for (const s of SUBCADENAS_GUIAS) if (html.replace(ENLACE_GUIA_JUEGO, '').includes(s)) err(rutaPagina, `el juego contiene la dirección de una guía (${s}).`);
     }
@@ -1568,7 +1605,7 @@ export function leerEntradas(raiz = RAIZ) {
         .sort()
         .map((f) => JSON.parse(fs.readFileSync(path.join(dirFacts, f), 'utf8')))
     : [];
-  return { plantillas: leerPlantillas(raiz), contenido, calendario, meses, cajas: leerCajas(raiz), adsense, anunciosActivos };
+  return { plantillas: leerPlantillas(raiz), contenido, calendario, meses, cajas: leerCajas(raiz), adsense, anunciosActivos, estadisticas: leerEstadisticas(raiz).url };
 }
 
 // Mayor número de caso con página en disco (0 si no hay).

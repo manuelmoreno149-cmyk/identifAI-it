@@ -30,17 +30,23 @@ const CLAVES = {
     'membrete_caja', 'membrete_archivo_caja', 'frase_caja', 'pasos_caja', 'metodo_caja', 'cifras_caja', 'ejemplo_caja', 'pestana_caja',
     // 18.8.1: instrucciones de Mensaje interceptado
     'pestana_mensaje', 'frase_mensaje', 'membrete_mensaje', 'membrete_archivo_mensaje', 'pasos_mensaje', 'puntos_mensaje_titulo',
-    'puntos_mensaje'
+    'puntos_mensaje',
+    // 21.11.3: pasos y puntos de los días heredados (n.º 1 a 3, con sello)
+    'pasos_mensaje_heredado', 'puntos_mensaje_heredado'
   ],
   // 18.8.1: grupo mensaje (plantilla, main.js y compartir.js)
   mensaje: [
-    'volver', 'caso', 'caso_archivo', 'chip', 'etiqueta_texto', 'ficha_titulo', 'alto_secreto', 'descifrando', 'no_disponible',
-    'consigna', 'aviso_oculta', 'sello_titulo', 'sello_desc', 'confirmar', 'siguiente', 'ayuda', 'ayuda_corta', 'mapa_etiqueta',
-    'zoom', 'acercar', 'alejar', 'tira', 'tira_hecho', 'tira_actual', 'tira_pendiente', 'puntos_cardinales', 'anuncio_chincheta',
-    'anuncio_sello_marcado', 'anuncio_sello_quitado', 'anuncio_zoom', 'sello_real', 'se_habla', 'y_mas', 'zona_circulo', 'era_real',
+    // 21.11.1: chip en dos partes (sustituye a chip); consigna y mapa_etiqueta con sus versiones heredadas (21.11.3)
+    'volver', 'caso', 'caso_archivo', 'chip_mensaje', 'chip_puntos', 'etiqueta_texto', 'ficha_titulo', 'alto_secreto', 'descifrando', 'no_disponible',
+    'consigna', 'consigna_heredada', 'aviso_oculta', 'sello_titulo', 'sello_desc', 'confirmar', 'siguiente', 'ayuda', 'ayuda_corta', 'mapa_etiqueta',
+    'mapa_etiqueta_heredada', 'zoom', 'acercar', 'alejar', 'tira', 'tira_hecho', 'tira_hecho_pista', 'tira_actual', 'tira_pendiente', 'puntos_cardinales', 'anuncio_chincheta',
+    'anuncio_sello_marcado', 'anuncio_sello_quitado', 'anuncio_zoom', 'anuncio_pista', 'anuncio_nivel', 'sello_real', 'se_habla', 'y_mas', 'zona_circulo', 'era_real',
     'bien_visto', 'colado', 'era_inventado', 'oculta', 'puntos_etiqueta', 'cuenta', 'dentro', 'lejos', 'cuenta_sello_real',
     'cuenta_punto_inventado', 'distancia', 'km', 'credito_una', 'credito_varias', 'credito_aria', 'licencia_aria', 'total',
     'cuadros_etiqueta', 'ficha_resultado', 'respuesta_punto', 'respuesta_sello', 'respuesta_ausente',
+    // 21.11.1: pista «Zona de búsqueda» y niveles de la barra
+    'pista_boton', 'pista_disponible', 'pista_en_uso', 'pista_agotada', 'pista_agotada_archivo', 'con_pista',
+    'nivel_1', 'nivel_2', 'nivel_3', 'nivel_4',
     // 18c.5.6 y 18d.5.3: traducción de Tatoeba en la revelación (botón, crédito, líneas y anuncios)
     'ver_traduccion', 'ocultar_traduccion', 'ver_original', 'traduccion_etiqueta', 'traduccion_credito', 'traduccion_credito_aria',
     'traduccion_indirecta', 'traduccion_inventado', 'anuncio_traduccion', 'anuncio_original', 'sin_traduccion'
@@ -107,11 +113,13 @@ const CLAVES = {
     // 18.8.1: tarjeta de Mensaje interceptado
     'pestana_mensaje', 'mensaje', 'mensaje_archivo', 'total_sobre', 'frases_mensaje'
   ],
+  // 21.11.1: porcentaje de jugadores (estadisticas.*); el separador lleva espacios a propósito
+  estadisticas: ['posicion', 'pleno', 'pocos', 'separador'],
   creditos: [
     'titulo_pagina', 'titulo', 'intro', 'tipografias', 'imagenes', 'imagenes_intro', 'sin_imagenes',
     'afirmaciones', 'afirmaciones_texto', 'ver_licencia', 'volver', 'otro_idioma',
-    // 18.8.1 y 18.10.2: créditos de Mensaje interceptado (mensajes_cambios y mensajes_inventados son claves añadidas, ver el informe)
-    'mensajes', 'mensajes_intro', 'mensajes_cambios', 'mensajes_inventados', 'mensajes_fuentes'
+    // 18.8.1 y 18.10.2: créditos de Mensaje interceptado (mensajes_cambios es una clave añadida; mensajes_inventados se retiró en 21.11.2)
+    'mensajes', 'mensajes_intro', 'mensajes_cambios', 'mensajes_fuentes'
   ],
   pie: [
     'etiqueta', 'sobre', 'como_jugar', 'metodo', 'guia_imagenes', 'guia_desinformacion', 'archivo', 'preguntas',
@@ -225,7 +233,13 @@ function rellenoDe(idioma) {
     pais: 'x'.repeat(24),
     paises: 'x'.repeat(40),
     idioma: 'x'.repeat(24),
-    zoom: '24'
+    zoom: '24',
+    // 21.11.1: porcentaje, pista y niveles de la barra
+    x: '99',
+    y: '99',
+    antes: '4.999',
+    despues: '4.999',
+    nivel: masLargo(['nivel_1', 'nivel_2', 'nivel_3', 'nivel_4'].map((k) => T.mensaje[k]))
   };
 }
 
@@ -280,6 +294,8 @@ test('38. los dos árboles son paralelos: mismas claves, mismos arrays y mismos 
   // Todas las cadenas son no vacías y sin espacios sobrantes en los extremos.
   for (const idioma of IDIOMAS) {
     for (const [ruta, valor] of cadenas(TEXTOS[idioma])) {
+      // estadisticas.separador (21.11.1) lleva espacios a propósito: « · ».
+      if (ruta === 'estadisticas.separador') continue;
       assert.ok(valor.length > 0, `${idioma}.${ruta} vacío`);
       assert.equal(valor, valor.trim(), `${idioma}.${ruta} con espacios en los extremos`);
     }
@@ -374,6 +390,8 @@ test('38. el inglés y el español no se mezclan en lo que ve el jugador', () =>
     'casos.estado_caja_abierta', 'casos.estado_caja_bloqueada', 'caja.modo_normal',
     // 18.8.1: Mensaje interceptado. Mismo símbolo, cifra o palabra en los dos idiomas.
     'mensaje.km', 'mensaje.zoom', 'mensaje.anuncio_zoom', 'casos.estado_mensaje_jugado',
+    // 21.11.1: «Meh» es el mismo nivel en los dos idiomas; «{puntos} pts» es la misma abreviatura.
+    'mensaje.nivel_2', 'mensaje.chip_puntos',
     // 20.11: marcadores iguales en los dos idiomas.
     'portada.resultado_caja_abierta', 'portada.resultado_mensaje']);
   for (const [ruta, valor] of cadenas(TEXTOS.en)) {
@@ -767,11 +785,15 @@ test('536. Mensaje interceptado (18.8.1): valores exactos, conteos, límites y f
   assert.equal(TEXTOS.es.compartir.texto_png_mensaje, '¿De dónde viene? {url}');
   assert.equal(TEXTOS.en.tarjeta.pestana_mensaje, 'INTERCEPTED MESSAGE');
   assert.equal(TEXTOS.es.tarjeta.pestana_mensaje, 'MENSAJE INTERCEPTADO');
-  assert.equal(TEXTOS.en.mensaje.chip, 'Message {i}/5 · {puntos} pts');
-  assert.equal(TEXTOS.es.mensaje.chip, 'Mensaje {i}/5 · {puntos} pts');
+  assert.equal(TEXTOS.en.mensaje.chip_mensaje, 'Message {i}/5');
+  assert.equal(TEXTOS.es.mensaje.chip_mensaje, 'Mensaje {i}/5');
+  assert.equal(TEXTOS.en.mensaje.chip_puntos, '{puntos} pts');
+  assert.equal(TEXTOS.es.mensaje.chip_puntos, '{puntos} pts');
   // Valores exactos de 18.8.1 (es y en) que no cambian.
-  assert.equal(TEXTOS.es.mensaje.consigna, '¿IDIOMA REAL? SEÑALA EN EL MAPA DE DÓNDE VIENE. ¿INVENTADO? MARCA EL SELLO.');
-  assert.equal(TEXTOS.en.mensaje.consigna, 'REAL LANGUAGE? POINT TO WHERE IT COMES FROM ON THE MAP. MADE UP? MARK THE STAMP.');
+  assert.equal(TEXTOS.es.mensaje.consigna, '¿DE DÓNDE VIENE ESTE MENSAJE? SEÑÁLALO EN EL MAPA.');
+  assert.equal(TEXTOS.en.mensaje.consigna, 'WHERE DOES THIS MESSAGE COME FROM? POINT TO IT ON THE MAP.');
+  assert.equal(TEXTOS.es.mensaje.consigna_heredada, '¿IDIOMA REAL? SEÑALA EN EL MAPA DE DÓNDE VIENE. ¿INVENTADO? MARCA EL SELLO.');
+  assert.equal(TEXTOS.en.mensaje.consigna_heredada, 'REAL LANGUAGE? POINT TO WHERE IT COMES FROM ON THE MAP. MADE UP? MARK THE STAMP.');
   assert.equal(TEXTOS.es.mensaje.sello_titulo, 'FALSIFICACIÓN');
   assert.equal(TEXTOS.en.mensaje.sello_titulo, 'FORGERY');
   assert.equal(TEXTOS.es.mensaje.sello_real, 'IDIOMA REAL');
@@ -800,7 +822,8 @@ test('536. Mensaje interceptado (18.8.1): valores exactos, conteos, límites y f
     // Límites de 18.8.1, medidos con el texto rellenado.
     assert.ok(medida(idioma, 'mensaje.consigna') <= 90, `${idioma} consigna`);
     assert.ok(medida(idioma, 'mensaje.ayuda_corta') <= 45, `${idioma} ayuda_corta`);
-    assert.ok(medida(idioma, 'mensaje.chip') <= 30, `${idioma} chip`);
+    assert.ok(medida(idioma, 'mensaje.chip_mensaje') <= 30, `${idioma} chip_mensaje`);
+    assert.ok(medida(idioma, 'mensaje.chip_puntos') <= 30, `${idioma} chip_puntos`);
     assert.ok(medida(idioma, 'mensaje.sello_desc') <= 20, `${idioma} sello_desc`);
     for (const k of ['mensaje.bien_visto', 'mensaje.colado', 'mensaje.era_real', 'mensaje.sello_titulo', 'mensaje.era_inventado']) {
       assert.ok(medida(idioma, k) <= 40, `${idioma}.${k}`);

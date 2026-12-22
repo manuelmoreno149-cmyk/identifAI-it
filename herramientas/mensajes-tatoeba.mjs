@@ -1,4 +1,4 @@
-// Mensaje interceptado: frases de Tatoeba (spec 17.5.3): lectura de los exports, filtros, fragmentos y corpus.
+// Mensaje interceptado: frases de Tatoeba (spec 17.5.3): lectura de los exports, filtros, fragmentos.
 // Los exports son datos no fiables. Los oficiales ya excluyen las frases sin licencia y las no aprobadas
 // (weekly_exports.sql: correctness > -1 AND license != ''); la licencia es CC0 1.0 si la frase está en el export CC0 y
 // CC BY 2.0 FR en otro caso.
@@ -15,7 +15,6 @@ export const FRASES_MAX = 3;
 export const TRADUCIBLE_MIN = 60;
 export const TRADUCIBLE_FRASES_MAX = 5;
 export const MAX_FRAGMENTOS = 150; // por idioma
-export const MAX_CORPUS = 2000; // frases por idioma y alfabeto para el modelo de n-gramas
 export const NIVEL_NATIVO = 5;
 export const AUTOR_VALIDO = /^[A-Za-z0-9_.-]{1,40}$/;
 
@@ -351,23 +350,6 @@ export function fragmentosDeFrases(frases, max = MAX_FRAGMENTOS, { traducir = nu
   return salida;
 }
 
-// Frases para el modelo de n-gramas: hasta MAX_CORPUS por alfabeto, barajadas de forma estable.
-export function corpusDeFrases(frases, max = MAX_CORPUS) {
-  const porAlfabeto = new Map();
-  for (const f of frases) {
-    if (!porAlfabeto.has(f.alfabeto)) porAlfabeto.set(f.alfabeto, []);
-    porAlfabeto.get(f.alfabeto).push({ id: f.id, texto: f.texto, h: semillaDe(`corpus${f.id}`) });
-  }
-  return [...porAlfabeto].map(([alfabeto, lista]) => ({
-    u: 'tatoeba',
-    alfabeto,
-    parrafos: lista
-      .sort(orden)
-      .slice(0, max)
-      .map((f) => f.texto)
-  }));
-}
-
 // ---------- Filtros ----------
 
 // Escrituras sin signo de fin de frase obligatorio.
@@ -386,9 +368,8 @@ export function noEsProsa(texto) {
 }
 
 // Frases utilizables de un idioma, con su escritura y su nivel. `cubre(alfabeto, texto)` = la fuente lo tiene entero;
-// `delata(texto)` = URL o nombre del idioma o de sus países; `todas(alfabeto, texto)` recibe cada frase leída, para la
-// comprobación de coincidencias de los inventados.
-export function frasesUtiles(frases, { iso, cubre = () => true, delata = () => false, contar = () => {}, todas = null }) {
+// `delata(texto)` = URL o nombre del idioma o de sus países.
+export function frasesUtiles(frases, { iso, cubre = () => true, delata = () => false, contar = () => {} }) {
   const salida = [];
   const vistas = new Set();
   for (const f of frases) {
@@ -398,7 +379,6 @@ export function frasesUtiles(frases, { iso, cubre = () => true, delata = () => f
       contar('escritura');
       continue;
     }
-    todas?.(alfabeto, texto);
     const completa = SIN_SIGNO.has(alfabeto) ? !FIN_CORTADO.test(texto) : FIN_COMPLETO.test(texto);
     if (!completa || INICIO_MALO.test(texto) || minusculaInicial(texto) || RARO.test(texto) || noEsProsa(texto)) contar('forma');
     else if (texto.length > 250 && contarGrafemas(texto) > 250) contar('larga');

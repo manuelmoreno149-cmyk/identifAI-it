@@ -8,3 +8,6 @@ herramientas/lote.json
 capturas/
 docs/revision-es.html
 privado/
+
+.wrangler/
+worker/.dev.vars

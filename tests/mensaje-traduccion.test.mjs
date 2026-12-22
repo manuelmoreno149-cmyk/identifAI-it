@@ -373,7 +373,6 @@ test('588. elegibilidad: sin traducción alguna, 25 utilizables y fragmentos es 
   assert.ok(b.idiomas.lit.fragmentos.length >= 3);
   assert.ok(b.idiomas.lit.fragmentos.every((f) => f.rango === 4 && f.traducciones.en === null && f.traducciones.es === null));
   assert.equal(b.idiomas.lit.frases_traducibles, 0);
-  assert.equal(b.idiomas.lit.corpus[0].parrafos.length, 25, 'el corpus no cambia por la traducción');
   assert.deepEqual(b.idiomas.lit.fragmentos_por_rango, [0, 0, 0, b.idiomas.lit.fragmentos.length ? 0 : 0, b.idiomas.lit.fragmentos.length]);
   assert.deepEqual(construir(sinNada, ['lit'], () => lit(19)).idiomas.lit.motivos, [MOTIVOS.frases]);
   // Con traducción en todo: elegible, y los fragmentos llevan traducciones completas.
@@ -390,14 +389,14 @@ test('588. resumen: solo recuentos, sin textos ni nombres de idioma', () => {
   const banco = construir(fuenteDe(26), ['lit'], () => lit(26));
   const salida = resumenBanco(banco).join('\n');
   assert.match(salida, /Frases utilizables 26: completas 26 \(directas en todas las lenguas aplicables 26, con alguna cadena 0\), con traducción en una sola lengua 0, sin ninguna 0/);
-  assert.match(salida, /Margen de la ventana de 45: 1 grupos elegibles; frente a 180: -179; frente a 225 \(peor caso\): -224/);
+  assert.match(salida, /Margen de la ventana de 45 con 5 reales al día: 1 grupos elegibles frente a 225: -224/);
   assert.ok(!/falta de traducción/.test(salida));
   assert.ok(!salida.includes('lit') && !salida.includes('Lithuanian') && !salida.includes('English') && !salida.includes('Šis'));
 });
 
 // ---------- Informe (18d.1.2) ----------
 
-test('592. informe: campos de 18d.1.2 con valores exactos en un banco de prueba, sin parada ni textos', () => {
+test('592. informe: campos de 18d.1.2 con valores exactos en un banco de prueba, con parada por margen negativo y sin textos', () => {
   const frag = (id, alfabeto, rango, grafemas, en, es, fase = 3, n = 1) => ({
     id,
     alfabeto,
@@ -424,7 +423,7 @@ test('592. informe: campos de 18d.1.2 con valores exactos en un banco de prueba,
     elegible: true,
     motivos: [],
     paises: ['LT'],
-    circulos: [],
+    circulos: [[1, 1, 250]],
     nombre: { en: 'A', es: 'B' },
     familia: null,
     frases: 100,
@@ -434,29 +433,30 @@ test('592. informe: campos de 18d.1.2 con valores exactos en un banco de prueba,
     fragmentos_largos: 1,
     fragmentos_ficha: 2,
     fragmentos: lista(alfabeto),
-    corpus: [{ alfabeto, parrafos: ['x'] }],
     ...extra
   });
   const N = 70;
   const banco = { version: 1, fuente_textos: 'tatoeba', traducciones: {}, idiomas: Object.fromEntries(Array.from({ length: N }, (_, k) => [`${String.fromCharCode(97 + (k % 26))}${String.fromCharCode(97 + Math.floor(k / 26))}x`, idioma(`g${k}`, ['Latn', 'Cyrl', 'Arab'][k % 3], ['facil', 'media', 'media', 'dificil'][k % 4])])), usos: [] };
   const i = informeTraducciones(banco, { semillas: 2, dias: 50 });
-  assert.equal('parada' in i, false);
+  assert.equal(i.parada, true, 'con menos de 225 grupos hay parada (21.2.5)');
   assert.deepEqual([i.idiomas.leidos, i.idiomas.elegibles, i.grupos.total], [N, N, N]);
   assert.deepEqual(i.frases, { utilizables: 100 * N, completas: 50 * N, directas: 40 * N, cadena: 10 * N, parciales: 20 * N, sin: 30 * N });
   assert.deepEqual(i.fragmentos.porRango, [2 * N, 0, 0, N, N]);
   assert.deepEqual(i.fragmentos.porFase, [N, N, 2 * N, 0]);
   assert.equal(i.fragmentos.de4o5, N);
   assert.deepEqual([i.fragmentos.largos, i.fragmentos.ficha, i.fragmentos.idiomasSinTraducido], [N, 2 * N, 0]);
-  assert.equal(i.margen.contra180, N - 180);
+  assert.equal(i.margen.contra225, N - 225);
+  assert.deepEqual(i.sinOrigen, { idiomas: 0, grupos: 0 });
   assert.equal(i.simulacion.length, 2);
   const s = i.simulacion[0];
   assert.equal(Math.round(s.pctAmbas + s.pctSoloEn + s.pctSoloEs + s.pctNinguna), 100);
   assert.ok(s.pctAmbas > 0 && s.pctCortos > 0 && s.medianaGrafemas >= 80);
   assert.equal(Math.round(s.pctRango.reduce((a, b) => a + b, 0)), 100);
-  assert.ok(i.inventados.pctCortos >= 0 && i.inventados.medianaGrafemas > 0);
-  assert.ok(i.avisos.length >= 1, 'margen negativo: aviso, no parada');
+  assert.ok(i.avisos.some((a) => a.startsWith('PARADA')), 'margen negativo: parada');
   const texto = lineasInforme(i).join('\n');
-  assert.ok(!/aaa|bbb|ccc|PARADA|Lang/.test(texto));
+  assert.ok(!/aaa|bbb|ccc|Lang/.test(texto));
+  assert.match(texto, /PARADA/);
+  assert.ok(!/inventad/i.test(texto));
 });
 
 // ---------- Elección del fragmento (18d.2.2) ----------
@@ -465,7 +465,7 @@ test('590. elección: la rotación manda, después el rango, el nivel y el azar'
   const { elegirReal } = await import('../herramientas/mensajes-seleccion.mjs');
   const { azarDe } = await import('../herramientas/mensajes-azar.mjs');
   const fr = (id, rango, art = 1) => ({ id, u: 'tatoeba', art, rango, alfabeto: 'Latn' });
-  const banco = (fragmentos) => ({ idiomas: { lit: { elegible: true, dificultad: 'facil', grupo: 'g', fragmentos } } });
+  const banco = (fragmentos) => ({ idiomas: { lit: { elegible: true, dificultad: 'facil', grupo: 'g', circulos: [[1, 1, 250]], fragmentos } } });
   const elegir = (fragmentos, usos = [], semilla = 's') => elegirReal(banco(fragmentos), 'facil', { usos, n: 100, ocupados: new Set(), azar: azarDe(semilla) }).fragmento.id;
   assert.equal(elegir([fr('a', 4), fr('b', 1), fr('c', 3)]), 'b');
   // Con el de rango 1 usado una vez y los otros sin usar: el de rango 3 (la rotación manda).
@@ -476,28 +476,4 @@ test('590. elección: la rotación manda, después el rango, el nivel y el azar'
   const f = [fr('a', 1), fr('b', 1), fr('c', 1)];
   assert.equal(elegir(f, [], 'x'), elegir(f, [], 'x'));
   assert.ok(new Set(['p', 'q', 'r', 's', 't', 'u', 'v', 'w'].map((x) => elegir(f, [], x))).size > 1);
-});
-
-test('591. inventados: la longitud objetivo sale de los fragmentos de rango <= 3 si hay 20 o más en el alfabeto', async () => {
-  const { crearGenerador } = await import('../herramientas/mensajes-inventar.mjs');
-  const mk = (rangos) => ({
-    version: 1,
-    fuente_textos: 'tatoeba',
-    idiomas: {
-      lit: {
-        elegible: true,
-        grupo: 'g',
-        dificultad: 'facil',
-        nombre: { en: 'A', es: 'B' },
-        familia: null,
-        corpus: [{ alfabeto: 'Latn', parrafos: ['Este es un texto de prueba muy sencillo.'] }],
-        fragmentos: rangos.map((r, k) => ({ id: String(k), alfabeto: 'Latn', rango: r, grafemas: r === 4 ? 240 : 70 }))
-      }
-    }
-  });
-  const { longitudesInventados } = await import('../herramientas/mensajes-informe.mjs');
-  const rep = (r, n) => Array(n).fill(r);
-  assert.equal(Math.round(longitudesInventados(mk([...rep(0, 25), ...rep(4, 5)])).pctCortos), 100, '25 de rango <= 3: solo esos');
-  assert.equal(Math.round(longitudesInventados(mk([...rep(0, 5), ...rep(4, 20)])).pctCortos), 20, 'menos de 20: todos');
-  assert.deepEqual(crearGenerador(mk([0, 4])).alfabetos(), ['Latn']);
 });

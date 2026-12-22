@@ -119,13 +119,25 @@ export const TEXTOS = {
       membrete_archivo_mensaje: 'Archive · Message No. {n}',
       pasos_mensaje: [
         'Five intercepted messages, one at a time.',
-        "Real language? Drop the pin where it's spoken.",
+        'Drop the pin where you think the language is spoken.',
+        'Stuck? One hint a day: a 2,000 km circle (that message scores half).',
+        'Up to 1,000 points each: the closer, the more.'
+      ],
+      // Días heredados (Mensajes n.º 1 a 3, versión 2, 21.1.2): se conservan mientras se jueguen.
+      pasos_mensaje_heredado: [
+        'Five intercepted messages, one at a time.',
+        'Real language? Drop the pin where it\'s spoken.',
         'Made up? Mark the FORGERY stamp (key F).',
         'Up to 1,000 points each: the closer, the more.'
       ],
       puntos_mensaje_titulo: 'SCORING',
       puntos_mensaje: [
-        "Pin inside the language's area: 1,000 points.",
+        'Pin inside the language\'s area: 1,000 points.',
+        'Outside: fewer points the farther away; 4,000 km or more scores 0.',
+        'With the hint, that message scores half.'
+      ],
+      puntos_mensaje_heredado: [
+        'Pin inside the language\'s area: 1,000 points.',
         'Outside: fewer points the farther away; 4,000 km or more scores 0.',
         'Stamp on a made-up language: 1,000; on a real one, 0.'
       ]
@@ -229,19 +241,22 @@ export const TEXTOS = {
       ]
     },
 
-    // Mensaje interceptado (18.8.1). Las claves con marcadores van con el mismo marcador en es.
+    // Mensaje interceptado (18.8.1, 21.11). Las claves con marcadores van con el mismo marcador en es.
     mensaje: {
       volver: 'All case files',
       caso: 'Message No. {n}',
       caso_archivo: 'Message No. {n} (archive)',
-      chip: 'Message {i}/5 · {puntos} pts',
+      chip_mensaje: 'Message {i}/5',
+      chip_puntos: '{puntos} pts',
       etiqueta_texto: 'Message {i} of 5',
       ficha_titulo: 'INTERCEPTED TRANSMISSION · {i}/05',
       alto_secreto: 'TOP SECRET',
       descifrando: 'Decoding the transmission...',
       no_disponible: "This transmission can't be read. Try reloading the page.",
-      consigna: 'REAL LANGUAGE? POINT TO WHERE IT COMES FROM ON THE MAP. MADE UP? MARK THE STAMP.',
+      consigna: 'WHERE DOES THIS MESSAGE COME FROM? POINT TO IT ON THE MAP.',
+      consigna_heredada: 'REAL LANGUAGE? POINT TO WHERE IT COMES FROM ON THE MAP. MADE UP? MARK THE STAMP.',
       aviso_oculta: 'Leaving the page for more than a few seconds scores 0 for that message.',
+      // Sello, solo para los días heredados (Mensajes n.º 1 a 3, 21.1.2).
       sello_titulo: 'FORGERY',
       sello_desc: 'made-up language',
       confirmar: 'Confirm origin',
@@ -249,12 +264,15 @@ export const TEXTOS = {
       // Propuesta en: el texto es de 18.8.1 (es exacto) y se acorta para no pasar de 90 caracteres.
       ayuda: 'Tap the map to drop the pin. Pinch or use + / − to zoom. Move the pin before confirming.',
       ayuda_corta: 'Tap to drop the pin. Pinch to zoom.',
-      mapa_etiqueta: 'World map. Arrows: move the pin; + and −: zoom; F: stamp; Enter: confirm.',
+      mapa_etiqueta: 'World map. Arrows: move the pin; + and −: zoom; H: hint; Enter: confirm.',
+      mapa_etiqueta_heredada: 'World map. Arrows: move the pin; + and −: zoom; F: stamp; Enter: confirm.',
       zoom: 'Zoom',
       acercar: 'Zoom in',
       alejar: 'Zoom out',
-      tira: 'Points per message',
+      // La barra de puntos (21.8.1) usa estas claves: tira rotula la barra y la lista accesible.
+      tira: 'Points toward 5,000',
       tira_hecho: 'Message {i}: {puntos} points',
+      tira_hecho_pista: 'Message {i}: {puntos} points, with hint',
       tira_actual: 'Message {i}: in progress',
       tira_pendiente: 'Message {i}: pending',
       puntos_cardinales: { n: 'N', s: 'S', e: 'E', o: 'W' },
@@ -262,6 +280,8 @@ export const TEXTOS = {
       anuncio_sello_marcado: 'FORGERY stamp marked',
       anuncio_sello_quitado: 'Stamp removed',
       anuncio_zoom: 'Zoom ×{zoom}',
+      anuncio_pista: 'Search area: 2,000 km around {lat}, {lon} ({pais}). Worth half.',
+      anuncio_nivel: 'Level reached: {nivel}',
       sello_real: 'REAL LANGUAGE',
       se_habla: 'Spoken in: {paises}',
       y_mas: '{paises} and {k} more',
@@ -289,6 +309,18 @@ export const TEXTOS = {
       respuesta_punto: 'Your pin: {lat}, {lon}',
       respuesta_sello: 'You marked the stamp',
       respuesta_ausente: 'No answer: you left the page',
+      // Pista «Zona de búsqueda» (21.5, 21.11.1).
+      pista_boton: 'Get a hint (−50%)',
+      pista_disponible: '1 available',
+      pista_en_uso: 'In use · this message scores half',
+      pista_agotada: 'Used today',
+      pista_agotada_archivo: 'Used in this case',
+      con_pista: 'With hint: {antes} → {despues}',
+      // Niveles de la barra (21.8): marcas en 1.500, 2.500, 3.500 y 4.500.
+      nivel_1: 'Lost',
+      nivel_2: 'Meh',
+      nivel_3: 'Not bad',
+      nivel_4: 'Expert',
       // 18c.5.6 y 18d.5.3 (propuesta; el botón y las líneas los pone main.js)
       ver_traduccion: 'Show translation',
       ocultar_traduccion: 'Hide translation',
@@ -496,6 +528,13 @@ export const TEXTOS = {
       ]
     },
 
+    estadisticas: {
+      posicion: 'You beat {x}% of today\'s players',
+      pleno: 'Perfect score, like {y}%',
+      pocos: 'Not many detectives yet today: come back later to see where you stand',
+      separador: ' · '
+    },
+
     creditos: {
       titulo_pagina: 'Credits · identifAI-it',
       titulo: 'Credits',
@@ -510,9 +549,8 @@ export const TEXTOS = {
       volver: 'Back to the front page',
       otro_idioma: 'Español',
       mensajes: 'Intercepted message',
-      mensajes_intro: 'The real messages are sentences from Tatoeba by their authors (CC BY 2.0 FR; some CC0 1.0). Once you answer, each real message shows its author with a link to the sentence and, when Tatoeba has one, its English or Spanish translation, also from Tatoeba, with its own author and license; some translations are indirect, through a third language. Changes: some messages join two to five sentences by the same author; spacing and Unicode form are normalized. Made-up texts are generated from a statistical model of Tatoeba sentences.',
+      mensajes_intro: 'The real messages are sentences from Tatoeba by their authors (CC BY 2.0 FR; some CC0 1.0). Once you answer, each real message shows its author with a link to the sentence and, when Tatoeba has one, its English or Spanish translation, also from Tatoeba, with its own author and license; some translations are indirect, through a third language. Changes: some messages join two to five sentences by the same author; spacing and Unicode form are normalized.',
       mensajes_cambios: 'Changes: some messages join two to five sentences; spacing and Unicode are normalized.',
-      mensajes_inventados: 'Made-up texts come from a statistical model of Tatoeba sentences.',
       mensajes_fuentes: 'Data sources'
     },
 
@@ -742,12 +780,24 @@ export const TEXTOS = {
       membrete_archivo_mensaje: 'Archivo · Mensaje n.º {n}',
       pasos_mensaje: [
         'Cinco mensajes interceptados, uno a uno.',
+        'Clava la chincheta donde crees que se habla el idioma.',
+        '¿Atascado? Una pista al día: un círculo de 2.000 km (ese mensaje vale la mitad).',
+        'Hasta 1.000 puntos cada uno: cuanto más cerca, más.'
+      ],
+      // Días heredados (Mensajes n.º 1 a 3, versión 2, 21.1.2): se conservan mientras se jueguen.
+      pasos_mensaje_heredado: [
+        'Cinco mensajes interceptados, uno a uno.',
         '¿Idioma real? Clava la chincheta donde se habla.',
         '¿Inventado? Marca el sello FALSIFICACIÓN (tecla F).',
         'Hasta 1.000 puntos cada uno: cuanto más cerca, más.'
       ],
       puntos_mensaje_titulo: 'PUNTUACIÓN',
       puntos_mensaje: [
+        'Chincheta dentro de la zona del idioma: 1.000 puntos.',
+        'Fuera: menos cuanto más lejos; a 4.000 km o más, 0.',
+        'Con la pista, ese mensaje vale la mitad.'
+      ],
+      puntos_mensaje_heredado: [
         'Chincheta dentro de la zona del idioma: 1.000 puntos.',
         'Fuera: menos cuanto más lejos; a 4.000 km o más, 0.',
         'Sello en un idioma inventado: 1.000; en uno real, 0.'
@@ -852,19 +902,22 @@ export const TEXTOS = {
       ]
     },
 
-    // Mensaje interceptado (18.8.1). Las claves con marcadores van con el mismo marcador en en.
+    // Mensaje interceptado (18.8.1, 21.11). Las claves con marcadores van con el mismo marcador en en.
     mensaje: {
       volver: 'Todos los expedientes',
       caso: 'Mensaje n.º {n}',
       caso_archivo: 'Mensaje n.º {n} (archivo)',
-      chip: 'Mensaje {i}/5 · {puntos} pts',
+      chip_mensaje: 'Mensaje {i}/5',
+      chip_puntos: '{puntos} pts',
       etiqueta_texto: 'Mensaje {i} de 5',
       ficha_titulo: 'TRANSMISIÓN INTERCEPTADA · {i}/05',
       alto_secreto: 'ALTO SECRETO',
       descifrando: 'Descifrando la transmisión...',
       no_disponible: 'Esta transmisión no se puede leer. Prueba a recargar la página.',
-      consigna: '¿IDIOMA REAL? SEÑALA EN EL MAPA DE DÓNDE VIENE. ¿INVENTADO? MARCA EL SELLO.',
+      consigna: '¿DE DÓNDE VIENE ESTE MENSAJE? SEÑÁLALO EN EL MAPA.',
+      consigna_heredada: '¿IDIOMA REAL? SEÑALA EN EL MAPA DE DÓNDE VIENE. ¿INVENTADO? MARCA EL SELLO.',
       aviso_oculta: 'Salir de la página más de unos segundos deja ese mensaje a 0.',
+      // Sello, solo para los días heredados (Mensajes n.º 1 a 3, 21.1.2).
       sello_titulo: 'FALSIFICACIÓN',
       sello_desc: 'idioma inventado',
       confirmar: 'Confirmar origen',
@@ -872,12 +925,15 @@ export const TEXTOS = {
       // Exacto (literal del encargo, D-376): pasa de 90 caracteres; la excepción de longitud (≤ 120) está en tests/textos.test.mjs.
       ayuda: 'Toca el mapa para clavar la chincheta. Pellizca o usa + / − para acercarte. Puedes moverla antes de confirmar.',
       ayuda_corta: 'Toca para clavar. Pellizca para acercarte.',
-      mapa_etiqueta: 'Mapamundi. Flechas: mover la chincheta; + y −: zoom; F: sello; Intro: confirmar.',
+      mapa_etiqueta: 'Mapamundi. Flechas: mover la chincheta; + y −: zoom; P: pista; Intro: confirmar.',
+      mapa_etiqueta_heredada: 'Mapamundi. Flechas: mover la chincheta; + y −: zoom; F: sello; Intro: confirmar.',
       zoom: 'Zoom',
       acercar: 'Acercar',
       alejar: 'Alejar',
-      tira: 'Puntos por mensaje',
+      // La barra de puntos (21.8.1) usa estas claves: tira rotula la barra y la lista accesible.
+      tira: 'Puntos hacia 5.000',
       tira_hecho: 'Mensaje {i}: {puntos} puntos',
+      tira_hecho_pista: 'Mensaje {i}: {puntos} puntos, con pista',
       tira_actual: 'Mensaje {i}: en curso',
       tira_pendiente: 'Mensaje {i}: pendiente',
       puntos_cardinales: { n: 'N', s: 'S', e: 'E', o: 'O' },
@@ -885,6 +941,8 @@ export const TEXTOS = {
       anuncio_sello_marcado: 'Sello FALSIFICACIÓN marcado',
       anuncio_sello_quitado: 'Sello quitado',
       anuncio_zoom: 'Zoom ×{zoom}',
+      anuncio_pista: 'Círculo de 2.000 km en {lat}, {lon} ({pais}). Vale la mitad.',
+      anuncio_nivel: 'Nivel alcanzado: {nivel}',
       sello_real: 'IDIOMA REAL',
       se_habla: 'Se habla en: {paises}',
       y_mas: '{paises} y {k} más',
@@ -912,6 +970,18 @@ export const TEXTOS = {
       respuesta_punto: 'Tu chincheta: {lat}, {lon}',
       respuesta_sello: 'Marcaste el sello',
       respuesta_ausente: 'Sin respuesta: saliste de la página',
+      // Pista «Zona de búsqueda» (21.5, 21.11.1).
+      pista_boton: 'Pedir pista (−50 %)',
+      pista_disponible: '1 disponible',
+      pista_en_uso: 'En uso · este mensaje vale la mitad',
+      pista_agotada: 'Ya usada hoy',
+      pista_agotada_archivo: 'Ya usada en este caso',
+      con_pista: 'Con pista: {antes} → {despues}',
+      // Niveles de la barra (21.8): marcas en 1.500, 2.500, 3.500 y 4.500.
+      nivel_1: 'Perdido',
+      nivel_2: 'Meh',
+      nivel_3: 'No se te da mal',
+      nivel_4: 'Experto',
       // 18c.5.6 y 18d.5.3 (propuesta; el botón y las líneas los pone main.js)
       ver_traduccion: 'Ver traducción',
       ocultar_traduccion: 'Ocultar traducción',
@@ -1119,6 +1189,13 @@ export const TEXTOS = {
       ]
     },
 
+    estadisticas: {
+      posicion: 'Has superado al {x} % de los jugadores de hoy',
+      pleno: 'Pleno, como el {y} %',
+      pocos: 'Aún hay pocos detectives hoy: vuelve más tarde para ver tu posición',
+      separador: ' · '
+    },
+
     creditos: {
       titulo_pagina: 'Créditos · identifAI-it',
       titulo: 'Créditos',
@@ -1133,9 +1210,8 @@ export const TEXTOS = {
       volver: 'Volver a la portada',
       otro_idioma: 'English',
       mensajes: 'Mensaje interceptado',
-      mensajes_intro: 'Los mensajes reales son frases de Tatoeba de sus autores (CC BY 2.0 FR; algunas, CC0 1.0). Al responder, cada mensaje real muestra su autor con un enlace a la frase y, cuando Tatoeba la tiene, su traducción al inglés o al español, también de Tatoeba, con su autor y su licencia; algunas traducciones son indirectas, a través de un tercer idioma. Cambios: algunos mensajes unen de dos a cinco frases del mismo autor; se normalizan los espacios y la forma Unicode. Los textos inventados salen de un modelo estadístico de frases de Tatoeba.',
+      mensajes_intro: 'Los mensajes reales son frases de Tatoeba de sus autores (CC BY 2.0 FR; algunas, CC0 1.0). Al responder, cada mensaje real muestra su autor con un enlace a la frase y, cuando Tatoeba la tiene, su traducción al inglés o al español, también de Tatoeba, con su autor y su licencia; algunas traducciones son indirectas, a través de un tercer idioma. Cambios: algunos mensajes unen de dos a cinco frases del mismo autor; se normalizan los espacios y la forma Unicode.',
       mensajes_cambios: 'Cambios: algunos mensajes unen de dos a cinco frases; se normalizan espacios y Unicode.',
-      mensajes_inventados: 'Los textos inventados salen de un modelo estadístico de frases de Tatoeba.',
       mensajes_fuentes: 'Fuentes de datos'
     },
 

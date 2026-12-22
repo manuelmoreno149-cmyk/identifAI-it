@@ -14,6 +14,10 @@ export const TRADUCCION_FRASE_MAX_GRAFEMAS = 300;
 export const MENSAJE_TEXTO_MIN_GRAFEMAS = 60;
 export const MENSAJE_TEXTO_MAX_GRAFEMAS = 250;
 export const ID_FUENTE = /^[a-z0-9]{10}$/;
+// Pista «Zona de búsqueda» (spec 21.3): círculo de 2.000 km cuyo centro está a lo sumo al 60 % del radio del origen.
+export const MENSAJE_PISTA_BLOQUE = 48;
+export const PISTA_RADIO_KM = 2000;
+export const PISTA_DESPLAZAMIENTO_MAX_KM = 1200;
 
 const RAD = Math.PI / 180;
 
@@ -165,6 +169,7 @@ const BASE64_TEXTO = /^[A-Za-z0-9+/]{2048}$/;
 const BASE64_TRADUCCION = /^[A-Za-z0-9+/]{2048}$/;
 const TRADUCCION_MAX_BYTES = MENSAJE_TRADUCCION_BLOQUE - 2;
 const LENGUA_DESTINO_ISO = Object.freeze({ en: 'eng', es: 'spa' });
+const BASE64_PISTA = /^[A-Za-z0-9+/]{64}$/;
 const BASE64_FICHA = /^[A-Za-z0-9+/]{1366}==$/;
 const CLAVE = /^[A-Za-z0-9+/]{8}$/;
 const TEXTO_MAX_BYTES = 1524;
@@ -264,12 +269,35 @@ function anilloValido(anillo) {
   });
 }
 
+// Versión 2 (días heredados, sin pista) o versión 3 (con `pistas`, 21.2.4).
 export function validarDiaMensajes(obj, n) {
-  if (!esObjeto(obj) || !clavesExactas(obj, ['version', 'n', 'clave', 'textos', 'fichas', 'traducciones'])) return false;
-  if (obj.version !== 2 || !Number.isInteger(obj.n) || obj.n < 1 || (n !== undefined && obj.n !== n)) return false;
+  if (!esObjeto(obj)) return false;
+  const v3 = obj.version === 3;
+  if (!clavesExactas(obj, v3 ? ['version', 'n', 'clave', 'textos', 'fichas', 'traducciones', 'pistas'] : ['version', 'n', 'clave', 'textos', 'fichas', 'traducciones'])) return false;
+  if ((obj.version !== 2 && !v3) || !Number.isInteger(obj.n) || obj.n < 1 || (n !== undefined && obj.n !== n)) return false;
   if (typeof obj.clave !== 'string' || !CLAVE.test(obj.clave)) return false;
   const cinco = (lista, formato) => Array.isArray(lista) && lista.length === 5 && lista.every((b) => typeof b === 'string' && formato.test(b));
-  return cinco(obj.textos, BASE64_TEXTO) && cinco(obj.fichas, BASE64_FICHA) && cinco(obj.traducciones, BASE64_TRADUCCION);
+  return cinco(obj.textos, BASE64_TEXTO) && cinco(obj.fichas, BASE64_FICHA) && cinco(obj.traducciones, BASE64_TRADUCCION) && (!v3 || cinco(obj.pistas, BASE64_PISTA));
+}
+
+// ---------- Pista [21.3.3] ----------
+
+export const PISTA_EJEMPLO = Object.freeze({ v: 1, c: Object.freeze([48.17, 16.42]), r: PISTA_RADIO_KM });
+
+// {v: 1, c: [lat, lon], r: 2000}: claves exactas, 2 decimales como máximo, -180 <= lon < 180.
+export function pistaMensajeValida(p) {
+  if (!esObjeto(p) || !clavesExactas(p, ['v', 'c', 'r']) || p.v !== 1 || p.r !== PISTA_RADIO_KM) return false;
+  if (!Array.isArray(p.c) || p.c.length !== 2) return false;
+  const [lat, lon] = p.c;
+  return dosDecimales(lat) && Math.abs(lat) <= 90 && dosDecimales(lon) && lon >= -180 && lon < 180;
+}
+
+// La pista corresponde a la ficha: ficha real con origen (c[0], Glottolog) a lo sumo a 0,6 r + 1 km del centro. Falso si
+// alguna de las dos no es válida. Solo herramientas y validar.
+export function pistaCorresponde(p, ficha) {
+  if (!pistaMensajeValida(p) || !fichaMensajeValida(ficha) || ficha.t !== 0 || ficha.c.length < 1) return false;
+  const origen = { lat: ficha.c[0][0], lon: ficha.c[0][1] };
+  return distanciaKm({ lat: p.c[0], lon: p.c[1] }, origen) <= 0.6 * p.r + 1;
 }
 
 export function rutaMensajes(n) {
@@ -362,6 +390,23 @@ export function desofuscarFichaMensaje(cadena, clave, n, i) {
   }
 }
 
+export function ofuscarPistaMensaje(pista, clave, n, i, aleatorio) {
+  if (!pistaMensajeValida(pista)) throw new TypeError('Pista de mensaje no válida.');
+  return ofuscarBloque(bytesDe(JSON.stringify({ v: pista.v, c: [pista.c[0], pista.c[1]], r: pista.r })), semilla(clave, n, i, 'mensaje-pista'), MENSAJE_PISTA_BLOQUE, aleatorio);
+}
+
+// Nunca lanza.
+export function desofuscarPistaMensaje(cadena, clave, n, i) {
+  try {
+    const bytes = desofuscarBloque(cadena, semilla(clave, n, i, 'mensaje-pista'), MENSAJE_PISTA_BLOQUE);
+    if (bytes === null) return null;
+    const pista = JSON.parse(utf8(bytes));
+    return pistaMensajeValida(pista) ? pista : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- Interfaz (spec 18.4.1): funciones puras de la fase 2 ----------
 
 // Únicos destinos externos de js/ [18.10.1]: los enlaces del crédito, creados tras responder.
@@ -410,6 +455,54 @@ export function fraseMensaje(total) {
 
 export function esPlenoMensaje(puntos) {
   return totalMensaje(puntos) === 5 * PUNTOS_MAX;
+}
+
+// ---------- Pista: puntos finales [21.6] ----------
+
+// Mitad (redondeando hacia abajo) de los puntos base del mensaje en que se pidió la pista [DP-211].
+export function puntosConPista(base, conPista) {
+  if (!esPuntoEntero(base)) throw new TypeError('Los puntos base deben ser un entero de 0 a 1000.');
+  if (typeof conPista !== 'boolean') throw new TypeError('conPista debe ser booleano.');
+  return conPista ? Math.floor(base / 2) : base;
+}
+
+// ---------- Barra de puntos hacia 5.000 [21.8.3] ----------
+
+export const MARCAS_BARRA = Object.freeze([1500, 2500, 3500, 4500]);
+const TOTAL_BARRA = 5 * PUNTOS_MAX;
+
+// Tramos de los mensajes respondidos, en orden: fracciones de 5.000. `pistaUsada` = posición con pista o null.
+export function tramosBarra(puntos, pistaUsada = null) {
+  if (!Array.isArray(puntos) || puntos.length !== 5) throw new TypeError('puntos debe tener 5 posiciones.');
+  if (pistaUsada !== null && pistaUsada !== undefined && !(Number.isInteger(pistaUsada) && pistaUsada >= 0 && pistaUsada <= 4)) {
+    throw new TypeError('pistaUsada debe ser null o 0..4.');
+  }
+  const salida = [];
+  let suma = 0;
+  for (let i = 0; i < 5; i++) {
+    const p = puntos[i];
+    if (p === null || p === undefined) break;
+    if (!esPuntoEntero(p)) throw new TypeError('Los puntos deben ser enteros de 0 a 1000.');
+    salida.push({ posicion: i + 1, inicio: suma / TOTAL_BARRA, ancho: p / TOTAL_BARRA, tramo: tramoPuntos(p), pista: pistaUsada === i });
+    suma += p;
+  }
+  return salida;
+}
+
+// Umbrales de MARCAS_BARRA con antes < umbral <= despues.
+export function marcasCruzadas(antes, despues) {
+  return MARCAS_BARRA.filter((u) => antes < u && u <= despues);
+}
+
+// Cuántas marcas hay a lo sumo en `total` (0..4).
+export function nivelBarra(total) {
+  return MARCAS_BARRA.filter((u) => u <= total).length;
+}
+
+// Ease-out cúbico de la animación de la barra.
+export function suavizarBarra(t) {
+  const x = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
+  return 1 - (1 - x) ** 3;
 }
 
 const EMOJI_TRAMO = { alto: '🟩', medio: '🟨', bajo: '🟥' };
@@ -489,6 +582,12 @@ function destino(origen, rumbo, km) {
   const f2 = Math.asin(Math.sin(f1) * Math.cos(d) + Math.cos(f1) * Math.sin(d) * Math.cos(rumbo));
   const dl = Math.atan2(Math.sin(rumbo) * Math.sin(d) * Math.cos(f1), Math.cos(d) - Math.sin(f1) * Math.sin(f2));
   return { lat: f2 / RAD, delta: dl / RAD };
+}
+
+// Punto a `km` de `origen` con el rumbo `rumboGrados` (0 = norte, en sentido horario), longitud normalizada a [-180, 180).
+export function destinoGeodesico(origen, rumboGrados, km) {
+  const d = destino(origen, rumboGrados * RAD, km);
+  return { lat: d.lat, lon: normalizarLon(origen.lon + d.delta) };
 }
 
 function rumboInicial(a, b) {
@@ -625,7 +724,9 @@ export function partidaMensajeNueva() {
     cercano: null,
     motivo: null,
     traduccion: null,
-    verTraduccion: false
+    verTraduccion: false,
+    pistaUsada: null, // posición donde se pidió la pista (decisión del jugador); null = disponible [21.5.2]
+    pista: null // {indice, centro, radioKm}: solo con la pista pedida en este mensaje y ya descifrada
   };
 }
 
@@ -645,7 +746,18 @@ export function respuestaMensajeValida(r, puntos) {
   return RE_DOS_DECIMALES(r.lat) && RE_DOS_DECIMALES(r.lon) && Math.abs(r.lat) <= 90 && r.lon >= -180 && r.lon < 180;
 }
 
-// {respuestas, puntos} de una partida sin terminar (0 a 4 respondidos, en prefijo) -> copia, o null si no es válida.
+// Posición de la pista guardada: ausente o null = sin pedir; entero 0..4 <= k (se pidió en un respondido o en el actual).
+export function pistaGuardadaValida(pista, respuestas, puntos) {
+  if (pista === undefined || pista === null) return true;
+  if (!Number.isInteger(pista) || pista < 0 || pista > 4) return false;
+  const k = respondidosMensaje(respuestas);
+  if (pista > k) return false;
+  const r = respuestas[pista];
+  if (r !== null && r !== undefined && r.tipo !== 'ausente' && !(puntos[pista] <= PUNTOS_MAX / 2)) return false;
+  return true;
+}
+
+// {respuestas, puntos, pista} de una partida sin terminar (0 a 4 respondidos, en prefijo) -> copia, o null si no es válida.
 export function enCursoMensajeValido(x) {
   if (!esObjeto(x) || !Array.isArray(x.respuestas) || !Array.isArray(x.puntos) || x.respuestas.length !== 5 || x.puntos.length !== 5) return null;
   let k = 0;
@@ -655,9 +767,11 @@ export function enCursoMensajeValido(x) {
     const respondido = i < k;
     if (respondido ? !respuestaMensajeValida(x.respuestas[i], x.puntos[i]) : (x.respuestas[i] ?? null) !== null || (x.puntos[i] ?? null) !== null) return null;
   }
+  if (!pistaGuardadaValida(x.pista, x.respuestas, x.puntos)) return null;
   return {
     respuestas: x.respuestas.map((r) => (r ? { ...r } : null)),
-    puntos: x.puntos.map((p) => p ?? null)
+    puntos: x.puntos.map((p) => p ?? null),
+    pista: x.pista ?? null
   };
 }
 
@@ -674,13 +788,14 @@ export function reanudarMensaje(enCurso, { revelar = null } = {}) {
   if (revelar === 4 && esObjeto(enCurso) && Array.isArray(enCurso.respuestas) && enCurso.respuestas.length === 5 && enCurso.puntos?.length === 5) {
     const completa = enCurso.respuestas.every((r, i) => respuestaMensajeValida(r, enCurso.puntos[i]));
     if (completa && enCurso.respuestas[4].tipo === 'ausente') {
-      return { ...partidaMensajeNueva(), respuestas: enCurso.respuestas.map((r) => ({ ...r })), puntos: [...enCurso.puntos], indice: 4, fase: 'revelacion', motivo: 'oculta' };
+      const pistaUsada = pistaGuardadaValida(enCurso.pista, enCurso.respuestas, enCurso.puntos) ? (enCurso.pista ?? null) : null;
+      return { ...partidaMensajeNueva(), respuestas: enCurso.respuestas.map((r) => ({ ...r })), puntos: [...enCurso.puntos], indice: 4, fase: 'revelacion', motivo: 'oculta', pistaUsada };
     }
   }
   const valido = enCursoMensajeValido(enCurso);
   if (valido === null) return null;
   const k = respondidosMensaje(valido.respuestas);
-  const base = { ...partidaMensajeNueva(), respuestas: valido.respuestas, puntos: valido.puntos };
+  const base = { ...partidaMensajeNueva(), respuestas: valido.respuestas, puntos: valido.puntos, pistaUsada: valido.pista };
   if (revelar !== null && revelar === k - 1 && valido.respuestas[revelar]?.tipo === 'ausente') {
     return { ...base, indice: revelar, fase: 'revelacion', motivo: 'oculta' };
   }
@@ -704,9 +819,10 @@ const mismoPunto = (a, b) => a !== null && a.tipo === 'punto' && b.tipo === 'pun
 
 // Eventos MENSAJE_*, VOLVIO y SIGUIENTE (indice < 4) sobre el subobjeto `mensaje`.
 // null = error de datos (texto o ficha que no se descifran, o puntuarMensaje que lanza). Nunca lanza.
-export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, traducciones } = {}) {
+export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, traducciones, pistas, version } = {}) {
   const m = mensaje;
   if (!m || !evento) return m;
+  const v3 = version === 3;
   const i = m.indice;
   const responder = m.fase === 'responder' && m.activo;
   const resolver = (respuesta, puntos, cercano, motivo) => {
@@ -735,8 +851,15 @@ export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, t
         const seleccion = { tipo: 'punto', ...redondearPunto({ lat: evento.lat, lon: evento.lon }) };
         return mismoPunto(m.seleccion, seleccion) ? m : { ...m, seleccion };
       }
+      case 'MENSAJE_PISTA': {
+        // Una por partida; solo en días v3, con el mensaje presentado, antes de confirmar [21.5.1, 21.5.2].
+        if (!responder || !v3 || m.pistaUsada !== null || !Array.isArray(pistas)) return m;
+        const p = desofuscarPistaMensaje(pistas[i], clave, n, i);
+        if (p === null) return null;
+        return { ...m, pistaUsada: i, pista: { indice: i, centro: { lat: p.c[0], lon: p.c[1] }, radioKm: p.r } };
+      }
       case 'MENSAJE_SELLO':
-        if (!responder) return m;
+        if (!responder || v3) return m;
         return { ...m, seleccion: m.seleccion?.tipo === 'sello' ? null : { tipo: 'sello' } };
       case 'MENSAJE_CONFIRMAR': {
         const paises = evento.paises;
@@ -744,7 +867,7 @@ export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, t
         const seleccion = m.seleccion;
         return resolver(
           seleccion,
-          (ficha) => puntuarMensaje({ ficha, respuesta: seleccion, paises }),
+          (ficha) => puntosConPista(puntuarMensaje({ ficha, respuesta: seleccion, paises }), m.pistaUsada === i),
           (ficha) => (ficha.t === 0 && seleccion.tipo === 'punto' ? puntoMasCercanoZonas(seleccion, ficha, paises) : null),
           null
         );
@@ -756,7 +879,7 @@ export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, t
         if (m.fase !== 'revelacion' || i >= 4) return m;
         const texto = desofuscarTextoMensaje(textos?.[i + 1], clave, n, i + 1);
         if (texto === null) return null;
-        return { ...m, indice: i + 1, fase: 'responder', activo: false, seleccion: null, texto, ficha: null, cercano: null, motivo: null, traduccion: null, verTraduccion: false };
+        return { ...m, indice: i + 1, fase: 'responder', activo: false, seleccion: null, texto, ficha: null, cercano: null, motivo: null, traduccion: null, verTraduccion: false, pista: null };
       }
       case 'MENSAJE_TRADUCCION':
         if (m.fase !== 'revelacion' || m.ficha?.t !== 0 || m.traduccion === null || m.traduccion === undefined) return m;

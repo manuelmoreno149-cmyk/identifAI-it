@@ -18,6 +18,7 @@ import {
 } from './caja.js';
 import {
   desofuscarFichaMensaje,
+  desofuscarPistaMensaje,
   desofuscarTextoMensaje,
   enCursoMensajeValido,
   partidaMensajeNueva,
@@ -69,6 +70,11 @@ export function votoDeTecla(reto, tecla, idioma = IDIOMA_POR_DEFECTO) {
   if (!tabla) return null; // la caja no tiene teclas de voto
   const minuscula = tecla.toLowerCase();
   return Object.hasOwn(tabla, minuscula) ? tabla[minuscula] : null;
+}
+
+// Tecla de la pista de Mensaje interceptado: H (hint) en inglés, P (pista) en español [21.5.5, DP-212].
+export function teclaPista(idioma = IDIOMA_POR_DEFECTO) {
+  return idioma === 'es' ? 'p' : 'h';
 }
 
 // Tecla en mayúscula de un voto en el reto y el idioma, o null.
@@ -250,7 +256,7 @@ function conRetoMensaje(estado, cambios) {
 // Datos que transicionMensaje necesita del caso (bloques ofuscados, solo ahí) [18.3.2].
 function datosMensaje(estado) {
   const caso = estado.retos.mensaje.caso;
-  return { clave: caso.clave, n: caso.n, textos: caso.textos, fichas: caso.fichas, traducciones: caso.traducciones };
+  return { clave: caso.clave, n: caso.n, textos: caso.textos, fichas: caso.fichas, traducciones: caso.traducciones, pistas: caso.pistas ?? null, version: caso.version };
 }
 
 const aErrorCalendario = (estado) => ({ ...estado, ...LIMPIO, pantalla: 'error', error: 'calendario' });
@@ -415,7 +421,14 @@ export function transicion(estado, evento) {
       if (mensaje.fase === 'responder') {
         mensaje.texto = desofuscarTextoMensaje(datos.textos?.[mensaje.indice], datos.clave, datos.n, mensaje.indice);
         if (mensaje.texto === null) return aErrorCalendario(estado);
-      } else {
+      }
+      // Pista ya gastada en el mensaje que se vuelve a presentar o revelar: se descifra de nuevo para dibujar el círculo [21.5.1].
+      if (mensaje.pistaUsada !== null && mensaje.pistaUsada === mensaje.indice && datos.version === 3) {
+        const p = desofuscarPistaMensaje(datos.pistas?.[mensaje.indice], datos.clave, datos.n, mensaje.indice);
+        if (p === null) return aErrorCalendario(estado);
+        mensaje.pista = { indice: mensaje.indice, centro: { lat: p.c[0], lon: p.c[1] }, radioKm: p.r };
+      }
+      if (mensaje.fase !== 'responder') {
         mensaje.ficha = desofuscarFichaMensaje(datos.fichas?.[mensaje.indice], datos.clave, datos.n, mensaje.indice);
         if (mensaje.ficha === null) return aErrorCalendario(estado);
         mensaje.traduccion = traduccionDe(mensaje.ficha, datos.traducciones?.[mensaje.indice], datos.clave, datos.n, mensaje.indice);
@@ -428,6 +441,7 @@ export function transicion(estado, evento) {
     case 'MENSAJE_PINTADO':
     case 'MENSAJE_PUNTO':
     case 'MENSAJE_SELLO':
+    case 'MENSAJE_PISTA':
     case 'MENSAJE_TRADUCCION':
     case 'MENSAJE_CONFIRMAR': {
       if (pantalla !== 'mensaje' || estado.reto !== 'mensaje' || !estado.mensaje || !estado.retos.mensaje.caso) return estado;
@@ -495,7 +509,7 @@ export function transicion(estado, evento) {
         if (estado.reto !== 'mensaje' || !m || m.fase !== 'revelacion' || !estado.retos.mensaje.caso) return estado;
         if (m.indice === 4) {
           // La partida ya está terminada en el almacén desde la 5.ª respuesta; quedan respuestas y puntos.
-          const final = { ...m, texto: null, ficha: null, cercano: null, seleccion: null, activo: false, motivo: null, traduccion: null, verTraduccion: false };
+          const final = { ...m, texto: null, ficha: null, cercano: null, seleccion: null, activo: false, motivo: null, traduccion: null, verTraduccion: false, pista: null };
           return { ...estado, ...LIMPIO, mensaje: final, pantalla: 'resultado', retos: conRetoMensaje(estado, { jugado: true, enCurso: null }) };
         }
         const mensaje = transicionMensaje(m, evento, datosMensaje(estado));
@@ -542,7 +556,7 @@ export function transicion(estado, evento) {
         // Con menos de 5 respuestas la partida sigue en curso; con las 5 (revelación del 5.º) cuenta como jugada [18.3.3].
         retos =
           respondidosMensaje(m.respuestas) < 5
-            ? conRetoMensaje(estado, { enCurso: { respuestas: [...m.respuestas], puntos: [...m.puntos] } })
+            ? conRetoMensaje(estado, { enCurso: { respuestas: [...m.respuestas], puntos: [...m.puntos], pista: m.pistaUsada ?? null } })
             : conRetoMensaje(estado, { jugado: true, enCurso: null });
       } else if (pantalla !== 'instrucciones' && pantalla !== 'resultado' && pantalla !== 'ya-jugado') {
         return estado;

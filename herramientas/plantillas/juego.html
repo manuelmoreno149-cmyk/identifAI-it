@@ -329,7 +329,7 @@
           <div id="instrucciones-ejemplo-mensaje" aria-hidden="true">
             <span class="ejemplo-papel"></span>
             <span class="ejemplo-chincheta"></span>
-            <span class="ejemplo-sello" data-texto="mensaje.sello_titulo">[[mensaje.sello_titulo]]</span>
+            <span class="ejemplo-pista"></span>
           </div>
         </div>
         <button type="button" class="boton boton-primario" data-accion="empezar">
@@ -536,12 +536,30 @@
   </section>
 
   <!-- Mensaje interceptado (18.6.3, R24): la ficha de papel y el mapa; la revelacion va en la misma pantalla -->
-  <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" data-traduccion="no" data-compacta="0" data-desborde="no" hidden>
+  <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" data-traduccion="no" data-compacta="0" data-desborde="no" data-dia="heredado" data-pista-visible="no" hidden>
     <header class="mensaje-cabecera">
       <button type="button" class="boton-volver" data-accion="volver-portada"><span class="boton-volver-flecha" aria-hidden="true">←</span><span class="boton-texto" data-texto="mensaje.volver">[[mensaje.volver]]</span></button>
       <h2 id="mensaje-titulo"><span id="mensaje-titulo-reto" data-texto="portada.reto_mensaje">[[portada.reto_mensaje]]</span> · <span id="mensaje-titulo-caso"></span></h2>
-      <p id="mensaje-chip"></p>
+      <p id="mensaje-chip"><span id="mensaje-chip-mensaje"></span><span id="mensaje-chip-puntos"></span></p>
     </header>
+    <!-- Barra de puntos hacia 5.000 (21.8): main.js crea los span.barra-tramo y pone --inicio y --ancho con style.setProperty -->
+    <div id="mensaje-barra" data-pleno="no" aria-hidden="true">
+      <div class="barra-pista">
+        <span class="barra-marca" data-umbral="1500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_1">[[mensaje.nivel_1]]</span></span>
+        <span class="barra-marca" data-umbral="2500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_2">[[mensaje.nivel_2]]</span></span>
+        <span class="barra-marca" data-umbral="3500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_3">[[mensaje.nivel_3]]</span></span>
+        <span class="barra-marca" data-umbral="4500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_4">[[mensaje.nivel_4]]</span></span>
+        <span class="barra-destello"></span>
+      </div>
+      <p id="mensaje-barra-sello"></p>
+    </div>
+    <ol id="mensaje-barra-lista" class="solo-lectores" data-texto-aria="mensaje.tira">
+      <li></li>
+      <li></li>
+      <li></li>
+      <li></li>
+      <li></li>
+    </ol>
     <div id="mensaje-cuerpo">
       <div id="mensaje-zona-ficha">
         <p id="mensaje-etiqueta" class="solo-lectores" tabindex="-1" data-foco></p>
@@ -563,7 +581,7 @@
           </div>
           <p id="mensaje-cargando" data-texto="mensaje.descifrando" hidden>[[mensaje.descifrando]]</p>
           <button type="button" id="mensaje-traduccion-boton" class="mensaje-traduccion-boton" data-accion="mensaje-traduccion" aria-expanded="false" aria-controls="mensaje-traduccion" hidden><span class="boton-texto" id="mensaje-traduccion-boton-texto"></span></button>
-          <p class="mensaje-ficha-sello" aria-hidden="true" data-texto="mensaje.sello_titulo">[[mensaje.sello_titulo]]</p>
+          <p class="mensaje-ficha-sello" id="mensaje-ficha-sello-texto" aria-hidden="true"></p>
         </article>
         <p id="mensaje-consigna" data-texto="mensaje.consigna">[[mensaje.consigna]]</p>
         <div id="mensaje-revelacion" role="status" aria-live="polite" hidden>
@@ -573,6 +591,7 @@
           <p id="mensaje-revelacion-zona"></p>
           <p id="mensaje-revelacion-nota"></p>
           <p id="mensaje-revelacion-puntos"><span id="mensaje-puntos"></span> <span id="mensaje-puntos-etiqueta" data-texto="mensaje.puntos_etiqueta">[[mensaje.puntos_etiqueta]]</span></p>
+          <p id="mensaje-pista-nota" hidden></p>
           <p id="mensaje-cuenta"></p>
           <p id="mensaje-distancia"></p>
           <p id="mensaje-credito"></p>
@@ -588,18 +607,17 @@
           </div>
         </div>
         <p id="mensaje-ayuda"><span class="largo" data-texto="mensaje.ayuda">[[mensaje.ayuda]]</span><span class="corto" data-texto="mensaje.ayuda_corta">[[mensaje.ayuda_corta]]</span></p>
-        <ol id="mensaje-tira" data-texto-aria="mensaje.tira">
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">1</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">2</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">3</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">4</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">5</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-        </ol>
       </div>
       <div id="mensaje-acciones">
+        <!-- Pista (21.5.3): oculta de serie; main.js la muestra en los dias v3 y pone data-pista, el estado y aria-keyshortcuts -->
+        <button type="button" id="mensaje-pista" class="mensaje-pista" data-accion="mensaje-pista" data-pista="disponible" aria-describedby="mensaje-pista-estado" hidden>
+          <span class="mensaje-pista-icono" aria-hidden="true"></span>
+          <span class="mensaje-pista-titulo" data-texto="mensaje.pista_boton">[[mensaje.pista_boton]]</span>
+          <span class="mensaje-pista-estado" id="mensaje-pista-estado"></span>
+        </button>
         <button type="button" id="mensaje-sello" class="mensaje-sello" data-accion="mensaje-sello" aria-pressed="false" aria-keyshortcuts="F">
-          <span class="mensaje-sello-titulo" data-texto="mensaje.sello_titulo">[[mensaje.sello_titulo]]</span>
-          <span class="mensaje-sello-desc" data-texto="mensaje.sello_desc">[[mensaje.sello_desc]]</span>
+          <span class="mensaje-sello-titulo" id="mensaje-sello-titulo"></span>
+          <span class="mensaje-sello-desc" id="mensaje-sello-desc"></span>
         </button>
         <button type="button" class="boton boton-primario" data-accion="mensaje-confirmar" aria-keyshortcuts="Enter" disabled><span class="boton-texto" data-texto="mensaje.confirmar">[[mensaje.confirmar]]</span></button>
         <button type="button" class="boton boton-primario" data-accion="siguiente" aria-keyshortcuts="Enter" hidden><span class="boton-texto" id="mensaje-siguiente-texto"></span></button>
@@ -636,6 +654,7 @@
     </div>
     <!-- Pie: rachas y cuenta atras a la izquierda, botones a la derecha -->
     <footer id="resultado-pie">
+      <p id="resultado-posicion" hidden></p>
       <div id="resultado-rachas">
         <p id="resultado-archivo" data-texto="resultado.nota_archivo" hidden>[[resultado.nota_archivo]]</p>
         <p class="cifra"><span class="cifra-etiqueta" data-texto="resultado.etiqueta_racha">[[resultado.etiqueta_racha]]</span><span class="cifra-valor" id="resultado-racha"></span></p>
@@ -667,6 +686,7 @@
       <p id="ya-jugado-cuadros" role="img"></p>
       <p id="ya-jugado-codigo" hidden></p>
       <p id="ya-jugado-archivo" data-texto="resultado.nota_archivo" hidden>[[resultado.nota_archivo]]</p>
+      <p id="ya-jugado-posicion" hidden></p>
       <p id="ya-jugado-racha"></p>
       <p id="ya-jugado-cuenta-atras" aria-live="off"></p>
     </div>
@@ -728,6 +748,7 @@
       <p id="ficha-mensaje-nota"></p>
       <p id="ficha-mensaje-respuesta"></p>
       <p id="ficha-mensaje-puntos"></p>
+      <p id="ficha-mensaje-pista"></p>
       <p id="ficha-mensaje-credito"></p>
     </div>
     <button type="button" id="ficha-cerrar" class="boton" data-accion="cerrar-ficha">
