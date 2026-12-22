@@ -8,7 +8,7 @@ export const TEXTOS = {
   en: {
     portada: {
       titulo: 'identifAI-it',
-      lema: 'A daily game to spot AI-generated images and fake facts',
+      lema: 'Daily games to spot AI images, fake news and more',
       idioma: 'Language',
       abrir: 'Open file',
       abrir_corto: 'Open',
@@ -44,12 +44,25 @@ export const TEXTOS = {
       tarjeta_caja: 'Safe No. {n}',
       tarjeta_caja_proxima: 'Safe No. 1 · {fecha}',
       caja_proxima_aria: 'Opens at midnight, Spanish time.',
-      casos_tarjeta: 'Past cases',
+      casos_tarjeta: 'Archive',
       casos_tarjeta_aria: 'Past cases: {reto}',
       tarjeta_mensaje: 'Message No. {n}',
       tarjeta_mensaje_proxima: 'Message No. 1 · {fecha}',
       estado_mensaje_jugado: 'Filed · {total} pts',
-      estado_mensaje_en_curso: 'In progress · {k}/5'
+      estado_mensaje_en_curso: 'In progress · {k}/5',
+      // Portada con scroll (20.11, D-408): botón principal, cuenta atrás y estados.
+      boton_imagenes: 'Start analyzing',
+      boton_afirmaciones: 'Start verifying',
+      boton_caja: 'Start cracking',
+      boton_mensaje: 'Start tracing',
+      boton_resultado: 'See result · {resultado}',
+      resultado_caja_abierta: '{usados}/{max}',
+      resultado_caja_bloqueada: 'Locked',
+      resultado_mensaje: '{total} pts',
+      boton_continuar: 'Continue · {k}/{max}',
+      boton_otra_pestana: 'In another tab',
+      nuevos_casos: 'New cases in {tiempo}',
+      nuevos_casos_sin_hora: 'New cases every day at midnight, Spanish time (CET)'
     },
 
     casos: {
@@ -633,7 +646,7 @@ export const TEXTOS = {
   es: {
     portada: {
       titulo: 'identifAI-it',
-      lema: 'Juego diario para identificar imágenes hechas con IA y detectar bulos',
+      lema: 'Juegos diarios para detectar imágenes de IA, bulos y mucho más',
       idioma: 'Idioma',
       abrir: 'Abrir expediente',
       abrir_corto: 'Abrir',
@@ -669,12 +682,25 @@ export const TEXTOS = {
       tarjeta_caja: 'Caja n.º {n}',
       tarjeta_caja_proxima: 'Caja n.º 1 · {fecha}',
       caja_proxima_aria: 'Se activa a medianoche, hora de España.',
-      casos_tarjeta: 'Casos anteriores',
+      casos_tarjeta: 'Archivo',
       casos_tarjeta_aria: 'Casos anteriores de {reto}',
       tarjeta_mensaje: 'Mensaje n.º {n}',
       tarjeta_mensaje_proxima: 'Mensaje n.º 1 · {fecha}',
       estado_mensaje_jugado: 'Archivado · {total} pts',
-      estado_mensaje_en_curso: 'En curso · {k}/5'
+      estado_mensaje_en_curso: 'En curso · {k}/5',
+      // Portada con scroll (20.11, D-408): botón principal, cuenta atrás y estados.
+      boton_imagenes: 'Empezar a analizar',
+      boton_afirmaciones: 'Empezar a verificar',
+      boton_caja: 'Empezar a descifrar',
+      boton_mensaje: 'Empezar a rastrear',
+      boton_resultado: 'Ver resultado · {resultado}',
+      resultado_caja_abierta: '{usados}/{max}',
+      resultado_caja_bloqueada: 'Bloqueada',
+      resultado_mensaje: '{total} pts',
+      boton_continuar: 'Continuar · {k}/{max}',
+      boton_otra_pestana: 'En otra pestaña',
+      nuevos_casos: 'Nuevos casos en {tiempo}',
+      nuevos_casos_sin_hora: 'Casos nuevos cada día a medianoche, hora de España'
     },
 
     casos: {
