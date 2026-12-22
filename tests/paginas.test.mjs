@@ -288,9 +288,11 @@ test('351 solo se archivan los días terminados en hora de España; nada de los 
   const dias2 = [...mapa.keys()].filter((r) => /case-\d+\/index|caso-\d+\/index/.test(r));
   assert.deepEqual(dias2.sort(), ['en/archive/case-1/index.html', 'en/archive/case-2/index.html', 'es/archivo/caso-1/index.html', 'es/archivo/caso-2/index.html']);
   const texto = todo(mapa);
+  // Los trazos de las ilustraciones SVG de la portada (20.3.3) llevan secuencias como "-3-": no son datos de ningún día.
+  const sinSvg = texto.replace(/<svg[\s\S]*?<\/svg>/g, '');
   for (let n = 3; n <= 7; n++) {
     for (const prohibido of [TEMAS[n - 1][0], TEMAS[n - 1][1], `-${n}-`, ...diaImagenes(n).pruebas]) {
-      assert.ok(!texto.includes(prohibido), `aparece "${prohibido}" del día ${n}`);
+      assert.ok(!sinSvg.includes(prohibido), `aparece "${prohibido}" del día ${n}`);
     }
   }
   assert.ok(texto.includes('SECRETOPROMPT-en-2-0') && texto.includes('SECRETOCLAIM-es-1-1'));

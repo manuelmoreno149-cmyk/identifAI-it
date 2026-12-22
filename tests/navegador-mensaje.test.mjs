@@ -156,7 +156,12 @@ const MOTORES = () => [['chromium', chromium], ['webkit', webkit]].filter(([m, n
 const IDIOMAS = ['en', 'es'];
 
 // ---- Ayudas ----
-async function pagina(nav, { ancho = 1280, alto = 720, idioma = 'en', fecha = FECHA, query = '', host = '127.0.0.1', ruta = null, tactil = false, contexto = null, esperar = '#pantalla-portada:not([hidden])' } = {}) {
+// La portada va en el HTML sin hidden (20.3.8): está lista cuando main.js ya ha pintado la cuenta atrás con la hora.
+async function portadaLista(page) {
+  await page.waitForFunction(() => /\d\d:\d\d:\d\d/.test(document.getElementById('portada-cuenta-atras')?.textContent ?? ''));
+}
+
+async function pagina(nav, { ancho = 1280, alto = 720, idioma = 'en', fecha = FECHA, query = '', host = '127.0.0.1', ruta = null, tactil = false, contexto = null, esperar = null } = {}) {
   const ctx =
     contexto ??
     (await nav.newContext({ viewport: { width: ancho, height: alto }, hasTouch: tactil, acceptDownloads: true, locale: idioma === 'es' ? 'es-ES' : 'en-US' }));
@@ -179,7 +184,8 @@ async function pagina(nav, { ancho = 1280, alto = 720, idioma = 'en', fecha = FE
   });
   const direccion = ruta ?? `/${idioma}/?probar=mensaje&fecha=${fecha}${query}`;
   await page.goto(`http://${host}:${puerto}${direccion}`);
-  await page.waitForSelector(esperar);
+  if (esperar === null) await portadaLista(page);
+  else await page.waitForSelector(esperar);
   page.ctx = ctx;
   return page;
 }
@@ -301,7 +307,8 @@ async function chinchetaLibreDeZoom(page, contexto) {
 }
 
 function sinDesbordes(m, contexto) {
-  assert.ok(m.sh <= m.ih, `${contexto}: scroll vertical ${m.sh} > ${m.ih}`);
+  // La portada sí desliza (20.1); las demás pantallas no.
+  if (!/ portada$/.test(contexto)) assert.ok(m.sh <= m.ih, `${contexto}: scroll vertical ${m.sh} > ${m.ih}`);
   assert.ok(m.sw <= m.iw, `${contexto}: scroll horizontal ${m.sw} > ${m.iw}`);
   for (const b of m.botones.filter(Boolean)) {
     assert.ok(b.arriba >= -0.5 && b.abajo <= m.ih + 0.5 && b.izq >= -0.5 && b.der <= m.iw + 0.5, `${contexto}: botón ${b.a} cortado (${JSON.stringify(b)})`);
@@ -601,15 +608,15 @@ test('recargar y reanudar: dentro de 3 s sigue en el mismo mensaje; pasado ese t
     await listo(page); // mensaje 3 presentado
     // a) recarga y entra enseguida: el mismo mensaje
     await page.reload();
-    await page.waitForSelector('#pantalla-portada:not([hidden])');
-    assert.equal(await page.textContent('#reto-mensaje-estado'), t('en').portada.estado_mensaje_en_curso.replace('{k}', '3'));
+    await portadaLista(page);
+    assert.equal(await page.textContent('#reto-mensaje-estado'), t('en').portada.boton_continuar.replace('{k}', '3').replace('{max}', '5'));
     await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
     await listo(page);
     assert.equal(await page.textContent('#mensaje-etiqueta'), g.etiqueta_texto.replace('{i}', '3'), `${motor}: dentro de 3 s se reanuda el mismo`);
     assert.match(await page.textContent('#mensaje-chip'), /2,000 pts|2\.000 pts/);
     // b) recarga y espera: el mensaje 3 queda a 0 y se ve su revelación
     await page.reload();
-    await page.waitForSelector('#pantalla-portada:not([hidden])');
+    await portadaLista(page);
     await page.waitForTimeout(3500);
     await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
     await esperarRevelacion(page);
@@ -626,7 +633,7 @@ test('recargar y reanudar: dentro de 3 s sigue en el mismo mensaje; pasado ese t
     await listo(page); // 5.º presentado
     // c) la 5.ª por ausencia al reanudar: revelación con 0 y partida terminada
     await page.reload();
-    await page.waitForSelector('#pantalla-portada:not([hidden])');
+    await portadaLista(page);
     await page.waitForTimeout(3500);
     await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
     await esperarRevelacion(page);
@@ -640,7 +647,7 @@ test('recargar y reanudar: dentro de 3 s sigue en el mismo mensaje; pasado ese t
     await page.waitForSelector('#pantalla-resultado:not([hidden])');
     // d) Con la partida terminada, la tarjeta lleva al ya jugado
     await page.reload();
-    await page.waitForSelector('#pantalla-portada:not([hidden])');
+    await portadaLista(page);
     await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
     await page.waitForSelector('#pantalla-ya-jugado:not([hidden])');
     assert.ok((await page.textContent('#ya-jugado-cuadros')).trim().length > 0);
@@ -801,7 +808,7 @@ async function jugarConCapturas(page, motor, ancho, alto, idioma) {
   assert.ok(dialogo.sh <= dialogo.ih, `${etiqueta} ficha: la página no desliza`);
   await page.keyboard.press('Escape');
   await page.reload();
-  await page.waitForSelector('#pantalla-portada:not([hidden])');
+  await portadaLista(page);
   await foto(page, 'portada-jugada', ctx);
   await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
   await page.waitForSelector('#pantalla-ya-jugado:not([hidden])');
@@ -1167,7 +1174,7 @@ test('553 medianoche: la partida del 22 a medias, al cargar el 23 (page.clock 23
       p2.errores = [];
       p2.on('pageerror', (e) => p2.errores.push(e.message));
       await p2.goto(`http://127.0.0.1:${puerto}/en/?probar=mensaje&fecha=2026-12-23`);
-      await p2.waitForSelector('#pantalla-portada:not([hidden])');
+      await portadaLista(p2);
       await p2.clock.runFor(3000);
       await p2.waitForTimeout(300);
       const despues = await p2.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.prueba.mensaje.v1')).partidas['2026-12-22']);
@@ -1401,7 +1408,7 @@ test('574 a 578 y 582: traducción del lote (real, inventado, ausente), sin fuga
         // Recargar en la revelación: lleva al mensaje siguiente sin traducción a la vista.
         await page.click('#mensaje-traduccion-boton');
         await page.reload();
-        await page.waitForSelector('#pantalla-portada:not([hidden])');
+        await portadaLista(page);
         await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
         await listo(page);
         v = await verFicha(page);
