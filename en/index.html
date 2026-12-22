@@ -256,7 +256,7 @@
 <p>Crack a code of different digits using the clues from each attempt: how many are in the right place, how many are in the code but somewhere else, and how many aren't in it at all. Three modes: Easy (4 digits, 12 attempts), Normal (4 digits, 8 attempts) and Extreme (5 digits, 6 attempts).</p>
 <p><a href="how-to-play/#como-jugar-caja">How to play The Safe →</a></p>
 <h3 data-reto-texto="mensaje"><a href="how-to-play/#como-jugar-mensaje">Intercepted message</a></h3>
-<p>Five messages in languages from all over the world, or made up. Pin the map where each one comes from, or stamp it as a forgery. The closer you get, the more points, up to 5,000 a day. Afterward, if there is one, you can read its translation.</p>
+<p>Five messages in languages from all over the world. Pin the map where each one comes from: the closer you get, the more points, up to 5,000 a day. If you get stuck, you have one hint a day. Afterward, if there is one, you can read its translation.</p>
 <p><a href="how-to-play/#como-jugar-mensaje">How to play Intercepted message →</a></p>
 <h3>How it works</h3>
 <ul>
@@ -294,7 +294,7 @@
 <p>Descifra un código de cifras distintas con las pistas de cada intento: cuántas están en su sitio, cuántas en otro sitio y cuántas no están. Tres modos: Fácil (4 cifras, 12 intentos), Normal (4 cifras, 8 intentos) y Extremo (5 cifras, 6 intentos).</p>
 <p><a href="como-jugar/#como-jugar-caja">Cómo se juega a La caja fuerte →</a></p>
 <h3 data-reto-texto="mensaje"><a href="como-jugar/#como-jugar-mensaje">Mensaje interceptado</a></h3>
-<p>Cinco mensajes en idiomas de todo el mundo… o inventados. Señala en el mapa de dónde viene cada uno o márcalo como falsificación: cuanto más cerca, más puntos, hasta 5.000 al día. Después, si la hay, puedes leer su traducción.</p>
+<p>Cinco mensajes en idiomas de todo el mundo. Señala en el mapa de dónde viene cada uno: cuanto más cerca, más puntos, hasta 5.000 al día. Si te atascas, tienes una pista al día. Después, si la hay, puedes leer su traducción.</p>
 <p><a href="como-jugar/#como-jugar-mensaje">Cómo se juega a Mensaje interceptado →</a></p>
 <h3>Cómo funciona</h3>
 <ul>
@@ -431,7 +431,7 @@
           <div id="instrucciones-ejemplo-mensaje" aria-hidden="true">
             <span class="ejemplo-papel"></span>
             <span class="ejemplo-chincheta"></span>
-            <span class="ejemplo-sello" data-texto="mensaje.sello_titulo">FORGERY</span>
+            <span class="ejemplo-pista"></span>
           </div>
         </div>
         <button type="button" class="boton boton-primario" data-accion="empezar">
@@ -638,12 +638,30 @@
   </section>
 
   <!-- Mensaje interceptado (18.6.3, R24): la ficha de papel y el mapa; la revelacion va en la misma pantalla -->
-  <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" data-traduccion="no" data-compacta="0" data-desborde="no" hidden>
+  <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" data-traduccion="no" data-compacta="0" data-desborde="no" data-dia="heredado" data-pista-visible="no" hidden>
     <header class="mensaje-cabecera">
       <button type="button" class="boton-volver" data-accion="volver-portada"><span class="boton-volver-flecha" aria-hidden="true">←</span><span class="boton-texto" data-texto="mensaje.volver">All case files</span></button>
       <h2 id="mensaje-titulo"><span id="mensaje-titulo-reto" data-texto="portada.reto_mensaje">Intercepted message</span> · <span id="mensaje-titulo-caso"></span></h2>
-      <p id="mensaje-chip"></p>
+      <p id="mensaje-chip"><span id="mensaje-chip-mensaje"></span><span id="mensaje-chip-puntos"></span></p>
     </header>
+    <!-- Barra de puntos hacia 5.000 (21.8): main.js crea los span.barra-tramo y pone --inicio y --ancho con style.setProperty -->
+    <div id="mensaje-barra" data-pleno="no" aria-hidden="true">
+      <div class="barra-pista">
+        <span class="barra-marca" data-umbral="1500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_1">Lost</span></span>
+        <span class="barra-marca" data-umbral="2500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_2">Meh</span></span>
+        <span class="barra-marca" data-umbral="3500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_3">Not bad</span></span>
+        <span class="barra-marca" data-umbral="4500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_4">Expert</span></span>
+        <span class="barra-destello"></span>
+      </div>
+      <p id="mensaje-barra-sello"></p>
+    </div>
+    <ol id="mensaje-barra-lista" class="solo-lectores" data-texto-aria="mensaje.tira" aria-label="Points toward 5,000">
+      <li></li>
+      <li></li>
+      <li></li>
+      <li></li>
+      <li></li>
+    </ol>
     <div id="mensaje-cuerpo">
       <div id="mensaje-zona-ficha">
         <p id="mensaje-etiqueta" class="solo-lectores" tabindex="-1" data-foco></p>
@@ -667,7 +685,7 @@
           <button type="button" id="mensaje-traduccion-boton" class="mensaje-traduccion-boton" data-accion="mensaje-traduccion" aria-expanded="false" aria-controls="mensaje-traduccion" hidden><span class="boton-texto" id="mensaje-traduccion-boton-texto"></span></button>
           <p class="mensaje-ficha-sello" aria-hidden="true" data-texto="mensaje.sello_titulo">FORGERY</p>
         </article>
-        <p id="mensaje-consigna" data-texto="mensaje.consigna">REAL LANGUAGE? POINT TO WHERE IT COMES FROM ON THE MAP. MADE UP? MARK THE STAMP.</p>
+        <p id="mensaje-consigna" data-texto="mensaje.consigna">WHERE DOES THIS MESSAGE COME FROM? POINT TO IT ON THE MAP.</p>
         <div id="mensaje-revelacion" role="status" aria-live="polite" hidden>
           <p id="mensaje-revelacion-banda"></p>
           <p id="mensaje-revelacion-sello"></p>
@@ -675,13 +693,14 @@
           <p id="mensaje-revelacion-zona"></p>
           <p id="mensaje-revelacion-nota"></p>
           <p id="mensaje-revelacion-puntos"><span id="mensaje-puntos"></span> <span id="mensaje-puntos-etiqueta" data-texto="mensaje.puntos_etiqueta">points</span></p>
+          <p id="mensaje-pista-nota" hidden></p>
           <p id="mensaje-cuenta"></p>
           <p id="mensaje-distancia"></p>
           <p id="mensaje-credito"></p>
         </div>
       </div>
       <div id="mensaje-zona-mapa">
-        <div id="mensaje-mapa" tabindex="0" role="application" data-texto-aria="mensaje.mapa_etiqueta" aria-label="World map. Arrows: move the pin; + and −: zoom; F: stamp; Enter: confirm." aria-describedby="mensaje-ayuda">
+        <div id="mensaje-mapa" tabindex="0" role="application" data-texto-aria="mensaje.mapa_etiqueta" aria-label="World map. Arrows: move the pin; + and −: zoom; H: hint; Enter: confirm." aria-describedby="mensaje-ayuda">
           <canvas id="mensaje-lienzo" aria-hidden="true"></canvas>
           <span id="mensaje-chincheta" aria-hidden="true" hidden></span>
           <div id="mensaje-zoom" role="group" data-texto-aria="mensaje.zoom" aria-label="Zoom">
@@ -690,15 +709,14 @@
           </div>
         </div>
         <p id="mensaje-ayuda"><span class="largo" data-texto="mensaje.ayuda">Tap the map to drop the pin. Pinch or use + / − to zoom. Move the pin before confirming.</span><span class="corto" data-texto="mensaje.ayuda_corta">Tap to drop the pin. Pinch to zoom.</span></p>
-        <ol id="mensaje-tira" data-texto-aria="mensaje.tira" aria-label="Points per message">
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">1</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">2</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">3</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">4</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-          <li data-estado="pendiente"><span class="mensaje-tira-numero">5</span><span class="mensaje-tira-puntos">—</span><span class="solo-lectores"></span></li>
-        </ol>
       </div>
       <div id="mensaje-acciones">
+        <!-- Pista (21.5.3): oculta de serie; main.js la muestra en los dias v3 y pone data-pista, el estado y aria-keyshortcuts -->
+        <button type="button" id="mensaje-pista" class="mensaje-pista" data-accion="mensaje-pista" data-pista="disponible" aria-describedby="mensaje-pista-estado" hidden>
+          <span class="mensaje-pista-icono" aria-hidden="true"></span>
+          <span class="mensaje-pista-titulo" data-texto="mensaje.pista_boton">Get a hint (−50%)</span>
+          <span class="mensaje-pista-estado" id="mensaje-pista-estado"></span>
+        </button>
         <button type="button" id="mensaje-sello" class="mensaje-sello" data-accion="mensaje-sello" aria-pressed="false" aria-keyshortcuts="F">
           <span class="mensaje-sello-titulo" data-texto="mensaje.sello_titulo">FORGERY</span>
           <span class="mensaje-sello-desc" data-texto="mensaje.sello_desc">made-up language</span>
@@ -738,6 +756,7 @@
     </div>
     <!-- Pie: rachas y cuenta atras a la izquierda, botones a la derecha -->
     <footer id="resultado-pie">
+      <p id="resultado-posicion" aria-live="polite" hidden></p>
       <div id="resultado-rachas">
         <p id="resultado-archivo" data-texto="resultado.nota_archivo" hidden>Archive cases don&#39;t count toward your streak.</p>
         <p class="cifra"><span class="cifra-etiqueta" data-texto="resultado.etiqueta_racha">Streak</span><span class="cifra-valor" id="resultado-racha"></span></p>
@@ -769,6 +788,7 @@
       <p id="ya-jugado-cuadros" role="img"></p>
       <p id="ya-jugado-codigo" hidden></p>
       <p id="ya-jugado-archivo" data-texto="resultado.nota_archivo" hidden>Archive cases don&#39;t count toward your streak.</p>
+      <p id="ya-jugado-posicion" aria-live="polite" hidden></p>
       <p id="ya-jugado-racha"></p>
       <p id="ya-jugado-cuenta-atras" aria-live="off"></p>
     </div>
@@ -830,6 +850,7 @@
       <p id="ficha-mensaje-nota"></p>
       <p id="ficha-mensaje-respuesta"></p>
       <p id="ficha-mensaje-puntos"></p>
+      <p id="ficha-mensaje-pista"></p>
       <p id="ficha-mensaje-credito"></p>
     </div>
     <button type="button" id="ficha-cerrar" class="boton" data-accion="cerrar-ficha">
