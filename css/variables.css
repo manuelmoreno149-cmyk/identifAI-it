@@ -97,6 +97,24 @@
   --interlineado-mensaje: 1.5;
   --interlineado-mensaje-min: 1.35;
 
+  /* Portada con scroll (3.10, 20.4): un color por juego, su brillo (el mismo al 35 %) y el foco del fondo.
+     Sobre #0b0f17 dan 5,0:1, 5,8:1, 9,9:1 y 6,0:1 */
+  --color-reto-imagenes: #e05a4f;
+  --color-reto-afirmaciones: #4f8fe0;
+  --color-reto-caja: #f2a93b;
+  --color-reto-mensaje: #4fa173;
+  --brillo-reto-imagenes: rgba(224, 90, 79, 0.35);
+  --brillo-reto-afirmaciones: rgba(79, 143, 224, 0.35);
+  --brillo-reto-caja: rgba(242, 169, 59, 0.35);
+  --brillo-reto-mensaje: rgba(79, 161, 115, 0.35);
+  --color-portada-fondo: #0b0f17;
+  --color-portada-foco: #1d2638;
+  --color-portada-tarjeta: #0e1420;
+  --color-portada-nombre: #e9dcc0;
+  --radio-tarjeta: 18px;
+  --alto-tarjeta: clamp(128px, 17dvh, 150px);
+  --ancho-portada: 40rem;
+
   /* Foco */
   --color-foco: #ffd166;
 
