@@ -79,6 +79,7 @@ import {
   mensajesDelReto,
   votoDeTecla,
   teclaDeVoto,
+  teclaPista,
   medirOculta,
   botonTarjeta
 } from './juego.js';
@@ -130,6 +131,7 @@ import {
   registrarSalidaMensaje,
   limpiarSalidaMensaje,
   registrarRespuestaMensaje,
+  registrarPistaMensaje,
   resolverAusenciaMensaje,
   cerrarMensajePasado,
   partidaMensajeDeCaso,
@@ -141,6 +143,12 @@ import {
   totalMensaje,
   fraseMensaje,
   filaMensaje,
+  puntuarMensaje,
+  tramosBarra,
+  marcasCruzadas,
+  nivelBarra,
+  suavizarBarra,
+  MARCAS_BARRA,
   respondidosMensaje,
   paisesPrincipales,
   paisDeCirculo,
@@ -1251,7 +1259,8 @@ function ponerPasos(reto) {
   const lista = $('instrucciones-pasos');
   if (!lista) return;
   const g = t().instrucciones;
-  const pasos = reto === 'caja' ? g.pasos_caja : reto === 'mensaje' ? g.pasos_mensaje : reto === 'afirmaciones' ? g.pasos_afirmaciones : g.pasos_imagenes;
+  const heredado = reto === 'mensaje' && estado.retos.mensaje.caso?.version === 2;
+  const pasos = reto === 'caja' ? g.pasos_caja : reto === 'mensaje' ? (heredado ? g.pasos_mensaje_heredado : g.pasos_mensaje) : reto === 'afirmaciones' ? g.pasos_afirmaciones : g.pasos_imagenes;
   lista.replaceChildren(
     ...pasos.map((paso) => {
       const li = document.createElement('li');
@@ -1410,7 +1419,7 @@ function renderInstrucciones(e) {
     reglasMensaje.hidden = !deMensaje;
     if (deMensaje) {
       $('instrucciones-puntos-mensaje')?.replaceChildren(
-        ...g.puntos_mensaje.map((punto) => {
+        ...(e.retos.mensaje.caso?.version === 2 ? g.puntos_mensaje_heredado : g.puntos_mensaje).map((punto) => {
           const li = document.createElement('li');
           li.textContent = punto;
           return li;
@@ -2069,7 +2078,7 @@ function clavePng(partida) {
     partida.reto === 'caja'
       ? JSON.stringify([partida.final, partida.cierre ?? null, partida.pistas])
       : partida.reto === 'mensaje'
-        ? JSON.stringify(partida.puntos)
+        ? JSON.stringify([partida.puntos, partida.pista ?? null])
         : partida.resultados;
   return [partida.reto, partida.n, estado.idioma, huella].join('|');
 }
@@ -2100,6 +2109,7 @@ function prepararPng() {
           n: partida.n,
           fechaTexto: formatearFecha(partida.fechaISO, estado.idioma),
           puntos: partida.puntos,
+          pista: partida.pista ?? null,
           racha,
           archivo: deArchivo,
           locale: LOCALES[estado.idioma],
@@ -2277,7 +2287,8 @@ async function cargarMensajeCaso(n) {
       if (prueba) console.info(`Prueba de Mensaje interceptado: falta ${prueba.carpeta}data/mensajes/${n}.json; ejecuta npm run mensajes -- --ejemplo.`);
       return null;
     }
-    return { n, fecha: fechaDelDia(lanzamientoMensaje, n), clave: dia.clave, textos: dia.textos, fichas: dia.fichas, traducciones: dia.traducciones };
+    // version y pistas: el modo del día lo decide la versión del archivo, nunca un mensaje (21.1.2). Las pistas siguen ofuscadas.
+    return { n, fecha: fechaDelDia(lanzamientoMensaje, n), clave: dia.clave, version: dia.version, textos: dia.textos, fichas: dia.fichas, traducciones: dia.traducciones, pistas: dia.pistas ?? null };
   } catch (e) {
     console.error(e);
     return null;
@@ -2663,6 +2674,203 @@ function ponerOculto(id, valor) {
   if (el) el.hidden = valor === '';
 }
 
+// ---- Pista «Zona de búsqueda» (21.5) ----
+// Puntos base de una respuesta con punto (determinista): solo para mostrar «Con pista: 932 → 466». null si no hay.
+function puntosBaseDe(ficha, respuesta) {
+  if (ficha?.t !== 0 || respuesta?.tipo !== 'punto' || !(paises instanceof Map)) return null;
+  try {
+    return puntuarMensaje({ ficha, respuesta, paises });
+  } catch {
+    return null;
+  }
+}
+
+// Botón de la pista: oculto en días heredados y en la revelación; con data-pista y el estado según dónde se pidió.
+function pintarBotonPista(e, heredado) {
+  const m = e.mensaje;
+  const g = t().mensaje;
+  const rev = m.fase === 'revelacion';
+  const boton = $('mensaje-pista');
+  boton.hidden = rev || heredado;
+  const uso = m.pistaUsada === null ? 'disponible' : m.pistaUsada === m.indice ? 'en_uso' : 'agotada';
+  boton.dataset.pista = uso;
+  boton.disabled = rev || !m.activo || uso !== 'disponible';
+  boton.setAttribute('aria-keyshortcuts', teclaPista(e.idioma).toUpperCase());
+  poner(
+    'mensaje-pista-estado',
+    uso === 'disponible' ? g.pista_disponible : uso === 'en_uso' ? g.pista_en_uso : e.archivo ? g.pista_agotada_archivo : g.pista_agotada
+  );
+  $('pantalla-mensaje').dataset.pistaVisible = m.pista && !rev ? 'si' : 'no';
+}
+
+// Dibuja el círculo de la pista (el estado solo lo trae si se pidió en este mensaje) y lo describe con texto.
+function mostrarPistaEnMapa(m, { anunciar = true } = {}) {
+  if (!m.pista || !asegurarMapa()) return;
+  const { centro, radioKm } = m.pista;
+  const rev = m.fase === 'revelacion';
+  if (!rev) {
+    // El encuadre del círculo no se anuncia como zoom: lo dice el texto de la pista.
+    encuadreSinAviso = true;
+    clearTimeout(relojEncuadreSinAviso);
+    relojEncuadreSinAviso = setTimeout(() => {
+      encuadreSinAviso = false;
+    }, 1500);
+  }
+  mapa.mostrarPista({ centro, radioKm }, { atenuada: rev, encuadrar: !rev });
+  if (anunciar && !rev) {
+    const g = t().mensaje;
+    anunciarMensaje(
+      rellenar(g.anuncio_pista, {
+        lat: formatearCoordenada(centro.lat, 'lat', estado.idioma, g.puntos_cardinales),
+        lon: formatearCoordenada(centro.lon, 'lon', estado.idioma, g.puntos_cardinales),
+        pais: paises ? nombrePais(paisDeCirculo([centro.lat, centro.lon], paises), estado.idioma) : ''
+      })
+    );
+  }
+}
+
+// ---- Barra de puntos hacia 5.000 (21.8) ----
+const DURACION_BARRA_MS = 900;
+const DURACION_SELLO_NIVEL_MS = 2000;
+let barraAnim = null; // {id, raf, indice}: la animación en curso del tramo y el contador
+let relojSelloNivel = null;
+
+function pararBarra() {
+  if (barraAnim) {
+    cancelAnimationFrame(barraAnim.raf);
+    barraAnim = null;
+  }
+}
+
+function quitarSelloNivel() {
+  clearTimeout(relojSelloNivel);
+  const el = $('mensaje-barra-sello');
+  if (el) el.textContent = '';
+}
+
+// El sello cae con la frase del nivel, se desvanece (CSS) y se quita a los 2 s. Sin movimiento reducido no se muestra.
+function mostrarSelloNivel(k) {
+  if (movimientoReducido()) return;
+  const el = $('mensaje-barra-sello');
+  quitarSelloNivel();
+  void el.offsetWidth; // reinicia la animación de CSS si había otro
+  el.textContent = String(t().tarjeta.frases_mensaje[k]).toLocaleUpperCase(LOCALES[estado.idioma]);
+  relojSelloNivel = setTimeout(quitarSelloNivel, DURACION_SELLO_NIVEL_MS);
+}
+
+function encenderMarcasHasta(total) {
+  for (const marca of $('mensaje-barra').querySelectorAll('.barra-marca')) {
+    marca.dataset.encendida = Number(marca.dataset.umbral) <= total ? 'si' : 'no';
+  }
+}
+
+function anunciarNivel(umbral) {
+  const k = MARCAS_BARRA.indexOf(umbral) + 1;
+  anunciarMensaje(rellenar(t().mensaje.anuncio_nivel, { nivel: t().mensaje[`nivel_${k}`] }));
+}
+
+function ponerPuntosChip(total, idioma) {
+  poner('mensaje-chip-puntos', rellenar(t().mensaje.chip_puntos, { puntos: formatearMiles(total, idioma) }));
+}
+
+// Estado final de la barra, sin animar: tramos, marcas, total y pleno. Se usa al reanudar, recargar y repintar.
+function pintarBarra(e) {
+  const m = e.mensaje;
+  if (barraAnim && barraAnim.indice === m.indice && m.fase === 'revelacion') return; // la anima despuesDeRenderMensaje
+  pararBarra();
+  const barra = $('mensaje-barra');
+  const pista = barra.querySelector('.barra-pista');
+  for (const viejo of pista.querySelectorAll('.barra-tramo')) viejo.remove();
+  for (const tr of tramosBarra(m.puntos, m.pistaUsada)) {
+    if (tr.ancho <= 0) continue;
+    const span = document.createElement('span');
+    span.className = 'barra-tramo';
+    span.dataset.posicion = String(tr.posicion);
+    span.dataset.tramo = tr.tramo;
+    span.dataset.pista = tr.pista ? 'si' : 'no';
+    span.style.setProperty('--inicio', String(tr.inicio));
+    span.style.setProperty('--ancho', String(tr.ancho));
+    pista.insertBefore(span, pista.firstChild);
+  }
+  const total = totalMensaje(m.puntos);
+  encenderMarcasHasta(total);
+  barra.dataset.pleno = total === 5000 ? 'si' : 'no';
+  ponerPuntosChip(total, e.idioma);
+}
+
+// En vivo: el tramo del mensaje recién contestado crece en 900 ms (ease-out cúbico) mientras el total cuenta hacia arriba;
+// al cruzar una marca se enciende, cae el sello y se anuncia; con 5.000 la barra se vuelve dorada con un destello.
+function animarBarra(previo, nuevo) {
+  const m = nuevo.mensaje;
+  const idioma = nuevo.idioma;
+  const antes = totalMensaje(previo.mensaje.puntos);
+  const despues = totalMensaje(m.puntos);
+  pararBarra();
+  pintarBarra(nuevo);
+  if (despues <= antes) return;
+  const cruzadas = marcasCruzadas(antes, despues);
+  if (movimientoReducido()) {
+    for (const u of cruzadas) anunciarNivel(u);
+    return;
+  }
+  const barra = $('mensaje-barra');
+  const span = barra.querySelector(`.barra-tramo[data-posicion="${m.indice + 1}"]`);
+  const ancho = (despues - antes) / 5000;
+  const pleno = despues === 5000;
+  if (!span) return;
+  barra.dataset.pleno = 'no';
+  barra.dataset.destello = 'no';
+  encenderMarcasHasta(antes);
+  span.style.setProperty('--ancho', '0');
+  ponerPuntosChip(antes, idioma);
+  const mia = { id: Symbol('barra'), raf: 0, indice: m.indice };
+  barraAnim = mia;
+  const hechas = new Set();
+  let inicio = null;
+  const paso = (ahora) => {
+    if (barraAnim !== mia) return;
+    inicio ??= ahora;
+    const x = Math.min(1, Math.max(0, (ahora - inicio) / DURACION_BARRA_MS));
+    const f = suavizarBarra(x);
+    const valor = antes + (despues - antes) * f;
+    span.style.setProperty('--ancho', String(ancho * f));
+    ponerPuntosChip(Math.round(valor), idioma);
+    for (const u of cruzadas) {
+      if (hechas.has(u) || valor < u) continue;
+      hechas.add(u);
+      encenderMarcasHasta(u);
+      mostrarSelloNivel(MARCAS_BARRA.indexOf(u) + 1);
+      anunciarNivel(u);
+    }
+    if (x < 1) {
+      mia.raf = requestAnimationFrame(paso);
+      return;
+    }
+    barraAnim = null;
+    span.style.setProperty('--ancho', String(ancho));
+    ponerPuntosChip(despues, idioma);
+    encenderMarcasHasta(despues);
+    if (pleno) {
+      barra.dataset.pleno = 'si';
+      barra.dataset.destello = 'si';
+    }
+  };
+  mia.raf = requestAnimationFrame(paso);
+}
+
+function vaciarBarra() {
+  pararBarra();
+  quitarSelloNivel();
+  const barra = $('mensaje-barra');
+  for (const tr of barra.querySelectorAll('.barra-tramo')) tr.remove();
+  barra.dataset.pleno = 'no';
+  barra.dataset.destello = 'no';
+  encenderMarcasHasta(0);
+  poner('mensaje-chip-mensaje', '');
+  poner('mensaje-chip-puntos', '');
+  for (const li of $('mensaje-barra-lista').children) li.textContent = '';
+}
+
 // ---- Pantalla `mensaje` ----
 function renderMensaje(e) {
   const m = e.mensaje;
@@ -2678,17 +2886,23 @@ function renderMensaje(e) {
   seccion.dataset.cargando = cargando ? 'si' : 'no';
   $('mensaje-cargando').hidden = !cargando;
   poner('mensaje-titulo-caso', rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n }));
-  poner('mensaje-chip', rellenar(g.chip, { i: i + 1, puntos: formatearMiles(totalMensaje(m.puntos), e.idioma) }));
+  // El día lo decide la versión del archivo (21.1.2): igual para los 5 mensajes, nunca el mensaje.
+  const heredado = e.retos.mensaje.caso?.version !== 3;
+  seccion.dataset.dia = heredado ? 'heredado' : 'v3';
+  poner('mensaje-chip-mensaje', rellenar(g.chip_mensaje, { i: i + 1 }));
   poner('mensaje-etiqueta', rellenar(g.etiqueta_texto, { i: i + 1 }));
   poner('mensaje-ficha-titulo', rellenar(g.ficha_titulo, { i: String(i + 1).padStart(2, '0') }));
   $('mensaje-aviso').hidden = !(i === 0 && !rev);
+  poner('mensaje-consigna', heredado ? g.consigna_heredada : g.consigna);
   $('mensaje-consigna').hidden = rev;
   $('mensaje-revelacion').hidden = !rev;
+  $('mensaje-mapa').setAttribute('aria-label', heredado ? g.mapa_etiqueta_heredada : g.mapa_etiqueta);
 
   const sello = $('mensaje-sello');
   sello.setAttribute('aria-pressed', !rev && m.seleccion?.tipo === 'sello' ? 'true' : 'false');
   sello.disabled = rev || !m.activo;
-  sello.hidden = rev;
+  sello.hidden = rev || !heredado;
+  pintarBotonPista(e, heredado);
   const confirmar = seccion.querySelector('[data-accion="mensaje-confirmar"]');
   confirmar.disabled = rev || !m.activo || m.seleccion === null;
   confirmar.hidden = rev;
@@ -2696,19 +2910,18 @@ function renderMensaje(e) {
   siguiente.hidden = !rev;
   poner('mensaje-siguiente-texto', i === 4 ? t().partida.boton_ver_resultado : g.siguiente);
 
-  const casillas = $('mensaje-tira').children;
+  // Texto accesible de la barra: una línea por mensaje (la barra en sí es aria-hidden).
+  const casillas = $('mensaje-barra-lista').children;
   for (let k = 0; k < 5; k++) {
     const hecho = m.puntos[k] !== null && m.puntos[k] !== undefined;
     const estadoCasilla = hecho ? 'hecho' : k === i ? 'actual' : 'pendiente';
-    const li = casillas[k];
-    li.dataset.estado = estadoCasilla;
     const puntos = hecho ? formatearMiles(m.puntos[k], e.idioma) : '—';
-    li.querySelector('.mensaje-tira-puntos').textContent = puntos;
-    li.querySelector('.solo-lectores').textContent =
+    casillas[k].textContent =
       estadoCasilla === 'hecho'
-        ? rellenar(g.tira_hecho, { i: k + 1, puntos })
+        ? rellenar(m.pistaUsada === k ? g.tira_hecho_pista : g.tira_hecho, { i: k + 1, puntos })
         : rellenar(estadoCasilla === 'actual' ? g.tira_actual : g.tira_pendiente, { i: k + 1 });
   }
+  pintarBarra(e);
 
   if (rev) pintarRevelacion(e);
   else {
@@ -2725,7 +2938,10 @@ function pintarRevelacion(e) {
   const ficha = m.ficha;
   if (!ficha) return;
   const puntos = m.puntos[i] ?? 0;
-  const d = textosRevelacion(ficha, m.respuestas[i], puntos, m.motivo, m.cercano, e.idioma);
+  // Con pista, los puntos guardados son los finales; los base se recalculan con la ficha y la respuesta [21.6].
+  const conPista = m.pistaUsada === i;
+  const base = conPista ? puntosBaseDe(ficha, m.respuestas[i]) : null;
+  const d = textosRevelacion(ficha, m.respuestas[i], base ?? puntos, m.motivo, m.cercano, e.idioma);
   $('mensaje-revelacion').dataset.tramo = tramoPuntos(puntos);
   $('pantalla-mensaje').dataset.verdad = ficha.t === 0 ? 'autentica' : 'generada';
   ponerOculto('mensaje-revelacion-banda', d.banda);
@@ -2734,6 +2950,7 @@ function pintarRevelacion(e) {
   ponerOculto('mensaje-revelacion-zona', d.zona);
   ponerOculto('mensaje-revelacion-nota', d.nota);
   poner('mensaje-puntos', formatearMiles(puntos, e.idioma));
+  ponerOculto('mensaje-pista-nota', base === null ? '' : rellenar(t().mensaje.con_pista, { antes: formatearMiles(base, e.idioma), despues: formatearMiles(puntos, e.idioma) }));
   ponerOculto('mensaje-cuenta', d.cuenta);
   ponerOculto('mensaje-distancia', d.distancia);
   pintarCredito($('mensaje-credito'), ficha);
@@ -2771,6 +2988,7 @@ function vaciarRevelacion() {
   $('pantalla-mensaje').removeAttribute('data-verdad');
   for (const id of ['banda', 'sello', 'titulo', 'zona', 'nota']) poner(`mensaje-revelacion-${id}`, '');
   for (const id of ['mensaje-puntos', 'mensaje-cuenta', 'mensaje-distancia']) poner(id, '');
+  ponerOculto('mensaje-pista-nota', '');
   $('mensaje-credito').replaceChildren();
 }
 
@@ -2784,6 +3002,9 @@ function mostrarRevelacionMapa(e) {
   const r = m.respuestas[m.indice];
   const pin = r?.tipo === 'punto' ? { lat: r.lat, lon: r.lon } : null;
   mapa.ponerChincheta(pin);
+  // La pista pedida en este mensaje se queda debajo de las zonas, con la mitad de opacidad [21.5.4].
+  if (m.pista) mostrarPistaEnMapa(m);
+  else mapa.limpiarPista();
   if (ficha.t === 0) {
     const fuera = m.cercano && !m.cercano.dentro;
     encuadreSinAviso = true;
@@ -2837,6 +3058,8 @@ function limpiarMensaje() {
   poner('mensaje-ficha-titulo', '');
   poner('mensaje-anuncio', '');
   vaciarRevelacion();
+  vaciarBarra();
+  seccion.dataset.pistaVisible = 'no';
   quitarCaraMensaje();
   if (mapa) {
     mapa.limpiarRevelacion();
@@ -2861,6 +3084,9 @@ function despuesDeRenderMensaje(previo, nuevo) {
     mapa?.ponerChincheta(null);
     presentarMensaje();
   }
+  // Pista: se dibuja al pedirla (evento) o al volver a presentar el mensaje con la pista ya gastada (recarga) [21.5.1].
+  if (m.fase === 'responder' && m.pista && (cambiaMensaje || !antes?.pista)) mostrarPistaEnMapa(m);
+  if (antes && antes.indice === m.indice && antes.fase === 'responder' && m.fase === 'revelacion') animarBarra(previo, nuevo);
   if (m.fase === 'revelacion' && cambiaMensaje) {
     mostrarRevelacionMapa(nuevo);
     if (!m.texto && (antes === null || antes.indice !== m.indice)) presentarTextoRevelacion();
@@ -2909,6 +3135,10 @@ function antesDeRenderMensaje(previo, nuevo, evento) {
   if (!antes.activo && ahora.activo && ahora.fase === 'responder') {
     aplicarMensaje(nuevo.archivo, (d) => registrarVistaMensaje(d, fecha, ahora.indice, sesionMensaje));
   }
+  // La pista se guarda antes de dibujar el círculo [21.7].
+  if (antes.pistaUsada === null && ahora.pistaUsada === ahora.indice && ahora.fase === 'responder') {
+    aplicarMensaje(nuevo.archivo, (d) => registrarPistaMensaje(d, fecha, ahora.indice, sesionMensaje));
+  }
   if (antes.fase === 'responder' && ahora.fase === 'revelacion') {
     const i = ahora.indice;
     aplicarMensaje(nuevo.archivo, (d) => registrarRespuestaMensaje(d, fecha, { indice: i, respuesta: ahora.respuestas[i], puntos: ahora.puntos[i] }, sesionMensaje));
@@ -2946,7 +3176,7 @@ async function empezarMensaje() {
   if (registro?.estado === 'terminada') {
     if (revelar === 4) {
       // La 5.ª quedó ausente al reanudar: la partida ya está terminada; se ve su revelación con 0 puntos.
-      enCurso = { respuestas: registro.respuestas, puntos: registro.puntos };
+      enCurso = { respuestas: registro.respuestas, puntos: registro.puntos, pista: registro.pista ?? null };
       terminadaMensajeAqui = true;
     } else {
       // Otra pestaña la terminó mientras tanto.
@@ -2974,6 +3204,15 @@ async function empezarMensaje() {
   }
   avisoOcultaDicho = false;
   despachar({ tipo: 'MAPA_LISTO', fecha, enCurso, revelar });
+}
+
+// Pide la pista (botón o tecla): gasta la pista en el estado; el almacén y el círculo los pone el render [21.5.1].
+function pedirPista() {
+  if (estado.pantalla !== 'mensaje') return;
+  const antes = estado.mensaje?.pistaUsada;
+  despachar({ tipo: 'MENSAJE_PISTA' });
+  // El botón queda desactivado: el foco pasa al mapa para que el teclado siga sin perderse.
+  if (antes === null && estado.mensaje?.pistaUsada !== null && document.activeElement === $('mensaje-pista')) ponerFoco($('mensaje-mapa'));
 }
 
 // ---- Teclado del mensaje [18.2.3] ----
@@ -3020,8 +3259,14 @@ function teclaMensaje(e) {
     despachar({ tipo: 'MENSAJE_PUNTO', lat, lon });
     if (estado.mensaje?.seleccion?.tipo === 'punto') mapa.asegurarVisible(estado.mensaje.seleccion);
   } else if (tecla === 'f' || tecla === 'F') {
+    // El sello solo existe en los días heredados (n.º 1 a 3); en los v3 la tecla no hace nada [21.5.5].
+    if (estado.retos.mensaje.caso?.version === 3) return;
     e.preventDefault();
     despachar({ tipo: 'MENSAJE_SELLO' });
+  } else if (tecla.length === 1 && tecla.toLowerCase() === teclaPista(estado.idioma)) {
+    if (estado.retos.mensaje.caso?.version !== 3) return;
+    e.preventDefault();
+    pedirPista();
   } else if (tecla === 'Enter') {
     if (control && !control.matches('[data-accion="mensaje-confirmar"]')) return;
     e.preventDefault();
@@ -3072,9 +3317,15 @@ function crearMiniaturasMensaje(e) {
     boton.setAttribute('aria-haspopup', 'dialog');
     const numero = crearSpan('mini-numero', String(i + 1).padStart(2, '0'), false);
     const pts = crearSpan('mini-puntos', texto, false);
-    const lector = crearSpan('solo-lectores', rellenar(g.tira_hecho, { i: i + 1, puntos: texto }), false);
+    const conPista = e.mensaje.pistaUsada === i;
+    const lector = crearSpan('solo-lectores', rellenar(conPista ? g.tira_hecho_pista : g.tira_hecho, { i: i + 1, puntos: texto }), false);
     boton.append(numero, pts, lector);
     for (const hijo of [numero, pts]) hijo.setAttribute('aria-hidden', 'true');
+    if (conPista) {
+      // Decisión del jugador, no del mensaje: la lupa y el atributo neutro solo dicen que se usó la pista [21.6].
+      boton.dataset.pista = 'si';
+      boton.append(crearSpan('mini-lupa', undefined, true));
+    }
     li.append(boton);
     lista.append(li);
   }
@@ -3176,6 +3427,10 @@ async function abrirFichaMensaje(i, opener) {
         : g.respuesta_ausente;
   $('ficha-mensaje-respuesta').textContent = textoRespuesta;
   $('ficha-mensaje-puntos').textContent = `${formatearMiles(puntos, idioma)} ${g.puntos_etiqueta}`;
+  const base = estado.mensaje.pistaUsada === i ? puntosBaseDe(ficha, respuesta) : null;
+  const notaPista = $('ficha-mensaje-pista');
+  notaPista.textContent = base === null ? '' : rellenar(g.con_pista, { antes: formatearMiles(base, idioma), despues: formatearMiles(puntos, idioma) });
+  notaPista.hidden = base === null;
   botonDeFicha = opener ?? null;
   $('ficha').showModal();
   ponerFoco($('ficha-cerrar'));
@@ -3224,6 +3479,8 @@ function vaciarFichaMensaje() {
     el.textContent = '';
     el.hidden = false;
   }
+  $('ficha-mensaje-pista').textContent = '';
+  $('ficha-mensaje-pista').hidden = true;
   $('ficha-mensaje-credito').replaceChildren();
   testigoMensaje++;
   quitarCaraMensaje();
@@ -3324,6 +3581,10 @@ app.addEventListener('click', (e) => {
   }
   if (accion === 'mensaje-sello') {
     despachar({ tipo: 'MENSAJE_SELLO' });
+    return;
+  }
+  if (accion === 'mensaje-pista') {
+    pedirPista();
     return;
   }
   if (accion === 'mensaje-traduccion') {

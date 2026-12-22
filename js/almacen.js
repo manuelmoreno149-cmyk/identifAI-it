@@ -1,7 +1,7 @@
 // Almacenamiento local con clave versionada. Ninguna función lanza.
 import { sumarDias, idiomaValido, LANZAMIENTOS } from './diario.js';
 import { CAJA_MODOS, MODO_CAJA_POR_DEFECTO, cifrasDistintas, modoCajaValido } from './caja.js';
-import { respuestaMensajeValida, respondidosMensaje } from './mensaje.js';
+import { respuestaMensajeValida, respondidosMensaje, pistaGuardadaValida } from './mensaje.js';
 
 export const CLAVE = 'identifaiit.v3';
 export const VERSION = 3;
@@ -678,7 +678,9 @@ function partidaMensajeLimpia(p) {
   if (p.vista >= 0 && (p.estado !== 'en_curso' || p.vista !== k)) return null;
   if (p.salida !== null && !(Number.isInteger(p.salida) && p.salida >= 0)) return null;
   if (typeof p.sesion !== 'string') return null;
-  return {
+  // `pista` (21.7): opcional; ausente = null. Solo la posición donde se pidió (decisión del jugador, nada de la ficha).
+  if (!pistaGuardadaValida(p.pista, p.respuestas, p.puntos)) return null;
+  const limpia = {
     n: p.n,
     estado: p.estado,
     respuestas: p.respuestas.map((r) => (r ? { ...r } : null)),
@@ -687,6 +689,8 @@ function partidaMensajeLimpia(p) {
     salida: p.salida,
     sesion: p.sesion
   };
+  if (Number.isInteger(p.pista)) limpia.pista = p.pista;
+  return limpia;
 }
 
 function partidasMensajeLimpias(crudas) {
@@ -732,6 +736,7 @@ export function actualizarMensajeArchivo(cambio, enMemoria, local = almacenGloba
 const partidaMensaje = partidaCaja;
 const conPartidaMensaje = conPartidaCaja;
 
+const PUNTOS_CON_PISTA_MAX = 500;
 const editableMensaje = (p, sesion) => Boolean(p) && p.estado === 'en_curso' && p.sesion === sesion;
 
 // Partida en_curso vacía (el intento se gasta aquí); no hace nada si ya existe una para esa fecha.
@@ -754,6 +759,13 @@ export function tomarMensaje(datos, fecha, sesion) {
   const p = partidaMensaje(datos, fecha);
   if (!p || p.estado !== 'en_curso' || typeof sesion !== 'string' || p.sesion === sesion) return datos;
   return conPartidaMensaje(datos, fecha, { ...p, sesion });
+}
+
+// La pista se pide en el mensaje `indice` (el primero sin respuesta): se guarda antes de dibujar el círculo [21.7].
+export function registrarPistaMensaje(datos, fecha, indice, sesion) {
+  const p = partidaMensaje(datos, fecha);
+  if (!editableMensaje(p, sesion) || (p.pista ?? null) !== null || indice !== respondidosMensaje(p.respuestas)) return datos;
+  return conPartidaMensaje(datos, fecha, { ...p, pista: indice });
 }
 
 // El mensaje `indice` (el primero sin respuesta) está presentado.
@@ -793,6 +805,7 @@ export function registrarRespuestaMensaje(datos, fecha, { indice, respuesta, pun
   const p = partidaMensaje(datos, fecha);
   if (!editableMensaje(p, sesion) || indice !== respondidosMensaje(p.respuestas)) return datos;
   if (!respuestaMensajeValida(respuesta, puntos)) return datos;
+  if (p.pista === indice && respuesta.tipo !== 'ausente' && puntos > PUNTOS_CON_PISTA_MAX) return datos;
   return ponerRespuestaMensaje(datos, fecha, p, indice, { ...respuesta }, puntos);
 }
 
@@ -841,8 +854,8 @@ export function partidaMensajeDeCaso(datosDia, datosArchivo, fecha) {
   return null;
 }
 
-// {respuestas, puntos} de una partida en_curso (para reanudarla), o null.
+// {respuestas, puntos, pista} de una partida en_curso (para reanudarla), o null.
 export function resumenPartidaMensaje(partida) {
   if (!partida || partida.estado !== 'en_curso') return null;
-  return { respuestas: partida.respuestas.map((r) => (r ? { ...r } : null)), puntos: [...partida.puntos] };
+  return { respuestas: partida.respuestas.map((r) => (r ? { ...r } : null)), puntos: [...partida.puntos], pista: partida.pista ?? null };
 }

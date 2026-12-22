@@ -457,6 +457,54 @@ export function esPlenoMensaje(puntos) {
   return totalMensaje(puntos) === 5 * PUNTOS_MAX;
 }
 
+// ---------- Pista: puntos finales [21.6] ----------
+
+// Mitad (redondeando hacia abajo) de los puntos base del mensaje en que se pidió la pista [DP-211].
+export function puntosConPista(base, conPista) {
+  if (!esPuntoEntero(base)) throw new TypeError('Los puntos base deben ser un entero de 0 a 1000.');
+  if (typeof conPista !== 'boolean') throw new TypeError('conPista debe ser booleano.');
+  return conPista ? Math.floor(base / 2) : base;
+}
+
+// ---------- Barra de puntos hacia 5.000 [21.8.3] ----------
+
+export const MARCAS_BARRA = Object.freeze([1500, 2500, 3500, 4500]);
+const TOTAL_BARRA = 5 * PUNTOS_MAX;
+
+// Tramos de los mensajes respondidos, en orden: fracciones de 5.000. `pistaUsada` = posición con pista o null.
+export function tramosBarra(puntos, pistaUsada = null) {
+  if (!Array.isArray(puntos) || puntos.length !== 5) throw new TypeError('puntos debe tener 5 posiciones.');
+  if (pistaUsada !== null && pistaUsada !== undefined && !(Number.isInteger(pistaUsada) && pistaUsada >= 0 && pistaUsada <= 4)) {
+    throw new TypeError('pistaUsada debe ser null o 0..4.');
+  }
+  const salida = [];
+  let suma = 0;
+  for (let i = 0; i < 5; i++) {
+    const p = puntos[i];
+    if (p === null || p === undefined) break;
+    if (!esPuntoEntero(p)) throw new TypeError('Los puntos deben ser enteros de 0 a 1000.');
+    salida.push({ posicion: i + 1, inicio: suma / TOTAL_BARRA, ancho: p / TOTAL_BARRA, tramo: tramoPuntos(p), pista: pistaUsada === i });
+    suma += p;
+  }
+  return salida;
+}
+
+// Umbrales de MARCAS_BARRA con antes < umbral <= despues.
+export function marcasCruzadas(antes, despues) {
+  return MARCAS_BARRA.filter((u) => antes < u && u <= despues);
+}
+
+// Cuántas marcas hay a lo sumo en `total` (0..4).
+export function nivelBarra(total) {
+  return MARCAS_BARRA.filter((u) => u <= total).length;
+}
+
+// Ease-out cúbico de la animación de la barra.
+export function suavizarBarra(t) {
+  const x = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
+  return 1 - (1 - x) ** 3;
+}
+
 const EMOJI_TRAMO = { alto: '🟩', medio: '🟨', bajo: '🟥' };
 
 export function filaMensaje(puntos) {
@@ -676,7 +724,9 @@ export function partidaMensajeNueva() {
     cercano: null,
     motivo: null,
     traduccion: null,
-    verTraduccion: false
+    verTraduccion: false,
+    pistaUsada: null, // posición donde se pidió la pista (decisión del jugador); null = disponible [21.5.2]
+    pista: null // {indice, centro, radioKm}: solo con la pista pedida en este mensaje y ya descifrada
   };
 }
 
@@ -696,7 +746,18 @@ export function respuestaMensajeValida(r, puntos) {
   return RE_DOS_DECIMALES(r.lat) && RE_DOS_DECIMALES(r.lon) && Math.abs(r.lat) <= 90 && r.lon >= -180 && r.lon < 180;
 }
 
-// {respuestas, puntos} de una partida sin terminar (0 a 4 respondidos, en prefijo) -> copia, o null si no es válida.
+// Posición de la pista guardada: ausente o null = sin pedir; entero 0..4 <= k (se pidió en un respondido o en el actual).
+export function pistaGuardadaValida(pista, respuestas, puntos) {
+  if (pista === undefined || pista === null) return true;
+  if (!Number.isInteger(pista) || pista < 0 || pista > 4) return false;
+  const k = respondidosMensaje(respuestas);
+  if (pista > k) return false;
+  const r = respuestas[pista];
+  if (r !== null && r !== undefined && r.tipo !== 'ausente' && !(puntos[pista] <= PUNTOS_MAX / 2)) return false;
+  return true;
+}
+
+// {respuestas, puntos, pista} de una partida sin terminar (0 a 4 respondidos, en prefijo) -> copia, o null si no es válida.
 export function enCursoMensajeValido(x) {
   if (!esObjeto(x) || !Array.isArray(x.respuestas) || !Array.isArray(x.puntos) || x.respuestas.length !== 5 || x.puntos.length !== 5) return null;
   let k = 0;
@@ -706,9 +767,11 @@ export function enCursoMensajeValido(x) {
     const respondido = i < k;
     if (respondido ? !respuestaMensajeValida(x.respuestas[i], x.puntos[i]) : (x.respuestas[i] ?? null) !== null || (x.puntos[i] ?? null) !== null) return null;
   }
+  if (!pistaGuardadaValida(x.pista, x.respuestas, x.puntos)) return null;
   return {
     respuestas: x.respuestas.map((r) => (r ? { ...r } : null)),
-    puntos: x.puntos.map((p) => p ?? null)
+    puntos: x.puntos.map((p) => p ?? null),
+    pista: x.pista ?? null
   };
 }
 
@@ -725,13 +788,14 @@ export function reanudarMensaje(enCurso, { revelar = null } = {}) {
   if (revelar === 4 && esObjeto(enCurso) && Array.isArray(enCurso.respuestas) && enCurso.respuestas.length === 5 && enCurso.puntos?.length === 5) {
     const completa = enCurso.respuestas.every((r, i) => respuestaMensajeValida(r, enCurso.puntos[i]));
     if (completa && enCurso.respuestas[4].tipo === 'ausente') {
-      return { ...partidaMensajeNueva(), respuestas: enCurso.respuestas.map((r) => ({ ...r })), puntos: [...enCurso.puntos], indice: 4, fase: 'revelacion', motivo: 'oculta' };
+      const pistaUsada = pistaGuardadaValida(enCurso.pista, enCurso.respuestas, enCurso.puntos) ? (enCurso.pista ?? null) : null;
+      return { ...partidaMensajeNueva(), respuestas: enCurso.respuestas.map((r) => ({ ...r })), puntos: [...enCurso.puntos], indice: 4, fase: 'revelacion', motivo: 'oculta', pistaUsada };
     }
   }
   const valido = enCursoMensajeValido(enCurso);
   if (valido === null) return null;
   const k = respondidosMensaje(valido.respuestas);
-  const base = { ...partidaMensajeNueva(), respuestas: valido.respuestas, puntos: valido.puntos };
+  const base = { ...partidaMensajeNueva(), respuestas: valido.respuestas, puntos: valido.puntos, pistaUsada: valido.pista };
   if (revelar !== null && revelar === k - 1 && valido.respuestas[revelar]?.tipo === 'ausente') {
     return { ...base, indice: revelar, fase: 'revelacion', motivo: 'oculta' };
   }
@@ -755,9 +819,10 @@ const mismoPunto = (a, b) => a !== null && a.tipo === 'punto' && b.tipo === 'pun
 
 // Eventos MENSAJE_*, VOLVIO y SIGUIENTE (indice < 4) sobre el subobjeto `mensaje`.
 // null = error de datos (texto o ficha que no se descifran, o puntuarMensaje que lanza). Nunca lanza.
-export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, traducciones } = {}) {
+export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, traducciones, pistas, version } = {}) {
   const m = mensaje;
   if (!m || !evento) return m;
+  const v3 = version === 3;
   const i = m.indice;
   const responder = m.fase === 'responder' && m.activo;
   const resolver = (respuesta, puntos, cercano, motivo) => {
@@ -786,8 +851,15 @@ export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, t
         const seleccion = { tipo: 'punto', ...redondearPunto({ lat: evento.lat, lon: evento.lon }) };
         return mismoPunto(m.seleccion, seleccion) ? m : { ...m, seleccion };
       }
+      case 'MENSAJE_PISTA': {
+        // Una por partida; solo en días v3, con el mensaje presentado, antes de confirmar [21.5.1, 21.5.2].
+        if (!responder || !v3 || m.pistaUsada !== null || !Array.isArray(pistas)) return m;
+        const p = desofuscarPistaMensaje(pistas[i], clave, n, i);
+        if (p === null) return null;
+        return { ...m, pistaUsada: i, pista: { indice: i, centro: { lat: p.c[0], lon: p.c[1] }, radioKm: p.r } };
+      }
       case 'MENSAJE_SELLO':
-        if (!responder) return m;
+        if (!responder || v3) return m;
         return { ...m, seleccion: m.seleccion?.tipo === 'sello' ? null : { tipo: 'sello' } };
       case 'MENSAJE_CONFIRMAR': {
         const paises = evento.paises;
@@ -795,7 +867,7 @@ export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, t
         const seleccion = m.seleccion;
         return resolver(
           seleccion,
-          (ficha) => puntuarMensaje({ ficha, respuesta: seleccion, paises }),
+          (ficha) => puntosConPista(puntuarMensaje({ ficha, respuesta: seleccion, paises }), m.pistaUsada === i),
           (ficha) => (ficha.t === 0 && seleccion.tipo === 'punto' ? puntoMasCercanoZonas(seleccion, ficha, paises) : null),
           null
         );
@@ -807,7 +879,7 @@ export function transicionMensaje(mensaje, evento, { clave, n, textos, fichas, t
         if (m.fase !== 'revelacion' || i >= 4) return m;
         const texto = desofuscarTextoMensaje(textos?.[i + 1], clave, n, i + 1);
         if (texto === null) return null;
-        return { ...m, indice: i + 1, fase: 'responder', activo: false, seleccion: null, texto, ficha: null, cercano: null, motivo: null, traduccion: null, verTraduccion: false };
+        return { ...m, indice: i + 1, fase: 'responder', activo: false, seleccion: null, texto, ficha: null, cercano: null, motivo: null, traduccion: null, verTraduccion: false, pista: null };
       }
       case 'MENSAJE_TRADUCCION':
         if (m.fase !== 'revelacion' || m.ficha?.t !== 0 || m.traduccion === null || m.traduccion === undefined) return m;

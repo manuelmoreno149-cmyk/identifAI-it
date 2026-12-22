@@ -30,7 +30,7 @@ test('534 datosTarjeta de mensaje (es y en)', () => {
   assert.equal(es.caso, 'MENSAJE N.º 3 · 23 DIC 2026');
   assert.deepEqual(es.sello, { titulo: TEXTOS.es.tarjeta.sello, estrellas: false, nota: '2.499', subnota: '/ 5.000', color: null });
   assert.equal(es.frase, 'PERDIDO EN LOS IDIOMAS');
-  assert.deepEqual(es.fichas[1], { numero: '02', puntos: '500', tramo: 'medio' });
+  assert.deepEqual(es.fichas[1], { numero: '02', puntos: '500', tramo: 'medio', pista: false });
   assert.deepEqual(es.fichas.map((f) => f.tramo), ['alto', 'medio', 'bajo', 'alto', 'bajo']);
   assert.deepEqual(es.fichas.map((f) => f.numero), ['01', '02', '03', '04', '05']);
   assert.equal(es.fichas[0].puntos, '1.000');

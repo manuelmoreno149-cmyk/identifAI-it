@@ -137,7 +137,9 @@ export const DISENO = congelar({
     puntosY: 108,
     anchoPuntos: 112,
     notaTamMin: 110,
-    margenBloque: 32
+    margenBloque: 32,
+    // Lupa de la ficha con pista [21.9]: trazos de canvas, en coordenadas de la ficha (origen arriba a la izquierda), bajo la banda.
+    lupa: { x: 104, y: 34, radio: 9, mango: 8, grosor: 3 }
   },
   // Registro de la caja [15.8.2]: una cápsula por intento con sus pastillas ● ◐ ○ (nunca cifras).
   // El conjunto (sello + frase + registro) se centra en vertical entre contenido.arriba y abajo.
@@ -190,7 +192,8 @@ export const DISENO = congelar({
     tramoMedioTexto: '#9a6a08',
     tramoBajo: '#9b1c1c',
     fichaPlenoBanda: '#f2a93b',
-    fichaPlenoTexto: '#7a5406'
+    fichaPlenoTexto: '#7a5406',
+    lupa: '#625a49'
   },
   // Color del sello de la caja (sin color, el de la paleta).
   sellos: {
@@ -281,7 +284,8 @@ function datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, loc
 
 // Tarjeta de Mensaje interceptado [18.9.2]: total en el sello y los puntos de cada mensaje en cinco fichas.
 // Nunca idiomas, textos, países, zonas ni si cada mensaje era real o inventado.
-function datosTarjetaMensaje({ n, fechaTexto, puntos, racha, archivo, locale, idioma, textos }) {
+function datosTarjetaMensaje({ n, fechaTexto, puntos, racha, archivo, locale, idioma, textos, pista = null }) {
+  if (pista !== null && !(Number.isInteger(pista) && pista >= 0 && pista <= 4)) throw new TypeError('pista no válida');
   if (!Array.isArray(puntos) || puntos.length !== 5 || !puntos.every((p) => Number.isInteger(p) && p >= 0 && p <= 1000)) {
     throw new TypeError('puntos no válidos');
   }
@@ -307,16 +311,16 @@ function datosTarjetaMensaje({ n, fechaTexto, puntos, racha, archivo, locale, id
     frase: may(textos.frases_mensaje[fraseMensaje(total)]),
     polaroids: null,
     registro: null,
-    fichas: puntos.map((p, k) => ({ numero: String(k + 1).padStart(2, '0'), puntos: formatearMiles(p, lengua), tramo: tramoPuntos(p) })),
+    fichas: puntos.map((p, k) => ({ numero: String(k + 1).padStart(2, '0'), puntos: formatearMiles(p, lengua), tramo: tramoPuntos(p), pista: pista === k })),
     pie: { izquierda: pieTarjeta(textos, { archivo: enArchivo, pleno, racha }), derecha: textos.web }
   };
 }
 
 // Datos de la tarjeta: solo acierto o fallo por posición, nunca la verdad de una prueba [14.3.6].
 // Con la caja, `caja: {final, usados, max, pistas, cierre}` y `frases` (caja.frases, 7) en lugar de `resultados`.
-export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados, racha, archivo, locale, textos, caja, frases, puntos, idioma }) {
+export function datosTarjeta({ reto, n, fechaTexto, tema, nombreModo, resultados, racha, archivo, locale, textos, caja, frases, puntos, idioma, pista = null }) {
   if (!RETOS_TARJETA.includes(reto)) throw new TypeError('reto no válido');
-  if (reto === 'mensaje') return datosTarjetaMensaje({ n, fechaTexto, puntos, racha, archivo, locale, idioma, textos });
+  if (reto === 'mensaje') return datosTarjetaMensaje({ n, fechaTexto, puntos, racha, archivo, locale, idioma, textos, pista: pista ?? null });
   if (reto === 'caja') return datosTarjetaCaja({ n, fechaTexto, nombreModo, caja, racha, archivo, locale, textos, frases });
   if (typeof resultados !== 'string' || !RE_RESULTADOS.test(resultados)) throw new TypeError('resultados no válidos');
   const may = (s) => String(s).toLocaleUpperCase(locale);
@@ -707,6 +711,27 @@ function colorTramo(tramo) {
   return tramo === 'alto' ? col.tramoAlto : tramo === 'medio' ? col.tramoMedio : col.tramoBajo;
 }
 
+// Lupa pequeña (círculo y mango a 45°) en la esquina superior derecha de la ficha: se usó la pista en ese mensaje [21.9].
+function dibujarLupa(ctx) {
+  const f = DISENO.fichas;
+  const l = f.lupa;
+  const cx = -f.ancho / 2 + l.x;
+  const cy = -f.alto / 2 + l.y;
+  const d = l.radio * Math.SQRT1_2;
+  ctx.save();
+  ctx.strokeStyle = DISENO.colores.lupa;
+  ctx.lineWidth = l.grosor;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, l.radio, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + d, cy + d);
+  ctx.lineTo(cx + d + l.mango * Math.SQRT1_2, cy + d + l.mango * Math.SQRT1_2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 // Cinco fichas de papel con la banda del color del tramo (en pleno, todas doradas) [18.9.2].
 function dibujarFichas(ctx, datos, paleta, yArriba) {
   const f = DISENO.fichas;
@@ -738,6 +763,7 @@ function dibujarFichas(ctx, datos, paleta, yArriba) {
     }
     ctx.fillStyle = texto;
     textoCentrado(ctx, ficha.puntos, 0, -f.alto / 2 + f.puntosY);
+    if (ficha.pista) dibujarLupa(ctx);
     ctx.restore();
   });
 }

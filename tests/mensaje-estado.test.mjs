@@ -120,7 +120,7 @@ test('529 ABRIR_RETO, EMPEZAR, MAPA_LISTO, MAPA_ERROR y REINTENTAR', () => {
   const enCurso = { respuestas: [{ tipo: 'sello' }, null, null, null, null], puntos: [0, null, null, null, null] };
   const reanuda = ir(portada({ mensaje: { caso: CASO, jugado: false, enCurso } }), { tipo: 'ABRIR_RETO', reto: 'mensaje' });
   assert.equal(reanuda.pantalla, 'cargando');
-  assert.deepEqual(reanuda.retos.mensaje.enCurso, enCurso);
+  assert.deepEqual(reanuda.retos.mensaje.enCurso, { ...enCurso, pista: null });
   const c = cargando();
   assert.equal(c.pantalla, 'cargando');
   assert.equal(c.retos.mensaje.jugado, false);
@@ -259,10 +259,10 @@ test('529 VOLVER_PORTADA, MEDIANOCHE, idioma y otros eventos en mensaje', () => 
   const medio = ir(a, { tipo: 'VOLVER_PORTADA' });
   assert.equal(medio.pantalla, 'portada');
   assert.equal(medio.mensaje, null);
-  assert.deepEqual(medio.retos.mensaje.enCurso, { respuestas: [{ tipo: 'punto', lat: 5, lon: 5 }, null, null, null, null], puntos: [1000, null, null, null, null] });
+  assert.deepEqual(medio.retos.mensaje.enCurso, { respuestas: [{ tipo: 'punto', lat: 5, lon: 5 }, null, null, null, null], puntos: [1000, null, null, null, null], pista: null });
   assert.equal(medio.retos.mensaje.jugado, false);
   const sin = ir(p, { tipo: 'VOLVER_PORTADA' });
-  assert.deepEqual(sin.retos.mensaje.enCurso, { respuestas: [null, null, null, null, null], puntos: [null, null, null, null, null] });
+  assert.deepEqual(sin.retos.mensaje.enCurso, { respuestas: [null, null, null, null, null], puntos: [null, null, null, null, null], pista: null });
   const archivo = ir({ ...p, archivo: true }, { tipo: 'VOLVER_PORTADA' });
   assert.equal(archivo.pantalla, 'iniciando');
   assert.equal(archivo.archivo, false);
@@ -356,13 +356,13 @@ test('532 OTRA_PESTANA y estadoEnListaMensaje', () => {
   assert.equal(sigue.pantalla, 'ya-jugado');
   assert.equal(sigue.mensaje, null);
   assert.equal(sigue.retos.mensaje.jugado, false);
-  assert.deepEqual(sigue.retos.mensaje.enCurso, enCurso);
+  assert.deepEqual(sigue.retos.mensaje.enCurso, { ...enCurso, pista: null });
   const termino = ir(p, { tipo: 'OTRA_PESTANA', reto: 'mensaje' });
   assert.equal(termino.pantalla, 'ya-jugado');
   assert.equal(termino.retos.mensaje.jugado, true);
   const enPortada = ir(portada(), { tipo: 'OTRA_PESTANA', reto: 'mensaje', enCurso });
   assert.equal(enPortada.pantalla, 'portada');
-  assert.deepEqual(enPortada.retos.mensaje.enCurso, enCurso);
+  assert.deepEqual(enPortada.retos.mensaje.enCurso, { ...enCurso, pista: null });
   const finPortada = ir(portada(), { tipo: 'OTRA_PESTANA', reto: 'mensaje' });
   assert.equal(finPortada.pantalla, 'portada');
   assert.equal(finPortada.retos.mensaje.jugado, true);

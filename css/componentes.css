@@ -7685,6 +7685,16 @@ html:has(#casos[open]) {
   #mensaje-barra {
     margin-top: -2px;
   }
+
+  /* Con la barra (38 px) la ficha de la revelacion se quedaba sin sitio para el texto: el mapa cede un poco */
+  #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-rows: minmax(0, 1.75fr) minmax(min-content, 1fr) auto;
+  }
+
+  /* «Toca para clavar» no tiene sentido en la revelacion y ahi cada linea cuenta */
+  #pantalla-mensaje[data-fase="revelacion"] #mensaje-ayuda {
+    display: none;
+  }
 }
 
 /* ---------- Movil ancho y tableta (>= 600 px): lupa y estado a 13 px ---------- */
@@ -7831,6 +7841,13 @@ html:has(#casos[open]) {
 
   .mensaje-pista:active {
     transform: none;
+  }
+
+  /* Con movimiento reducido las marcas se encienden de golpe (sin transición) */
+  .barra-marca,
+  .barra-marca-etiqueta,
+  .barra-tramo {
+    transition: none;
   }
 }
 

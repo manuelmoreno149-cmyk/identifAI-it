@@ -125,7 +125,7 @@ test('533 inicio, vista, salida y respuestas', () => {
   assert.equal(t.partidas[F].sesion, 'nueva');
   assert.equal(tomarMensaje(t, F, 'nueva'), t);
   assert.equal(respuesta(t, F, 1, { tipo: 'sello' }, 0, S), t, 'la sesión vieja ya no escribe');
-  assert.deepEqual(resumenPartidaMensaje(r.partidas[F]), { respuestas: [punto, null, null, null, null], puntos: [932, null, null, null, null] });
+  assert.deepEqual(resumenPartidaMensaje(r.partidas[F]), { respuestas: [punto, null, null, null, null], puntos: [932, null, null, null, null], pista: null });
   assert.equal(resumenPartidaMensaje(completa().partidas[F]), null);
   assert.equal(resumenPartidaMensaje(undefined), null);
 });

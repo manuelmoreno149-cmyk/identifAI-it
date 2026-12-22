@@ -1,10 +1,13 @@
-// Pruebas de navegador de Mensaje interceptado (spec 18.13, 229). Usan Playwright solo si está disponible:
+// Pruebas de navegador de Mensaje interceptado (spec 18.13, 229; v2: 21.16, criterios 661 a 667). Usan Playwright solo si está disponible:
 //   npx --yes -p playwright node --test tests/navegador-mensaje.test.mjs
 // Sin Playwright (npm test normal) o sin el lote de prueba (npm run mensajes -- --ejemplo) se saltan.
 // El reto ya está lanzado (LANZAMIENTOS.mensaje): ?probar=mensaje ya no existe. Sirven el sitio con un servidor
 // estático propio en 127.0.0.1 que superpone data/mensajes/ y fonts/mensajes/ con el lote de
 // capturas/mensajes/ejemplo/ (sin tocar lo publicado) y juegan «hoy» desplazando Date del navegador al día pedido
 // a las 12:00 UTC (n.º 1 = 2026-12-21), con los almacenes reales (localStorage) de cada contexto.
+// El lote de prueba es de la versión 3 (5 reales y pista). El n.º 1 (2026-12-21) se sirve como DÍA HEREDADO: el mismo
+// día 1 del lote con una ficha de inventado fabricada en memoria (versión 2, con sello y sin pista), porque las herramientas
+// ya no generan inventados y los n.º 1 a 3 reales sí los tienen (21.1.2). Los n.º 2 en adelante son días v3.
 // Guardan capturas en capturas/mensajes/interfaz/ y PNG de muestra en capturas/mensajes/png/ (CAPTURAS=0 lo desactiva).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +17,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { desofuscarFichaMensaje, desofuscarTextoMensaje, desofuscarTraduccionMensaje, ofuscarTextoMensaje, ofuscarFichaMensaje, ofuscarTraduccionMensaje, textoMensajeValido } from '../js/mensaje.js';
+import { decodificarMapa, desofuscarFichaMensaje, desofuscarPistaMensaje, marcasCruzadas, puntuarMensaje, desofuscarTextoMensaje, desofuscarTraduccionMensaje, ofuscarTextoMensaje, ofuscarFichaMensaje, ofuscarTraduccionMensaje, textoMensajeValido } from '../js/mensaje.js';
 import { proyectar, vistaInicial, aPantalla } from '../js/mapa.js';
 import { TEXTOS } from '../js/textos.js';
 
@@ -118,6 +121,10 @@ function servir() {
   const s = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     peticiones.push(url.pathname);
+    if (url.pathname === '/data/mensajes/1.json' && dia1) {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return void res.end(JSON.stringify(dia1));
+    }
     const base = SUPERPUESTO.test(url.pathname) ? path.join(RAIZ, 'capturas/mensajes/ejemplo') : RAIZ;
     let ruta = path.resolve(path.join(base, decodeURIComponent(url.pathname)));
     if (!ruta.startsWith(base)) return void res.writeHead(403).end();
@@ -133,7 +140,33 @@ function servir() {
 }
 
 // ---- Verdad del día de prueba (solo para comprobar; nunca para jugar) ----
-const dia1 = hayLote ? JSON.parse(fs.readFileSync(DIA1, 'utf8')) : null;
+const diaEjemplo1 = hayLote ? JSON.parse(fs.readFileSync(DIA1, 'utf8')) : null;
+
+// Día heredado (versión 2): el día 1 del lote sin `pistas` y con el primer mensaje convertido en inventado.
+function fabricarHeredado(v3) {
+  const inventada = {
+    v: 2,
+    t: 1,
+    i: null,
+    s: null,
+    l: null,
+    a: 'Latn',
+    p: [],
+    c: [],
+    x: { en: 'Mixed test text Wxyzzy mixing two languages.', es: 'Texto de prueba mezclado Wxyzzy con dos idiomas.' },
+    m: ['lit', 'lvs']
+  };
+  return {
+    version: 2,
+    n: 1,
+    clave: v3.clave,
+    textos: v3.textos,
+    fichas: v3.fichas.map((b, i) => (i === 0 ? ofuscarFichaMensaje(inventada, v3.clave, 1, 0) : b)),
+    traducciones: v3.traducciones
+  };
+}
+const dia1 = hayLote ? fabricarHeredado(diaEjemplo1) : null;
+const leerDia1 = () => JSON.parse(JSON.stringify(dia1));
 const fichas = hayLote ? [0, 1, 2, 3, 4].map((i) => desofuscarFichaMensaje(dia1.fichas[i], dia1.clave, 1, i)) : [];
 const textos = hayLote ? [0, 1, 2, 3, 4].map((i) => desofuscarTextoMensaje(dia1.textos[i], dia1.clave, 1, i)) : [];
 
@@ -252,7 +285,13 @@ async function posicion(page, lat, lon) {
 }
 
 async function clavar(page, lat, lon) {
-  const p = await posicion(page, lat, lon);
+  // Si un control del mapa (el zoom) tapa el punto, se desplaza unos grados: lo que se prueba es la chincheta, no ese pixel.
+  let p;
+  for (const [dla, dlo] of [[0, 0], [-6, 0], [0, -6], [6, 0], [0, 6], [-6, -6], [6, 6]]) {
+    p = await posicion(page, lat + dla, lon + dlo);
+    const tapado = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('#mensaje-zoom') !== null, p);
+    if (!tapado) break;
+  }
   await page.mouse.click(p.x, p.y);
   await page.waitForSelector('#pantalla-mensaje[data-eleccion="punto"]');
 }
@@ -950,12 +989,12 @@ test('PNG de muestra de 1080x1080 (normal, pleno dorado y caso anterior) y texto
       assert.equal(await page.isVisible('#pantalla-instrucciones'), true, `${motor}: ?reto=mensaje&caso=2 abre sus instrucciones`);
       await page.click('#pantalla-instrucciones [data-accion="empezar"]');
       await listo(page);
-      await page.click('#mensaje-sello');
+      await clavar(page, 20, 10); // el n.º 2 es un día v3: sin sello
       await confirmar(page);
       await siguiente(page);
       for (let i = 1; i < 5; i++) {
         await listo(page);
-        await page.click('#mensaje-sello');
+        await clavar(page, 20, 10); // el n.º 2 es un día v3: sin sello
         await confirmar(page);
         await siguiente(page);
       }
@@ -1018,7 +1057,7 @@ test('textos de 250 grafemas (latino, CJK, árabe, devanagari) a 360x640 y 640x3
         const ctx = await nav.newContext({ viewport: { width: ancho, height: alto }, locale: idioma === 'es' ? 'es-ES' : 'en-US' });
         try {
           await ctx.route(/\/data\/mensajes\/1\.json$/, async (route) => {
-            const dia = JSON.parse(fs.readFileSync(DIA1, 'utf8'));
+            const dia = leerDia1();
             extremos.forEach(([, tx], i) => {
               dia.textos[i] = ofuscarTextoMensaje({ fuente: textos[i].fuente, texto: tx }, dia.clave, 1, i);
             });
@@ -1187,7 +1226,7 @@ test('553 medianoche: la partida del 22 a medias, al cargar el 23 (page.clock 23
     try {
       const p1 = await pagina(nav, { contexto: ctx, fecha: '2026-12-22' });
       await abrirPartida(p1);
-      await p1.click('#mensaje-sello');
+      await clavar(p1, 20, 10); // día v3: sin sello
       await confirmar(p1);
       await siguiente(p1);
       await listo(p1); // en el 2.º, sin responder
@@ -1204,7 +1243,7 @@ test('553 medianoche: la partida del 22 a medias, al cargar el 23 (page.clock 23
       await p2.waitForTimeout(300);
       const despues = await p2.evaluate(() => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1')).partidas['2026-12-22']);
       assert.equal(despues.estado, 'terminada', `${motor}: la del 22 queda terminada`);
-      assert.deepEqual(despues.respuestas.map((r) => r.tipo), ['sello', 'ausente', 'ausente', 'ausente', 'ausente'], 'lo respondido se conserva y lo pendiente queda ausente');
+      assert.deepEqual(despues.respuestas.map((r) => r.tipo), ['punto', 'ausente', 'ausente', 'ausente', 'ausente'], 'lo respondido se conserva y lo pendiente queda ausente');
       assert.deepEqual(despues.puntos.slice(1), [0, 0, 0, 0], 'los pendientes cuentan 0');
       assert.deepEqual(p2.errores, []);
     } finally {
@@ -1225,7 +1264,7 @@ const entradaTr = (texto, id, autor, cc0 = 0, via = null) => [texto, id, autor, 
 
 // Día fabricado: casos [{texto, fuente?, ficha, traduccion}] en las 5 posiciones; se sirve en lugar del 1.json del lote.
 function diaFabricado(casos) {
-  const dia = JSON.parse(fs.readFileSync(DIA1, 'utf8'));
+  const dia = leerDia1();
   casos.forEach((c, i) => {
     dia.textos[i] = ofuscarTextoMensaje({ fuente: c.fuente ?? textos[i].fuente, texto: c.texto ?? textos[i].texto }, dia.clave, 1, i);
     dia.fichas[i] = ofuscarFichaMensaje(c.ficha ?? fichas[i], dia.clave, 1, i);
@@ -1742,4 +1781,485 @@ test('580 reajuste: girar de 390x844 a 640x360 y volver deja el texto y la tradu
   } finally {
     await page.ctx.close().catch(() => {});
   }
+});
+
+// =============================================================================================
+// Mensaje interceptado v2 (spec 21, criterios 661 a 664 y 667): días v3 con pista y barra de puntos. Solo con el lote de prueba.
+// El n.º 2 del lote (2026-12-22) es un día v3; el n.º 1 se sirve como día heredado (arriba).
+// =============================================================================================
+const FECHA_V3 = '2026-12-22';
+const DIA2 = path.join(RAIZ, 'capturas/mensajes/ejemplo/data/mensajes/2.json');
+const dia2 = hayLote ? JSON.parse(fs.readFileSync(DIA2, 'utf8')) : null;
+const fichas2 = hayLote ? [0, 1, 2, 3, 4].map((i) => desofuscarFichaMensaje(dia2.fichas[i], dia2.clave, 2, i)) : [];
+const pistas2 = hayLote ? [0, 1, 2, 3, 4].map((i) => desofuscarPistaMensaje(dia2.pistas[i], dia2.clave, 2, i)) : [];
+const mapaPaises = hayLote ? decodificarMapa(JSON.parse(fs.readFileSync(path.join(RAIZ, 'data/mapa.json'), 'utf8'))) : null;
+const origen2 = (i) => ({ lat: fichas2[i].c[0][0], lon: fichas2[i].c[0][1] });
+const sinDigitos = (x) => Number(String(x).replace(/\D/g, ''));
+const MARCAS = [1500, 2500, 3500, 4500];
+
+async function partidaV3(nav, opciones = {}) {
+  const page = await pagina(nav, { fecha: FECHA_V3, ...opciones });
+  await abrirPartida(page);
+  return page;
+}
+
+// Píxeles del lienzo cerca de un color (tolerancia por canal).
+async function pixelesCerca(page, rgb, tol) {
+  return page.evaluate(([r, g, b, tol]) => {
+    const c = document.getElementById('mensaje-lienzo');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - r) <= tol && Math.abs(d[i + 1] - g) <= tol && Math.abs(d[i + 2] - b) <= tol && d[i + 3] > 200) n++;
+    }
+    return n;
+  }, [...rgb, tol]);
+}
+const trazoPista = (page) => pixelesCerca(page, [0x9c, 0xc0, 0xf0], 22);
+const azulPista = (page) => pixelesCerca(page, [0x4f, 0x8f, 0xe0], 30);
+
+async function almacenPartida(page, fecha = FECHA_V3) {
+  return page.evaluate((f) => JSON.parse(localStorage.getItem('identifaiit.mensaje.v1') ?? '{"partidas":{}}').partidas[f] ?? null, fecha);
+}
+
+const estadoPista = (page) =>
+  page.evaluate(() => {
+    const b = document.getElementById('mensaje-pista');
+    return {
+      oculto: b.hidden,
+      desactivado: b.disabled || b.getAttribute('aria-disabled') === 'true',
+      estado: document.getElementById('mensaje-pista-estado').textContent,
+      titulo: b.querySelector('.mensaje-pista-titulo').textContent,
+      pista: b.dataset.pista,
+      teclas: b.getAttribute('aria-keyshortcuts')
+    };
+  });
+
+async function pistaVisible(page) {
+  await page.waitForFunction(() => document.getElementById('pantalla-mensaje').dataset.pistaVisible === 'si');
+}
+
+async function pincharCentroMapa(page) {
+  const r = await page.evaluate(() => {
+    const b = document.getElementById('mensaje-lienzo').getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.y + b.height * 0.6 };
+  });
+  await page.mouse.click(r.x, r.y);
+  await page.waitForSelector('#pantalla-mensaje[data-eleccion="punto"]');
+}
+
+test('661 pista: botón «1 disponible», sin rastro antes de pedirla, círculo, almacén, recarga y revelación con la mitad, en inglés (H) y español (P)', { skip: saltar, timeout: 300000 }, async () => {
+  for (const [motor, nav] of MOTORES()) {
+    for (const [ancho, alto] of [[390, 844], [640, 360]]) {
+      for (const idioma of IDIOMAS) {
+        const g = t(idioma).mensaje;
+        const contexto = `${motor} ${ancho}x${alto} ${idioma}`;
+        const page = await partidaV3(nav, { ancho, alto, idioma });
+        let b = await estadoPista(page);
+        assert.equal(b.oculto, false, `${contexto}: el botón se ve en un día v3`);
+        assert.equal(b.titulo, g.pista_boton);
+        assert.equal(b.estado, g.pista_disponible);
+        assert.equal(b.pista, 'disponible');
+        assert.equal(b.teclas, idioma === 'es' ? 'P' : 'H');
+        assert.equal(await page.isHidden('#mensaje-sello'), true, `${contexto}: sin sello en un día v3`);
+        // Antes de pedirla: ni píxeles azules, ni texto de pista, ni coordenadas de la pista en el DOM, ni pista en el almacén.
+        assert.equal(await azulPista(page), 0, `${contexto}: píxeles de la pista antes de pedirla`);
+        assert.equal(await trazoPista(page), 0);
+        assert.equal(await pixelesAmbar(page), 0);
+        const antes = await page.evaluate(() => ({ html: document.documentElement.outerHTML, visible: document.getElementById('pantalla-mensaje').dataset.pistaVisible }));
+        assert.equal(antes.visible, 'no');
+        for (const k of [0, 1, 2, 3, 4]) {
+          for (const x of pistas2[k].c) assert.ok(!antes.html.includes(String(x)), `${contexto}: coordenada de la pista ${k + 1} en el DOM`);
+        }
+        assert.equal((await almacenPartida(page)).pista, undefined, 'sin pista en el almacén');
+
+        // Se pide con la tecla (es) o con el botón (en), antes de clavar la chincheta
+        if (idioma === 'es') {
+          await page.evaluate(() => document.activeElement?.blur());
+          await page.keyboard.press('p');
+        } else await page.click('#mensaje-pista');
+        await pistaVisible(page);
+        assert.equal((await almacenPartida(page)).pista, 0, 'el almacén guarda la posición de la pista');
+        await page.waitForTimeout(900); // encuadre
+        b = await estadoPista(page);
+        assert.equal(b.estado, g.pista_en_uso);
+        assert.equal(b.desactivado, true);
+        assert.equal(b.pista, 'en_uso');
+        const trazo = await trazoPista(page);
+        assert.ok(trazo > 80, `${contexto}: el círculo se dibuja (${trazo} píxeles del trazo)`);
+        assert.equal(await pixelesAmbar(page), 0, 'la pista no usa el ámbar de las zonas');
+        assert.match(await page.textContent('#mensaje-anuncio'), idioma === 'es' ? /2\.000 km/ : /2,000 km/);
+        // Pedirla otra vez no cambia nada
+        await page.keyboard.press(idioma === 'es' ? 'p' : 'h');
+        assert.equal((await almacenPartida(page)).pista, 0);
+
+        // Recargar en menos de 3 s: el círculo vuelve y no se puede pedir otra
+        await page.reload();
+        await portadaLista(page);
+        await page.click('#pantalla-portada [data-reto-boton="mensaje"]');
+        await page.waitForSelector('#pantalla-mensaje:not([hidden])[data-cargando="no"]');
+        await pistaVisible(page);
+        await page.waitForTimeout(900);
+        assert.ok((await trazoPista(page)) > 80, `${contexto}: el círculo vuelve al reanudar`);
+        b = await estadoPista(page);
+        assert.equal(b.pista, 'en_uso');
+        assert.equal(b.desactivado, true);
+
+        // Chincheta y confirmar: puntos = la mitad, redondeando hacia abajo
+        await pincharCentroMapa(page);
+        await confirmar(page);
+        const partida = await almacenPartida(page);
+        const base = puntuarMensaje({ ficha: fichas2[0], respuesta: partida.respuestas[0], paises: mapaPaises });
+        assert.equal(partida.puntos[0], Math.floor(base / 2), `${contexto}: puntos con pista`);
+        const r = await revelacion(page);
+        assert.equal(sinDigitos(r.puntos), Math.floor(base / 2));
+        const nota = await page.textContent('#mensaje-pista-nota');
+        const [pa, pd] = nota.split('→');
+        assert.ok(pd !== undefined && nota.startsWith(g.con_pista.split('{')[0]), 'forma de la nota: ' + nota);
+        assert.equal(sinDigitos(pa), base, 'antes de la pista');
+        assert.equal(sinDigitos(pd), Math.floor(base / 2), 'con la pista');
+        assert.equal(await page.isVisible('#mensaje-pista-nota'), true);
+        assert.equal(await page.isHidden('#mensaje-pista'), true, 'el botón no se ve en la revelación');
+        // Siguiente mensaje: la pista está agotada y su círculo ya no está
+        await siguiente(page);
+        await listo(page);
+        b = await estadoPista(page);
+        assert.equal(b.pista, 'agotada');
+        assert.equal(b.estado, g.pista_agotada);
+        assert.equal(b.desactivado, true);
+        assert.equal(await trazoPista(page), 0);
+        assert.deepEqual(page.errores, [], `${contexto}: errores de página`);
+        await page.ctx.close();
+      }
+    }
+  }
+});
+
+test('661 pista tras la chincheta: la selección sigue y las flechas siguen moviendo la chincheta', { skip: saltar, timeout: 120000 }, async () => {
+  const nav = chromium ?? webkit;
+  const page = await partidaV3(nav, { idioma: 'en' });
+  await clavar(page, 20, 10);
+  await page.keyboard.press('h');
+  await pistaVisible(page);
+  assert.equal(await page.getAttribute('#pantalla-mensaje', 'data-eleccion'), 'punto');
+  assert.equal(await page.evaluate(() => !document.querySelector('#pantalla-mensaje [data-accion="mensaje-confirmar"]').disabled), true);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.getAttribute('#pantalla-mensaje', 'data-eleccion'), 'punto');
+  assert.deepEqual(page.errores, []);
+  await page.ctx.close();
+});
+
+test('664 día heredado (n.º 1): sello y F, sin pista; día v3: sin sello, F no hace nada y la tecla de la pista funciona', { skip: saltar, timeout: 120000 }, async () => {
+  for (const [motor, nav] of MOTORES()) {
+    const her = await pagina(nav, { idioma: 'es' });
+    await abrirPartida(her);
+    assert.equal(await her.getAttribute('#pantalla-mensaje', 'data-dia'), 'heredado');
+    assert.equal(await her.isVisible('#mensaje-sello'), true, `${motor}: el sello se ve`);
+    assert.equal(await her.isHidden('#mensaje-pista'), true, `${motor}: sin botón de pista`);
+    await her.keyboard.press('f');
+    assert.equal(await her.getAttribute('#pantalla-mensaje', 'data-eleccion'), 'sello');
+    await her.keyboard.press('p');
+    assert.equal(await her.getAttribute('#pantalla-mensaje', 'data-pista-visible'), 'no', 'la tecla de la pista no hace nada en un día heredado');
+    await confirmar(her);
+    assert.equal(await her.isHidden('#mensaje-pista-nota'), true);
+    await her.ctx.close();
+
+    const v3 = await partidaV3(nav, { idioma: 'en' });
+    assert.equal(await v3.getAttribute('#pantalla-mensaje', 'data-dia'), 'v3');
+    assert.equal(await v3.isHidden('#mensaje-sello'), true);
+    await v3.keyboard.press('f');
+    assert.notEqual(await v3.getAttribute('#pantalla-mensaje', 'data-eleccion'), 'sello', `${motor}: F no marca nada en un día v3`);
+    await v3.keyboard.press('p');
+    assert.equal(await v3.getAttribute('#pantalla-mensaje', 'data-pista-visible'), 'no', 'en inglés la tecla es H, no P');
+    await v3.keyboard.press('h');
+    await pistaVisible(v3);
+    assert.deepEqual(v3.errores, []);
+    await v3.ctx.close();
+  }
+});
+
+// Mide cuánto tarda en moverse la barra y qué sellos de nivel salen.
+async function medirBarra(page, accion) {
+  await page.evaluate(() => {
+    const m = { t0: null, ultimo: null, sello: [] };
+    window.__barra = m;
+    const marca = () => {
+      const t = performance.now();
+      m.t0 ??= t;
+      m.ultimo = t;
+    };
+    const o = new MutationObserver(marca);
+    o.observe(document.querySelector('#mensaje-barra .barra-pista'), { subtree: true, attributes: true, childList: true });
+    o.observe(document.getElementById('mensaje-chip-puntos'), { characterData: true, childList: true, subtree: true });
+    const sello = document.getElementById('mensaje-barra-sello');
+    new MutationObserver(() => m.sello.push({ t: performance.now(), texto: sello.textContent })).observe(sello, { childList: true, characterData: true, subtree: true });
+  });
+  await accion();
+  await page.waitForTimeout(2600);
+  return page.evaluate(() => ({ dur: window.__barra.ultimo - window.__barra.t0, sello: window.__barra.sello }));
+}
+
+const totalDeBarra = (page) => page.evaluate(() => Number(document.getElementById('mensaje-chip-puntos').textContent.replace(/\D/g, '')));
+const estadoBarra = (page) =>
+  page.evaluate(() => {
+    const barra = document.getElementById('mensaje-barra');
+    return {
+      pleno: barra.dataset.pleno,
+      destello: barra.dataset.destello ?? null,
+      marcas: [...barra.querySelectorAll('.barra-marca')].map((m) => m.dataset.encendida),
+      tramos: [...barra.querySelectorAll('.barra-tramo')].map((x) => ({ pos: x.dataset.posicion, tramo: x.dataset.tramo, pista: x.dataset.pista, ancho: Number(x.style.getPropertyValue('--ancho')), fondo: getComputedStyle(x).backgroundImage })),
+      sello: document.getElementById('mensaje-barra-sello').textContent
+    };
+  });
+
+test('662 barra: tramo en 0,9 s con el color de su tramo (rayado con pista), contador, marcas, sello de 2 s, dorada con 5.000 y reanudar sin animar', { skip: saltar, timeout: 400000 }, async () => {
+  const nav = chromium ?? webkit;
+  for (const idioma of IDIOMAS) {
+    const g = t(idioma);
+    const page = await partidaV3(nav, { idioma, ancho: 390, alto: 844 });
+    assert.deepEqual((await estadoBarra(page)).tramos, [], 'barra vacía');
+    assert.equal(await totalDeBarra(page), 0);
+    let total = 0;
+    let sellos = 0;
+    for (let i = 0; i < 5; i++) {
+      await listo(page);
+      if (i === 0) {
+        await page.click('#mensaje-pista');
+        await page.waitForTimeout(800);
+        await clavar(page, pistas2[0].c[0], pistas2[0].c[1]);
+      } else await clavar(page, origen2(i).lat, origen2(i).lon);
+      const medicion = await medirBarra(page, () => confirmar(page));
+      const puntos = (await almacenPartida(page)).puntos[i];
+      assert.ok(puntos > 0, `${idioma} mensaje ${i + 1}: hay puntos que animar`);
+      assert.ok(medicion.dur >= 850 && medicion.dur <= 1060, `${idioma} mensaje ${i + 1}: el tramo crece en ${Math.round(medicion.dur)} ms`);
+      const cruzadas = marcasCruzadas(total, total + puntos);
+      total += puntos;
+      assert.equal(await totalDeBarra(page), total, 'el contador termina en el total');
+      const e = await estadoBarra(page);
+      const tramo = e.tramos.find((x) => x.pos === String(i + 1));
+      assert.equal(tramo.tramo, puntos >= 750 ? 'alto' : puntos >= 250 ? 'medio' : 'bajo');
+      assert.equal(tramo.pista, i === 0 ? 'si' : 'no');
+      assert.equal(/repeating-linear-gradient/.test(tramo.fondo), i === 0, 'rayado solo con pista');
+      assert.ok(Math.abs(tramo.ancho - puntos / 5000) < 1e-6);
+      assert.deepEqual(e.marcas, MARCAS.map((u) => (u <= total ? 'si' : 'no')));
+      if (cruzadas.length === 0) assert.deepEqual(medicion.sello.filter((x) => x.texto !== ''), [], `${idioma} mensaje ${i + 1}: sin marca cruzada no hay sello`);
+      else {
+        const k = MARCAS.indexOf(cruzadas[cruzadas.length - 1]) + 1;
+        const puesto = medicion.sello.filter((x) => x.texto !== '').pop();
+        assert.equal(puesto.texto, g.tarjeta.frases_mensaje[k].toLocaleUpperCase(idioma === 'es' ? 'es-ES' : 'en-US'), `${idioma}: frase del nivel ${k}`);
+        const quitado = medicion.sello.find((x) => x.texto === '' && x.t > puesto.t);
+        assert.ok(quitado && Math.abs(quitado.t - puesto.t - 2000) <= 350, `${idioma}: el sello se quita a los 2 s (${quitado ? Math.round(quitado.t - puesto.t) : 'nunca'})`);
+        sellos++;
+      }
+      if (i < 4) await siguiente(page);
+    }
+    assert.ok(sellos >= 1, 'al menos un sello de nivel en la partida');
+    await siguiente(page);
+    await page.waitForSelector('#pantalla-resultado:not([hidden])');
+    const lupas = await page.evaluate(() => [...document.querySelectorAll('#resultado-revision button')].map((b) => ({ pista: b.dataset.pista ?? null, lupa: b.querySelectorAll('.mini-lupa').length, lector: b.querySelector('.solo-lectores').textContent })));
+    assert.deepEqual(lupas.map((l) => l.pista), ['si', null, null, null, null]);
+    assert.deepEqual(lupas.map((l) => l.lupa), [1, 0, 0, 0, 0]);
+    assert.match(lupas[0].lector, idioma === 'es' ? /con pista/ : /with hint/);
+    assert.deepEqual(page.errores, []);
+    await page.ctx.close();
+  }
+
+  // Pleno: barra dorada con destello
+  const page = await partidaV3(nav, { idioma: 'es', ancho: 390, alto: 844 });
+  for (let i = 0; i < 5; i++) {
+    await listo(page);
+    await clavar(page, origen2(i).lat, origen2(i).lon);
+    await confirmar(page);
+    if (i < 4) await siguiente(page);
+  }
+  await page.waitForTimeout(1300);
+  const e = await estadoBarra(page);
+  assert.equal(await totalDeBarra(page), 5000, 'el ejemplo permite un pleno con el centro de cada zona');
+  assert.equal(e.pleno, 'si');
+  assert.equal(e.destello, 'si');
+  assert.deepEqual(e.marcas, ['si', 'si', 'si', 'si']);
+  assert.ok(e.tramos.every((x) => !/repeating/.test(x.fondo)), 'sin rayas en el pleno');
+  await page.ctx.close();
+
+  // Reanudar a mitad: tramos, marcas y total en su estado final, sin animación ni sello
+  const c = await partidaV3(nav, { idioma: 'en', ancho: 390, alto: 844 });
+  for (let i = 0; i < 2; i++) {
+    await listo(c);
+    await clavar(c, origen2(i).lat, origen2(i).lon);
+    await confirmar(c);
+    await siguiente(c);
+  }
+  await listo(c);
+  await c.reload();
+  await portadaLista(c);
+  await c.click('#pantalla-portada [data-reto-boton="mensaje"]');
+  await c.waitForSelector('#pantalla-mensaje:not([hidden])[data-cargando="no"]');
+  const r = await estadoBarra(c);
+  assert.equal(r.tramos.length, 2, 'los dos tramos ya están, sin animar');
+  assert.equal(await totalDeBarra(c), 2000);
+  assert.deepEqual(r.marcas, ['si', 'no', 'no', 'no']);
+  assert.equal(r.sello, '', 'sin sello al reanudar');
+  assert.notEqual(r.destello, 'si');
+  await c.ctx.close();
+});
+
+test('662 con prefers-reduced-motion: reduce la barra va a su estado final, sin animaciones ni sello (el anuncio sí)', { skip: saltar, timeout: 120000 }, async () => {
+  const nav = chromium ?? webkit;
+  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', locale: 'es-ES' });
+  const page = await pagina(nav, { contexto: ctx, fecha: FECHA_V3, idioma: 'es' });
+  await abrirPartida(page);
+  for (let i = 0; i < 3; i++) {
+    if (i > 0) await listo(page);
+    await clavar(page, origen2(i).lat, origen2(i).lon);
+    await confirmar(page);
+    const m = await page.evaluate(() => ({
+      animaciones: document.getAnimations().filter((a) => a.effect?.target?.closest?.('#mensaje-barra')).map((a) => `${a.constructor.name} ${a.animationName ?? a.transitionProperty} ${a.effect.target.className}`),
+      sello: document.getElementById('mensaje-barra-sello').textContent,
+      anuncio: document.getElementById('mensaje-anuncio').textContent
+    }));
+    assert.deepEqual(m.animaciones, [], 'ninguna animación activa en la barra');
+    assert.equal(m.sello, '', 'sin sello con movimiento reducido');
+    assert.equal(await totalDeBarra(page), (await almacenPartida(page)).puntos.slice(0, i + 1).reduce((x, y) => x + y, 0), 'el total está en su valor final al instante');
+    if (i === 1) assert.match(m.anuncio, /Nivel alcanzado/, 'el anuncio sí se dice al cruzar 1.500');
+    if (i < 2) await siguiente(page);
+  }
+  assert.deepEqual(page.errores, []);
+  await ctx.close();
+});
+
+// 663: composición sin scroll en los cinco tamaños con la barra y el botón de pista
+async function medirV3(page, etiqueta, nombre, ctx) {
+  const m = await medidas(page);
+  const pista = await page.evaluate(() => {
+    const b = document.getElementById('mensaje-pista');
+    if (b.hidden || b.getClientRects().length === 0) return null;
+    const r = b.getBoundingClientRect();
+    return { a: 'pista', arriba: r.top, abajo: r.bottom, izq: r.left, der: r.right };
+  });
+  sinDesbordes({ ...m, botones: [...m.botones, pista] }, `${etiqueta} ${nombre}`);
+  const barra = await page.evaluate(() => {
+    const etq = [...document.querySelectorAll('.barra-marca-etiqueta')].map((e) => e.getBoundingClientRect());
+    let solapa = false;
+    for (let i = 0; i < etq.length; i++) for (let j = i + 1; j < etq.length; j++) if (etq[i].left < etq[j].right && etq[j].left < etq[i].right && etq[i].top < etq[j].bottom && etq[j].top < etq[i].bottom) solapa = true;
+    const b = document.getElementById('mensaje-barra').getBoundingClientRect();
+    return { solapa, fuera: etq.some((r) => r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5), alto: b.height };
+  });
+  assert.equal(barra.solapa, false, `${etiqueta} ${nombre}: etiquetas de la barra solapadas`);
+  assert.equal(barra.fuera, false, `${etiqueta} ${nombre}: etiqueta de la barra cortada`);
+  assert.ok(barra.alto < 48, `${etiqueta} ${nombre}: barra de ${barra.alto} px`);
+  await foto(page, `v3-${nombre}`, ctx);
+}
+
+async function recorridoV3(nav, ancho, alto, idioma, pleno) {
+  const etiqueta = `chromium ${ancho}x${alto} ${idioma}${pleno ? ' pleno' : ''}`;
+  const ctx = { motor: 'chromium', ancho, alto, idioma };
+  const page = await partidaV3(nav, { ancho, alto, idioma });
+  try {
+    if (!pleno) {
+      await listo(page);
+      await medirV3(page, etiqueta, 'barra-vacia', ctx);
+      await clavar(page, 20, 10);
+      await medirV3(page, etiqueta, 'responder-chincheta', ctx);
+      await page.click('#mensaje-pista');
+      await page.waitForTimeout(900);
+      await medirV3(page, etiqueta, 'responder-pista', ctx);
+      await confirmar(page);
+      await page.waitForTimeout(1200);
+      await medirV3(page, etiqueta, 'revelacion-pista', ctx);
+      if (await page.isVisible('#mensaje-traduccion-boton')) {
+        await page.click('#mensaje-traduccion-boton');
+        await page.waitForTimeout(300);
+        await medirV3(page, etiqueta, 'revelacion-pista-traduccion', ctx);
+      }
+      for (let i = 1; i < 5; i++) {
+        await siguiente(page);
+        await listo(page);
+        await clavar(page, origen2(i).lat, origen2(i).lon);
+        await confirmar(page);
+        await page.waitForTimeout(i === 3 ? 450 : 1200);
+        if (i === 3) await medirV3(page, etiqueta, 'cuatro-tramos-con-sello', ctx);
+      }
+    } else {
+      for (let i = 0; i < 5; i++) {
+        await listo(page);
+        await clavar(page, origen2(i).lat, origen2(i).lon);
+        await confirmar(page);
+        await page.waitForTimeout(i === 4 ? 1000 : 300);
+        if (i < 4) await siguiente(page);
+      }
+      await medirV3(page, etiqueta, 'pleno', ctx);
+    }
+    if (!pleno) {
+      await siguiente(page);
+      await page.waitForSelector('#pantalla-resultado:not([hidden])');
+      sinDesbordes(await medidas(page), `${etiqueta} resultado`);
+      await foto(page, 'v3-resultado', ctx);
+    }
+    assert.deepEqual(page.errores, [], `${etiqueta}: errores de página`);
+  } finally {
+    await page.ctx.close().catch(() => {});
+  }
+}
+
+test('663 sin scroll ni cortes en los cinco tamaños con la barra y el botón de pista (vacía, pista, traducción, cuatro tramos con sello, pleno y resultado), en y es', { skip: saltar, timeout: 580000 }, async () => {
+  if (!chromium) return;
+  for (const idioma of IDIOMAS) {
+    await Promise.all(TAMANOS.map(([ancho, alto]) => recorridoV3(chromium, ancho, alto, idioma, false)));
+    await Promise.all(TAMANOS.map(([ancho, alto]) => recorridoV3(chromium, ancho, alto, idioma, true)));
+  }
+});
+
+test('667 PNG con pista: la lupa solo aparece en la ficha del mensaje con pista', { skip: saltar, timeout: 240000 }, async () => {
+  const nav = chromium ?? webkit;
+  const page = await partidaV3(nav, { idioma: 'es' });
+  for (let i = 0; i < 5; i++) {
+    await listo(page);
+    if (i === 2) {
+      await page.click('#mensaje-pista');
+      await page.waitForTimeout(800);
+      await pincharCentroMapa(page);
+    } else await clavar(page, origen2(i).lat, origen2(i).lon);
+    await confirmar(page);
+    await siguiente(page);
+  }
+  await page.waitForSelector('#pantalla-resultado:not([hidden])');
+  const partida = await almacenPartida(page);
+  assert.equal(partida.pista, 2);
+  const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#pantalla-resultado [data-accion="compartir"]')]);
+  const buf = fs.readFileSync(await descarga.path());
+  assert.deepEqual({ ancho: buf.readUInt32BE(16), alto: buf.readUInt32BE(20) }, { ancho: 1080, alto: 1080 });
+  if (GRABAR) fs.writeFileSync(path.join(DIR_PNG, 'mensaje-es-pista.png'), buf);
+  // Con el mismo dibujo, la diferencia entre con y sin pista cae solo en la ficha 3
+  const zona = await page.evaluate(async (puntos) => {
+    const { datosTarjeta, dibujarTarjeta, DISENO } = await import('/js/compartir.js');
+    const { TEXTOS } = await import('/js/textos.js');
+    const { LOCALES } = await import('/js/diario.js');
+    const datos = (pista) => datosTarjeta({ reto: 'mensaje', n: 2, fechaTexto: '22 dic 2026', puntos, pista, racha: 1, archivo: false, locale: LOCALES.es, idioma: 'es', textos: TEXTOS.es.tarjeta });
+    const pintar = (pista) => {
+      const c = document.createElement('canvas');
+      c.width = DISENO.lienzo.ancho;
+      c.height = DISENO.lienzo.alto;
+      const ctx = c.getContext('2d');
+      dibujarTarjeta(ctx, datos(pista));
+      return ctx.getImageData(0, 0, c.width, c.height).data;
+    };
+    const con = pintar(2);
+    const sin = pintar(null);
+    let n = 0;
+    let x0 = 1e9;
+    let x1 = -1;
+    for (let i = 0; i < con.length; i += 4) {
+      if (con[i] !== sin[i] || con[i + 1] !== sin[i + 1] || con[i + 2] !== sin[i + 2]) {
+        const px = (i / 4) % DISENO.lienzo.ancho;
+        n++;
+        x0 = Math.min(x0, px);
+        x1 = Math.max(x1, px);
+      }
+    }
+    return { n, x0, x1, ficha: DISENO.fichas };
+  }, partida.puntos);
+  assert.ok(zona.n > 30, `la lupa se dibuja (${zona.n} píxeles)`);
+  assert.ok(zona.x1 - zona.x0 < 60, `la lupa es pequeña y está en una sola ficha (${JSON.stringify(zona)})`);
+  assert.deepEqual(page.errores, []);
+  await page.ctx.close();
 });
