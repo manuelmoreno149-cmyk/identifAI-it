@@ -1,4 +1,4 @@
-// Mensaje interceptado (spec 17.6): npm run mensajes. La consola nunca muestra textos, idiomas, zonas ni notas.
+// Mensaje interceptado (spec 17.6 y 21): npm run mensajes. La consola nunca muestra textos, idiomas, zonas ni centros de pista.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,12 +21,11 @@ import { leerLocales, archivosNombres, indicesNombres, leerGentilicios, LOCALES_
 import { descargarTatoeba, listadosDe, listaArchivos, rutaTatoeba, rutaEnlaces, REVISIONES, SUFIJOS } from './mensajes-tatoeba-descargas.mjs';
 import { mapaDestino } from './mensajes-traduccion.mjs';
 import { leerFrases, leerIdsValidos, leerEnlaces, leerRevisiones } from './mensajes-tatoeba.mjs';
-import { escritorCorpus, estaEnArchivo, rutaCorpus } from './mensajes-corpus.mjs';
 import { FUENTES_NOTO, listaNoto, puntosDeCmap, textoCubierto } from './mensajes-fuentes-noto.mjs';
 import { construirMapa, textoMapa, MAPA_MAX_BYTES } from './mensajes-mapa.mjs';
 import { construirBanco, construirBancoTatoeba, resumenBanco, FUENTE_UDHR } from './mensajes-banco.mjs';
-import { crearGenerador, normalizar } from './mensajes-inventar.mjs';
 import { seleccionarDias } from './mensajes-seleccion.mjs';
+import { informeTraducciones, lineasInforme } from './mensajes-informe.mjs';
 import {
   construirPropuesta,
   descartar,
@@ -37,10 +36,15 @@ import {
   idsOcupados,
   semillaNueva,
   diasOfuscados,
-  escribirLote
+  escribirLote,
+  leerRetirables,
+  usosRehacer,
+  comprobarRehacer,
+  publicarRehecho
 } from './mensajes-propuesta.mjs';
 import { paginaRevision, recuentoDia, LISTA_REVISION_MENSAJES } from './mensajes-revision.mjs';
 import { validarMapa } from '../js/mensaje.js';
+import { fechaMadrid } from '../js/diario.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -52,7 +56,6 @@ export const rutas = (raiz = RAIZ) => {
     banco: path.join(privado, 'banco.json'),
     anterior: path.join(privado, 'banco.anterior.json'),
     ajustes: path.join(privado, 'ajustes.json'),
-    corpus: path.join(privado, 'corpus'),
     propuesta: path.join(privado, 'propuesta.json'),
     fuentesPropuesta: path.join(privado, 'propuesta'),
     mapa: path.join(raiz, 'data', 'mapa.json'),
@@ -106,15 +109,6 @@ export function escribirMapa(r, mapa, forzado = false) {
   fs.writeFileSync(r.mapa, texto);
   return 'escrito';
 }
-
-// Comparación de los inventados contra todas las frases de Tatoeba de su alfabeto.
-export const comprobadorCorpus = (dir) => ({
-  existe(alfabeto, ventanas) {
-    const ruta = rutaCorpus(dir, alfabeto);
-    if (!fs.existsSync(ruta)) throw new Error('Falta el corpus de comparación: ejecuta npm run mensajes -- --banco.');
-    return estaEnArchivo(ruta, ventanas);
-  }
-});
 
 // Lector de las frases de cada idioma a partir de las descargas (cada archivo se comprueba contra el manifiesto).
 function lectorTatoeba(descargas, manifiesto) {
@@ -224,17 +218,6 @@ export function fuenteTraducciones({ rutasDe, enlace, dudosas }) {
   };
 }
 
-// Comprueba que cada alfabeto con idiomas elegibles puede dar un texto inventado (17.7).
-export function resumenInventados(banco, fuentes) {
-  const generador = crearGenerador(banco, fuentes);
-  const con = [];
-  const sin = [];
-  for (const alfabeto of generador.alfabetos()) (generador.generar({ alfabeto, semilla: 'comprobacion' }) ? con : sin).push(alfabeto);
-  const salida = [`Alfabetos con inventados: ${con.length} (${con.join(', ')}).`];
-  if (sin.length > 0) salida.push(`AVISO: sin inventados posibles: ${sin.join(', ')}.`);
-  return salida;
-}
-
 export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().toISOString().slice(0, 10) } = {}) {
   const r = rutas(raiz);
   const manifiesto = leerManifiesto(r.descargas);
@@ -257,25 +240,16 @@ export function ordenBanco({ raiz = RAIZ, forzado = false, fecha = new Date().to
     fecha,
     manifiesto: createHash('sha256').update(fs.readFileSync(path.join(r.descargas, 'manifiesto.json'))).digest('hex')
   };
-  let banco;
-  if (FUENTE_UDHR) {
-    banco = construirBanco({ ...comun, indice: leerIndiceUdhr(leer('udhr/index.xml')), leerUdhr: (f) => leer(`udhr/udhr_${f}.xml`) });
-  } else {
-    const corpus = escritorCorpus(r.corpus, normalizar);
-    try {
-      banco = construirBancoTatoeba({ ...comun, ...lectorTatoeba(r.descargas, manifiesto), todas: (a, t) => corpus.anadir(a, t) });
-    } finally {
-      corpus.cerrar();
-    }
-  }
+  const banco = FUENTE_UDHR
+    ? construirBanco({ ...comun, indice: leerIndiceUdhr(leer('udhr/index.xml')), leerUdhr: (f) => leer(`udhr/udhr_${f}.xml`) })
+    : construirBancoTatoeba({ ...comun, ...lectorTatoeba(r.descargas, manifiesto) });
   const estadoMapa = escribirMapa(r, mapa, forzado);
   if (anterior) fs.copyFileSync(r.banco, r.anterior);
   fs.writeFileSync(r.banco, JSON.stringify(banco) + '\n');
   const bytes = Buffer.byteLength(textoMapa(mapa));
   const mensajes = [
     `data/mapa.json: ${estadoMapa}, ${Object.keys(mapa.paises).length} países, ${Math.round(bytes / 1024)} KB (${descartadas.length} entidades de Natural Earth sin código descartadas).`,
-    ...resumenBanco(banco),
-    ...resumenInventados(banco, FUENTE_UDHR ? cobertura : { ...cobertura, ...comprobadorCorpus(r.corpus) })
+    ...resumenBanco(banco)
   ];
   if (bytes > MAPA_MAX_BYTES) mensajes.push('AVISO: el mapa supera los 600 KB: sube la tolerancia y regístralo.');
   return { banco, mensajes };
@@ -297,7 +271,6 @@ function notoDe(r, noto) {
   const manifiesto = leerManifiesto(r.descargas);
   return {
     ...coberturaNoto(r.descargas, manifiesto),
-    ...(FUENTE_UDHR ? {} : comprobadorCorpus(r.corpus)),
     leer: (alfabeto) => leerDescarga(r.descargas, FUENTES_NOTO[alfabeto].archivo, manifiesto),
     licencia: () => leerDescarga(r.descargas, 'noto/LICENSE', manifiesto).toString('utf8')
   };
@@ -328,7 +301,7 @@ const resumenDias = (propuesta) =>
 
 const relativa = (raiz, ruta) => path.relative(raiz, ruta).split(path.sep).join('/');
 
-async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = false, noto, semilla, fecha = new Date().toISOString().slice(0, 10) }) {
+async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = false, rehacerDesde = null, noto, semilla, fecha = new Date().toISOString().slice(0, 10), hoy = fechaMadrid(new Date()) }) {
   const r = rutas(raiz);
   if (!ejemplo && !nueva && fs.existsSync(r.propuesta)) {
     const p = leerJson(fs.readFileSync(r.propuesta, 'utf8'), 'propuesta.json');
@@ -337,10 +310,22 @@ async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = fal
   let desde = 1;
   let hasta = 7;
   let publicados = { numeros: [], usos: [] };
+  let reemplaza = null;
+  let retirables = [];
   if (!ejemplo) {
     publicados = leerPublicados(r.mensajes);
     desde = (publicados.numeros.at(-1) ?? 0) + 1;
-    if (dias !== null) hasta = desde + dias - 1;
+    if (rehacerDesde !== null) {
+      // Rehace N..M (21.2.3): nunca hoy ni mañana ni los heredados.
+      const ultimo = publicados.numeros.at(-1) ?? null;
+      comprobarRehacer({ desde: rehacerDesde, hoy, hastaPublicado: ultimo });
+      if (!Array.from({ length: ultimo - rehacerDesde + 1 }, (_, k) => rehacerDesde + k).every((n) => publicados.numeros.includes(n))) throw new Error(`Faltan días publicados entre el n.º ${rehacerDesde} y el ${ultimo}: ejecuta npm run validar.`);
+      desde = rehacerDesde;
+      hasta = dias !== null ? desde + dias - 1 : ultimo;
+      if (hasta < ultimo) throw new Error(`--dias=${dias} no llega al último día publicado (n.º ${ultimo}): quedaría un hueco.`);
+      reemplaza = [rehacerDesde, ultimo];
+      retirables = leerRetirables(r.mensajes, rehacerDesde, ultimo);
+    } else if (dias !== null) hasta = desde + dias - 1;
     else {
       const ultimo = ultimoNumeroDelCalendario(raiz);
       if (ultimo === null) return ['Mensaje interceptado no tiene fecha de lanzamiento: nada que proponer (usa --dias=K o --ejemplo).'];
@@ -351,10 +336,11 @@ async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = fal
   const banco = leerBanco(r);
   const mapa = leerMapa(r);
   const fuentes = notoDe(r, noto);
-  const generador = crearGenerador(banco, fuentes);
   const semillaUsada = ejemplo ? 'ejemplo' : (semilla ?? semillaNueva());
-  const seleccion = seleccionarDias({ banco, generador, desde, hasta, semilla: semillaUsada, usos: ejemplo ? [] : historial(banco, publicados) });
+  const usos = ejemplo ? [] : reemplaza ? usosRehacer(historial(banco, publicados), retirables, reemplaza) : historial(banco, publicados);
+  const seleccion = seleccionarDias({ banco, desde, hasta, semilla: semillaUsada, usos });
   if (seleccion.dias.length === 0) throw seleccion.error;
+  if (reemplaza && seleccion.error) throw seleccion.error; // un rehecho a medias dejaría un hueco
 
   const carpeta = ejemplo ? r.ejemplo : r.revision;
   const dirFuentes = ejemplo ? path.join(r.ejemplo, 'fuentes') : r.fuentesPropuesta;
@@ -367,7 +353,8 @@ async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = fal
     creada: fecha,
     dir: dirFuentes,
     leerNoto: fuentes.leer,
-    ocupados: idsOcupados(raiz, banco)
+    ocupados: idsOcupados(raiz, banco),
+    reemplaza
   });
   escribirPropuesta(carpeta, rutaPropuesta, propuesta, banco, mapa, dirFuentes, ejemplo);
   if (ejemplo) {
@@ -380,6 +367,7 @@ async function proponer({ raiz = RAIZ, dias = null, nueva = false, ejemplo = fal
     escribirLote({ destino: r.ejemplo, dias: diasOfuscados(propuesta), ids, dir: dirFuentes });
   }
   return [
+    ...(reemplaza ? [`Rehace los n.º ${reemplaza[0]}–${reemplaza[1]} ya publicados (se retiran a privado/mensajes/retirados/ al publicar; sus fragmentos y frases quedan vetados).`] : []),
     ...resumenDias(propuesta),
     ...(seleccion.error ? [`AVISO: ${seleccion.error.message}. Se proponen los días anteriores.`] : []),
     `Página de revisión${ejemplo ? ' de PRUEBA (no publica nada)' : ''}: ${relativa(raiz, path.join(carpeta, 'revision.html'))} (huella ${propuesta.huella.slice(0, 12)}).`,
@@ -398,12 +386,14 @@ async function ordenDescartar({ raiz = RAIZ, pedidos, noto }) {
   const r = rutas(raiz);
   const banco = leerBanco(r);
   const fuentes = notoDe(r, noto);
+  const pendiente = leerPendiente(r);
+  const publicados = leerPublicados(r.mensajes);
+  const usos = Array.isArray(pendiente.reemplaza) ? usosRehacer(historial(banco, publicados), leerRetirables(r.mensajes, ...pendiente.reemplaza), pendiente.reemplaza) : historial(banco, publicados);
   const { propuesta, viejas } = await descartar({
-    propuesta: leerPendiente(r),
+    propuesta: pendiente,
     pedidos,
     banco,
-    generador: crearGenerador(banco, fuentes),
-    usos: historial(banco, leerPublicados(r.mensajes)),
+    usos,
     dir: r.fuentesPropuesta,
     leerNoto: fuentes.leer,
     ocupados: idsOcupados(raiz, banco)
@@ -413,23 +403,33 @@ async function ordenDescartar({ raiz = RAIZ, pedidos, noto }) {
   return [`Cambiados ${pedidos.length} mensajes.`, ...resumenDias(propuesta), `Vuelve a revisar ${relativa(raiz, path.join(r.revision, 'revision.html'))} (huella ${propuesta.huella.slice(0, 12)}).`];
 }
 
-function ordenPublicar({ raiz = RAIZ, noto }) {
+function ordenPublicar({ raiz = RAIZ, noto, hoy = fechaMadrid(new Date()), simularFallo = null }) {
   const r = rutas(raiz);
   const propuesta = leerPendiente(r);
   const banco = leerBanco(r);
   const fuentes = notoDe(r, noto);
+  const certificada = ['Lista de revisión certificada:', ...LISTA_REVISION_MENSAJES.map((x, k) => `  ${k + 1}. ${x}`)];
+  if (propuesta.reemplaza) {
+    const escribirBanco = () => fs.writeFileSync(r.banco, `${JSON.stringify(banco)}\n`);
+    const hecho = publicarRehecho({ raiz, propuesta, dir: r.fuentesPropuesta, banco, licencia: fuentes.licencia, hoy, escribirBanco, simularFallo });
+    borrarFuentes(r.fuentesPropuesta);
+    fs.rmSync(r.propuesta);
+    return [...certificada, `Mensajes: rehechos ${hecho.dias} días (n.º ${hecho.desde}–${hecho.hasta}), retirados a ${hecho.retirados}/. Ejecuta npm run validar.`];
+  }
   const total = publicar({ raiz, propuesta, dir: r.fuentesPropuesta, banco, licencia: fuentes.licencia });
   fs.writeFileSync(r.banco, `${JSON.stringify(banco)}\n`);
   borrarFuentes(r.fuentesPropuesta);
   fs.rmSync(r.propuesta);
-  return [
-    'Lista de revisión certificada:',
-    ...LISTA_REVISION_MENSAJES.map((x, k) => `  ${k + 1}. ${x}`),
-    `Mensajes: publicados ${total} días (n.º ${propuesta.desde}–${propuesta.hasta}). Ejecuta npm run validar.`
-  ];
+  return [...certificada, `Mensajes: publicados ${total} días (n.º ${propuesta.desde}–${propuesta.hasta}). Ejecuta npm run validar.`];
 }
 
-const USO = 'Uso: npm run mensajes [-- --descargar | --banco [--mapa-forzado] | --dias=K | --nueva | --descartar=N.P[,N.P] | --inventar=N.P[,N.P] | --revisado | --ejemplo]';
+// Informe del banco y simulación de 365 días con 8 semillas (21.2.5): solo recuentos. Devuelve también si hay que parar.
+function ordenInforme({ raiz = RAIZ }) {
+  const informe = informeTraducciones(leerBanco(rutas(raiz)));
+  return { mensajes: lineasInforme(informe), parada: informe.parada };
+}
+
+const USO = 'Uso: npm run mensajes [-- --descargar | --banco [--mapa-forzado] | --informe | --dias=K | --nueva | --rehacer-desde=N [--dias=K] [--nueva] | --descartar=N.P[,N.P] | --revisado | --ejemplo]';
 
 // Opciones de propuesta -> mensajes, o null si la combinación no es válida.
 async function ordenDiaria(argv, opciones) {
@@ -438,12 +438,6 @@ async function ordenDiaria(argv, opciones) {
     return proponer({ ...opciones, ejemplo: true });
   }
   if (argv.length === 1 && argv[0] === '--revisado') return ordenPublicar(opciones);
-  if (argv.length === 1 && argv[0].startsWith('--inventar=')) {
-    // Cambia un mensaje real por uno inventado (el día no puede pasar de 2 inventados).
-    const pedidos = argv[0].slice('--inventar='.length).split(',').map((x) => /^([1-9]\d{0,4})\.([1-5])$/.exec(x));
-    if (pedidos.some((m) => m === null)) throw new Error('--inventar espera N.P[,N.P…] (número de mensaje y posición de 1 a 5).');
-    return ordenDescartar({ ...opciones, pedidos: pedidos.map((m) => ({ n: Number(m[1]), posicion: Number(m[2]), inventar: true })) });
-  }
   if (argv.length === 1 && argv[0].startsWith('--descartar=')) {
     const pedidos = argv[0].slice('--descartar='.length).split(',').map((x) => /^([1-9]\d{0,4})\.([1-5])$/.exec(x));
     if (pedidos.some((m) => m === null)) throw new Error('--descartar espera N.P[,N.P…] (número de mensaje y posición de 1 a 5).');
@@ -451,13 +445,16 @@ async function ordenDiaria(argv, opciones) {
   }
   let dias = null;
   let nueva = false;
+  let rehacerDesde = null;
   for (const a of argv) {
     const m = /^--dias=([1-9]\d?)$/.exec(a);
+    const r = /^--rehacer-desde=([1-9]\d{0,4})$/.exec(a);
     if (a === '--nueva' && !nueva) nueva = true;
     else if (m && dias === null && Number(m[1]) <= 60) dias = Number(m[1]);
+    else if (r && rehacerDesde === null) rehacerDesde = Number(r[1]);
     else return null;
   }
-  return proponer({ ...opciones, dias, nueva });
+  return proponer({ ...opciones, dias, nueva, rehacerDesde });
 }
 
 export async function ejecutar(argv = [], opciones = {}) {
@@ -465,6 +462,10 @@ export async function ejecutar(argv = [], opciones = {}) {
     if (argv.length === 1 && argv[0] === '--descargar') {
       const r = await ordenDescargar(opciones);
       return { codigo: 0, mensajes: [`Descargas: ${r.nuevos} archivos nuevos, ${r.repetidos} ya estaban.`] };
+    }
+    if (argv.length === 1 && argv[0] === '--informe') {
+      const { mensajes, parada } = ordenInforme(opciones);
+      return { codigo: parada ? 2 : 0, mensajes };
     }
     if (argv[0] === '--banco' && argv.slice(1).every((a) => a === '--mapa-forzado')) {
       const { mensajes } = ordenBanco({ ...opciones, forzado: argv.includes('--mapa-forzado') });

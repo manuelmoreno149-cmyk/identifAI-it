@@ -8,6 +8,8 @@ import {
   desofuscarFichaMensaje,
   desofuscarTextoMensaje,
   desofuscarTraduccionMensaje,
+  desofuscarPistaMensaje,
+  pistaCorresponde,
   traduccionCorresponde,
   contarGrafemas,
   validarDiaMensajes,
@@ -16,7 +18,7 @@ import {
 } from '../js/mensaje.js';
 import { LANZAMIENTOS, diasEntre, fechaDelDia } from '../js/diario.js';
 import { contieneSubcadenaProhibida } from './temas.mjs';
-import { VENTANA } from './mensajes-seleccion.mjs';
+import { VENTANA, MENSAJES_HEREDADOS_HASTA } from './mensajes-seleccion.mjs';
 import { resolverMarcasMensaje, comprobarPalabrasMensaje, palabraDeMensaje } from './paginas.mjs';
 import { ARCHIVOS_CREDITOS } from './creditos.mjs';
 
@@ -31,6 +33,9 @@ export const LINEAS_URL_PERMITIDAS = Object.freeze([
 
 // Texto de un archivo de js/ sin esas tres líneas (solo en js/mensaje.js); lo demás con URL sigue siendo error.
 export function sinUrlsPermitidas(rutaRelativa, texto) {
+  if (rutaRelativa === 'js/estadisticas.js') {
+    return texto.split(/\r?\n/).filter((l) => !/^export const URL_ESTADISTICAS = 'https:\/\/[a-z0-9.-]+';\s*$/.test(l)).join('\n');
+  }
   if (rutaRelativa !== 'js/mensaje.js') return texto;
   return texto
     .split(/\r?\n/)
@@ -193,9 +198,12 @@ export function validarMensajes({ raiz, estricto = false, git = true, lanzamient
     const obj = json(`data/mensajes/${n}.json`);
     if (obj === null) continue;
     if (!validarDiaMensajes(obj, n)) {
-      error(`data/mensajes/${n}.json: no cumple la estructura de la versión 2.`);
+      error(`data/mensajes/${n}.json: no cumple la estructura (versión 2 o 3).`);
       continue;
     }
+    // Versión 2 solo en los días heredados (n.º 1 a 3); desde el 4, versión 3 con pistas y sin inventados (21.2.4).
+    const heredado = n <= MENSAJES_HEREDADOS_HASTA;
+    if (obj.version === 2 && !heredado) error(`Mensaje n.º ${n}: versión 2 desde el n.º ${MENSAJES_HEREDADOS_HASTA + 1} (debe ser la versión 3, con pistas).`);
     let inventados = 0;
     for (let i = 0; i < 5; i++) {
       const t = desofuscarTextoMensaje(obj.textos[i], obj.clave, n, i);
@@ -210,13 +218,21 @@ export function validarMensajes({ raiz, estricto = false, git = true, lanzamient
         const legible = (x, iso) => ficha.i === iso || traduccion[x] !== null;
         if (!legible('en', 'eng') || !legible('es', 'spa')) error(`Mensaje n.º ${n}, posición ${i + 1}: texto de menos de 100 grafemas sin traducción completa.`);
       }
-      if (ficha?.t === 1) inventados++;
+      if (ficha?.t === 1) {
+        inventados++;
+        if (obj.version === 3 || !heredado) error(`Mensaje n.º ${n}.${i + 1}: un día de la versión 3 (o desde el n.º ${MENSAJES_HEREDADOS_HASTA + 1}) no puede tener inventados.`);
+      }
+      if (obj.version === 3) {
+        const pista = desofuscarPistaMensaje(obj.pistas[i], obj.clave, n, i);
+        if (pista === null) error(`Mensaje n.º ${n}.${i + 1}: la pista no se puede descifrar.`);
+        else if (ficha !== null && !pistaCorresponde(pista, ficha)) error(`Mensaje n.º ${n}.${i + 1}: la pista no contiene el origen de su idioma.`);
+      }
       if (ficha !== null && mapa !== null && ficha.p.some((c) => !Object.hasOwn(mapa.paises, c))) {
         error(`Mensaje n.º ${n}.${i + 1}: la zona tiene un país que no está en data/mapa.json.`);
       }
       if (t !== null) mensajes.push({ n, i, texto: t.texto, fuente: t.fuente, ficha, traduccion });
     }
-    if (inventados > 2) error(`Mensaje n.º ${n}: tiene ${inventados} inventados (máximo 2).`);
+    if (inventados > 2) error(`Mensaje n.º ${n}: tiene ${inventados} inventados (máximo 2; los días heredados).`);
   }
 
   // ---------- Fuentes ----------
@@ -322,10 +338,15 @@ export function validarMensajes({ raiz, estricto = false, git = true, lanzamient
   }
 
   if (estricto && banco) {
-    const usos = new Map((banco.usos ?? []).map((u) => [`${u.n}.${u.i}`, u]));
+    // Los usos `retirado` (días rehechos, 21.2.3) ya no cuentan: solo vetan fragmentos y frases.
+    const usos = new Map((banco.usos ?? []).filter((u) => !u.retirado).map((u) => [`${u.n}.${u.i}`, u]));
     const porGrupo = new Map();
+    const frasesRetiradas = new Set((banco.usos ?? []).filter((u) => u.retirado).flatMap((u) => u.frases ?? []));
+    const fuentesRetiradas = new Set((banco.usos ?? []).filter((u) => u.retirado).map((u) => u.fuente));
     for (const { n, i, fuente, ficha } of mensajes) {
       if (ficha === null) continue;
+      if (ficha.s?.some((s) => frasesRetiradas.has(s[0]))) error(`Mensaje n.º ${n}.${i + 1}: usa una frase de un día retirado (vetada para siempre).`);
+      if (fuentesRetiradas.has(fuente)) error(`Mensaje n.º ${n}.${i + 1}: reutiliza la fuente de un día retirado.`);
       const u = usos.get(`${n}.${i}`);
       const mismos =
         u !== undefined && u.t === ficha.t && u.fuente === fuente && (ficha.t === 0 ? u.idioma === ficha.i : JSON.stringify(u.mezcla) === JSON.stringify(ficha.m));
@@ -338,7 +359,7 @@ export function validarMensajes({ raiz, estricto = false, git = true, lanzamient
       porGrupo.set(grupo, n);
     }
     const publicados = new Set(numeros);
-    const sobran = new Set((banco.usos ?? []).filter((u) => !publicados.has(u.n)).map((u) => u.n));
+    const sobran = new Set((banco.usos ?? []).filter((u) => !u.retirado && !publicados.has(u.n)).map((u) => u.n));
     for (const n of sobran) error(`banco.json tiene usos del n.º ${n}, que no está publicado.`);
     for (const f of fuentes) if (!usadas.has(f.replace(/\.woff2$/, ''))) error(`fonts/mensajes/${f}: fuente huérfana (ningún mensaje la usa).`);
   }

@@ -1095,3 +1095,14 @@ Para cambiar una decisión:
 - DP-221 · Los idiomas sin coordenadas de Glottolog dejan de ser elegibles (`sin_origen`). Alternativa: origen en un punto interior del país mayor de su zona.
 - DP-222 · «Has superado al 0 %» se muestra tal cual. Alternativa: no mostrar la línea con x = 0.
 - DP-223 · Se rehace desde el n.º 4 solo si el merge a `main` llega antes del 2026-12-24 00:00 de Madrid; si no, desde el primer día posterior al merge previsto (los anteriores quedan heredados). Alternativa: hacer el merge urgente del lote y la interfaz antes de esa hora.
+
+## Ajustes menores del archivero (Mensaje v2, sin subir versión de la spec)
+- D-415 (vector de regresión): `ofuscarPistaMensaje(PISTA_EJEMPLO,'AAAAAAAA',1,0,()=>0)` = `9m2YEzU5fv+p0QkivSJI+ni/ckZ/rvKvaXtB6tZxcYk+0+682aEqe91zgjkJh2zr` (fijado en tests/mensaje-datos.test.mjs).
+- Lista de revisión de Mensaje: 9 puntos (los 7 de 21.4 más el de traducción y el de textos cortos, que se conservan).
+- `npm run mensajes -- --informe` muestra el informe y la simulación sin tocar nada (código de salida 2 si hay parada).
+- La propuesta pasa a `version: 2` (lleva `reemplaza` y la pista de cada mensaje); `publicar` rechaza una propuesta con `reemplaza` fuera de `--rehacer-desde`.
+- `elegibles()` exige además círculos de Glottolog (`sin_origen`, DP-221), por compatibilidad con bancos antiguos.
+- `--rehacer-desde=N` admite `--nueva`; N debe ser mayor que el día de hoy + 1 y mayor que 3; `--dias` debe llegar al último día publicado. La carpeta de retirados es `privado/mensajes/retirados/AAAA-MM-DD`, con sufijo `-k` si ya existe.
+- Los usos de días retirados llevan `retirado: true` y `frases`: no cuentan para la ventana de 45 días, pero sus fragmentos y frases quedan vetados para siempre.
+- Marcas de contenido: se añade `sin-estadisticas` (contrario de `solo-estadisticas`), cada una sola en su línea; se resuelven según `URL_ESTADISTICAS` de js/estadisticas.js, que debe definirse una sola vez como `export const URL_ESTADISTICAS = null;` o con un origen https entre comillas simples (única URL permitida en js/).
+- `privado/mensajes/corpus/` queda sin uso y sin borrar (el usuario puede eliminarlo).

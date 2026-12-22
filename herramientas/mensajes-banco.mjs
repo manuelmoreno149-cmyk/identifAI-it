@@ -6,7 +6,7 @@ import { extraerArticulos, UMBRAL_STAGE, limpiarTexto } from './mensajes-fuentes
 import { FUENTES_NOTO } from './mensajes-fuentes-noto.mjs';
 import { paisesDe, porcentaje } from './mensajes-zonas.mjs';
 import { nombresQueDelatan } from './mensajes-nombres.mjs';
-import { delatores, frasesUtiles, fragmentosDeFrases, corpusDeFrases, MIN_FRASES, MAX_FRAGMENTOS, TRADUCIBLE_MIN, TRADUCIBLE_FRASES_MAX } from './mensajes-tatoeba.mjs';
+import { delatores, frasesUtiles, fragmentosDeFrases, MIN_FRASES, MAX_FRAGMENTOS, TRADUCIBLE_MIN, TRADUCIBLE_FRASES_MAX } from './mensajes-tatoeba.mjs';
 import { PIVOTES, MAX_SALTOS, TRADUCCION_MAX_GRAFEMAS, traducirFrases, traducirGrupo, traducirGrupoPorLengua, esCompleta, esParcial, tieneCadena, rangoTraduccion } from './mensajes-traduccion.mjs';
 import { ESCRITURAS, FIN_COMPLETO, FIN_CORTADO, INICIO_MALO, minusculaInicial } from './mensajes-texto.mjs';
 
@@ -274,7 +274,8 @@ export const MOTIVOS = Object.freeze({
   construida: 'lengua construida',
   excluido: 'excluido en ajustes.json',
   frases: `menos de ${MIN_FRASES} frases utilizables`,
-  antigua: 'lengua antigua o clásica'
+  antigua: 'lengua antigua o clásica',
+  sin_origen: 'sin coordenadas de origen (la pista las necesita)'
 });
 
 // Lenguas construidas y antiguas o clásicas que Tatoeba tiene y que no se hablan hoy como lengua materna en un lugar.
@@ -319,6 +320,8 @@ function entrada(iso, base, { alfabeto, motivos, extra }) {
   if (!nombre.en || !nombre.es) motivos.push(MOTIVOS.nombre);
   if (CONSTRUIDAS.has(iso) || CONSTRUIDAS_TATOEBA.has(iso)) motivos.push(MOTIVOS.construida);
   if (ANTIGUAS.has(iso) && !FUENTE_UDHR) motivos.push(MOTIVOS.antigua);
+  // Sin punto de Glottolog (ni de su miembro principal) no hay origen para la pista (21.3.4, DP-221).
+  if (!g || g.lat === null || g.lat === undefined) motivos.push(MOTIVOS.sin_origen);
   if (ajuste.excluido) motivos.push(ajuste.motivo ? `${MOTIVOS.excluido}: ${ajuste.motivo}` : MOTIVOS.excluido);
   const auto = dificultadDe(cldr.hablantes, alfabeto);
   return {
@@ -391,7 +394,7 @@ export function construirBanco({ indice, leerUdhr, territorios, alias, glottolog
     if (permitidas.length > 0 && !corpus.some((c) => FUENTES_NOTO[c.alfabeto])) motivos.push(MOTIVOS.fuente);
     else if (permitidas.length > 0 && fragmentos.length < MIN_FRAGMENTOS) motivos.push(MOTIVOS.fragmentos);
     const base = fichaDeIdioma(iso, { territorios, alias, glottolog, paisesMapa, ajustes, nombres });
-    idiomas[iso] = entrada(iso, base, { alfabeto, motivos, extra: { traducciones: permitidas.map((e) => e.f), fragmentos, corpus } });
+    idiomas[iso] = entrada(iso, base, { alfabeto, motivos, extra: { traducciones: permitidas.map((e) => e.f), fragmentos } });
   }
   return { version: 1, creado: fecha, manifiesto, fuente_textos: 'udhr', idiomas, usos: anterior?.usos ?? [] };
 }
@@ -445,7 +448,7 @@ function nombresPropios(iso, base, territorios, indices, alias, gentilicios = nu
 
 // `codigos` = códigos ISO 639-3 de Tatoeba; `leerFrases(iso, contar)` = frases (leerFrases de mensajes-tatoeba), o null
 // si el idioma no tiene exports; `traduccion` = fuente de traducciones (mensajes-traduccion.mjs, 18c.1). `todas(alfabeto, texto)` recibe cada frase, para la comprobación de coincidencias.
-export function construirBancoTatoeba({ codigos, leerFrases, traduccion, territorios, alias, glottolog, paisesMapa, nombres, nombresCldr = null, gentilicios = null, ajustes = {}, fuentes, anterior = null, fecha, manifiesto = '', todas = null }) {
+export function construirBancoTatoeba({ codigos, leerFrases, traduccion, territorios, alias, glottolog, paisesMapa, nombres, nombresCldr = null, gentilicios = null, ajustes = {}, fuentes, anterior = null, fecha, manifiesto = '' }) {
   comprobarAjustes(ajustes);
   const idiomas = {};
   const descartes = {};
@@ -459,7 +462,6 @@ export function construirBancoTatoeba({ codigos, leerFrases, traduccion, territo
       ? frasesUtiles(leidas, {
           iso,
           contar,
-          todas,
           delata: delatores(nombresDelatores),
           cubre: (alfabeto, texto) => Boolean(FUENTES_NOTO[alfabeto]) && fuentes.cubre(alfabeto, texto)
         })
@@ -500,7 +502,6 @@ export function construirBancoTatoeba({ codigos, leerFrases, traduccion, territo
         fragmentos_ficha: fichas.size,
         fragmentos_por_rango: porRango,
         fragmentos,
-        corpus: motivos.length ? [] : corpusDeFrases(utiles),
         delata: motivos.length ? [] : nombresDelatores
       }
     });
@@ -521,7 +522,9 @@ export function construirBancoTatoeba({ codigos, leerFrases, traduccion, territo
   };
 }
 
-export const elegibles = (banco) => Object.entries(banco.idiomas).filter(([, i]) => i.elegible);
+// Elegible = marcado como tal y con origen (primer círculo, el de Glottolog): la pista lo necesita (21.3.4). El filtro de
+// los círculos cubre un banco anterior a `sin_origen`.
+export const elegibles = (banco) => Object.entries(banco.idiomas).filter(([, i]) => i.elegible && (i.circulos?.length ?? 0) > 0);
 
 export function gruposPorDificultad(banco) {
   const salida = Object.fromEntries(DIFICULTADES.map((d) => [d, new Set()]));
@@ -546,7 +549,7 @@ export function resumenTraducciones(banco, nGrupos) {
   return [
     `Frases utilizables ${utilizables}: completas ${completas} (directas en todas las lenguas aplicables ${completas - cadena}, con alguna cadena ${cadena}), con traducción en una sola lengua ${parciales}, sin ninguna ${utilizables - completas - parciales}.`,
     `Fragmentos descartados por largos: ${suma('fragmentos_largos')}; no producidos por la ficha: ${suma('fragmentos_ficha')}.`,
-    `Margen de la ventana de ${VENTANA}: ${nGrupos} grupos elegibles; frente a ${VENTANA * 4}: ${signo(nGrupos - VENTANA * 4)}; frente a ${VENTANA * 5} (peor caso): ${signo(nGrupos - VENTANA * 5)}. Días con hueco F: ${q('facil')}, con hueco D: ${q('dificil')}.`
+    `Margen de la ventana de ${VENTANA} con 5 reales al día: ${nGrupos} grupos elegibles frente a ${VENTANA * 5}: ${signo(nGrupos - VENTANA * 5)}. Días con hueco F: ${q('facil')}, con hueco D: ${q('dificil')}.`
   ];
 }
 
@@ -574,7 +577,7 @@ export function resumenBanco(banco) {
     ...[...contar(todos.flatMap((i) => i.motivos.map((m) => m.split(':')[0])))].sort((a, b) => b[1] - a[1]).map(([m, n]) => `  ${m}: ${n}`),
     `Cupos (regla de ${VENTANA} números): días con un fácil ${fraccion('facil')}, con un difícil ${fraccion('dificil')}.`
   ];
-  // Unos 4 reales al día durante VENTANA días: con menos grupos la regla de no repetir no se sostiene.
-  if (grupos.size < VENTANA * 4) salida.push(`AVISO: ${grupos.size} grupos elegibles (menos de ${VENTANA * 4}): habrá días con más inventados o sin idiomas.`);
+  // 5 reales al día durante VENTANA días: con menos grupos la regla de no repetir no se sostiene.
+  if (grupos.size < VENTANA * 5) salida.push(`AVISO: ${grupos.size} grupos elegibles (menos de ${VENTANA * 5}): habrá días sin idiomas.`);
   return salida;
 }

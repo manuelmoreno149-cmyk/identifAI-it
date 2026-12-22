@@ -122,7 +122,6 @@ export function seccionMensajes(c) {
     <h2 id="creditos-mensajes-titulo">${e(c.mensajes)}</h2>
     <p>${e(c.mensajes_intro)}</p>
     <p>${e(c.mensajes_cambios)}</p>
-    <p>${e(c.mensajes_inventados)}</p>
     <h3>${e(c.mensajes_fuentes)}</h3>
     <ul>
 ${fuentes}
@@ -179,8 +178,8 @@ export function creditosParaBanco(banco, idioma = 'en', plantillas = leerPlantil
 
 // Editor de AdSense, ANUNCIOS_ACTIVOS y aviso legal de la raíz (spec 13): la cabecera y el pie de los créditos dependen de ellos.
 export function ajustesDeRaiz(raiz = RAIZ) {
-  const { editor, anunciosActivos, publicable } = leerAjustes(raiz);
-  return { editor, anunciosActivos, publicable };
+  const { editor, anunciosActivos, publicable, estadisticas } = leerAjustes(raiz);
+  return { editor, anunciosActivos, publicable, estadisticas };
 }
 
 // Escribe las dos páginas (creditos.html y creditos.es.html). `raiz` permite probarlo en una carpeta temporal.

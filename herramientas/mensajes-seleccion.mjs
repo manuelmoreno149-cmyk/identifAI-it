@@ -1,10 +1,12 @@
-// Mensaje interceptado: selección determinista de cada día (spec 17.6.5) [D-328]. Puro: sin disco ni red.
+// Mensaje interceptado: selección determinista de cada día (spec 17.6.5 con k = 0, 21.2) [D-328, D-412]. Puro: sin disco ni
+// red. Desde el n.º 4 los 5 mensajes de cada día son reales: no hay inventados.
 import { fichaMensajeValida, textoMensajeValido } from '../js/mensaje.js';
 import { elegibles, gruposPorDificultad, VENTANA } from './mensajes-banco.mjs';
-import { notaInventado } from './mensajes-inventar.mjs';
 import { azarDe, barajar, elegir } from './mensajes-azar.mjs';
 
 export { VENTANA };
+// Los n.º 1 a 3 se publicaron con inventados (versión 2): no se tocan y se juegan en modo heredado (21.1.2).
+export const MENSAJES_HEREDADOS_HASTA = 3;
 export const HUECOS = Object.freeze({ F: 'facil', M: 'media', D: 'dificil' });
 export const LETRA_DE = Object.freeze({ facil: 'F', media: 'M', dificil: 'D' });
 
@@ -13,12 +15,6 @@ export class SinIdiomas extends Error {
     super(`Sin idiomas para el Mensaje n.º ${n}: amplía el banco o revisa ajustes.json`);
     this.n = n;
   }
-}
-
-// Inventados del día: 0, 1 o 2 con 25, 50 y 25 % [DP-160].
-export function cuantosInventados(azar) {
-  const r = azar();
-  return r < 0.25 ? 0 : r < 0.75 ? 1 : 2;
 }
 
 // Huecos de los reales tras los cupos: `P` = grupos elegibles fáciles y difíciles [DP-163].
@@ -34,12 +30,13 @@ export function huecosDe(n, reales, P) {
 
 // ---------- Historial ----------
 
-// `usos` = [{n, t, grupo?, fragmento?}]: publicados y días anteriores de la propuesta.
+// `usos` = [{n, t, grupo?, fragmento?, retirado?, frases?}]: publicados y días anteriores de la propuesta. Los usos
+// `retirado` (días rehechos, 21.2.3) no cuentan para la ventana, pero vetan para siempre sus fragmentos y frases.
 function ultimoUso(usos, n, simetrico) {
   const vetadosPorVentana = new Set();
   const ultimo = new Map();
   for (const u of usos) {
-    if (u.t !== 0) continue;
+    if (u.t !== 0 || u.retirado) continue;
     const distancia = simetrico ? Math.abs(n - u.n) : n - u.n;
     if (distancia >= 0 && distancia < VENTANA) vetadosPorVentana.add(u.grupo);
     if (u.n < n) ultimo.set(u.grupo, Math.max(ultimo.get(u.grupo) ?? -Infinity, u.n));
@@ -49,12 +46,28 @@ function ultimoUso(usos, n, simetrico) {
 
 const usosDeFragmentos = (usos) => usos.reduce((m, u) => (u.fragmento ? m.set(u.fragmento, (m.get(u.fragmento) ?? 0) + 1) : m), new Map());
 
+// Fragmentos y frases de Tatoeba vetados para siempre: los de los usos retirados [D-414].
+export function vetosDe(usos) {
+  const fragmentos = new Set();
+  const frases = new Set();
+  for (const u of usos) {
+    if (!u.retirado) continue;
+    if (u.fragmento) fragmentos.add(u.fragmento);
+    for (const id of u.frases ?? []) frases.add(id);
+  }
+  return { fragmentos, frases };
+}
+
+// Fragmentos del idioma que no tocan nada retirado (ni el fragmento ni ninguna de sus frases).
+const fragmentosLibres = (idioma, vetos) =>
+  vetos.fragmentos.size === 0 && vetos.frases.size === 0 ? idioma.fragmentos : idioma.fragmentos.filter((f) => !vetos.fragmentos.has(f.id) && !(f.frases ?? []).some((s) => vetos.frases.has(s.id)));
+
 // Fragmento: traducción al azar; artículo al azar entre los que tienen fragmentos menos usados; fragmento al azar en él.
 // Con Tatoeba, `art` es el nivel del fragmento (1 = original de autor nativo) y `rango` su traducción (18d.2.2).
-function elegirFragmento(idioma, usados, azar) {
-  const traducciones = [...new Set(idioma.fragmentos.map((f) => f.u))].sort();
+function elegirFragmento(disponibles, usados, azar) {
+  const traducciones = [...new Set(disponibles.map((f) => f.u))].sort();
   const u = elegir(traducciones, azar);
-  const propios = idioma.fragmentos.filter((f) => f.u === u);
+  const propios = disponibles.filter((f) => f.u === u);
   const veces = (f) => usados.get(f.id) ?? 0;
   const minimo = Math.min(...propios.map(veces));
   const libres = propios.filter((f) => veces(f) === minimo);
@@ -80,9 +93,11 @@ function elegirFragmento(idioma, usados, azar) {
 // Un idioma real de esa dificultad: el grupo menos recientemente usado (empates al azar), o null.
 export function elegirReal(banco, dificultad, { usos, n, ocupados, simetrico = false, azar }) {
   const { vetadosPorVentana, ultimo } = ultimoUso(usos, n, simetrico);
+  const vetos = vetosDe(usos);
   const porGrupo = new Map();
   for (const [iso, idioma] of elegibles(banco)) {
     if (idioma.dificultad !== dificultad || vetadosPorVentana.has(idioma.grupo) || ocupados.has(idioma.grupo)) continue;
+    if (fragmentosLibres(idioma, vetos).length === 0) continue;
     if (!porGrupo.has(idioma.grupo)) porGrupo.set(idioma.grupo, []);
     porGrupo.get(idioma.grupo).push(iso);
   }
@@ -91,7 +106,7 @@ export function elegirReal(banco, dificultad, { usos, n, ocupados, simetrico = f
   const minimo = Math.min(...[...porGrupo.keys()].map(antiguedad));
   const grupo = elegir([...porGrupo.keys()].filter((g) => antiguedad(g) === minimo).sort(), azar);
   const iso = elegir(porGrupo.get(grupo).sort(), azar);
-  const fragmento = elegirFragmento(banco.idiomas[iso], usosDeFragmentos(usos), azar);
+  const fragmento = elegirFragmento(fragmentosLibres(banco.idiomas[iso], vetos), usosDeFragmentos(usos), azar);
   return { iso, grupo, fragmento };
 }
 
@@ -113,26 +128,12 @@ export function mensajeReal(banco, { iso, fragmento }, hueco, relajado = false) 
   return { t: 0, idioma: iso, grupo: idioma.grupo, dificultad: idioma.dificultad, hueco, relajado, fragmento: fragmento.id, texto: fragmento.texto, ficha, traduccion, rango: fragmento.rango ?? 4 };
 }
 
-// Un inventado en un alfabeto al azar (si no sale, se prueba con los demás); null si ninguno puede.
-export function mensajeInventado(banco, generador, { semilla, vetados }) {
-  const azar = azarDe(`${semilla}|alfabeto`);
-  for (const alfabeto of barajar(generador.alfabetos(), azar)) {
-    const r = generador.generar({ alfabeto, semilla, vetados });
-    if (r === null) continue;
-    const comun = { l: null, a: alfabeto, p: [], c: [], x: notaInventado(banco, r.mezcla), m: r.mezcla };
-    const ficha = banco.fuente_textos === 'tatoeba' ? { v: 2, t: 1, i: null, s: null, ...comun } : { v: 1, t: 1, i: null, u: null, art: null, ...comun };
-    if (!fichaMensajeValida(ficha)) continue;
-    return { t: 1, idioma: null, grupo: null, dificultad: null, hueco: 'I', relajado: false, mezcla: r.mezcla, semilla: r.semilla, alfabeto, texto: r.texto, ficha, traduccion: { v: 1, en: null, es: null }, rango: null };
-  }
-  return null;
-}
-
-// Los 5 mensajes del número n, ya barajados. `usos` = publicados y días anteriores de la propuesta.
-export function seleccionarDia({ banco, generador, n, semilla, usos, vetados = new Set() }) {
+// Los 5 mensajes del número n, ya barajados, todos reales. `usos` = publicados y días anteriores de la propuesta. Un hueco sin
+// candidato ya no pasa a inventado: es el error «Sin idiomas» (21.2.5).
+export function seleccionarDia({ banco, n, semilla, usos, vetados = new Set() }) {
   const gruposDe = gruposPorDificultad(banco);
   const P = { facil: gruposDe.facil.size, dificil: gruposDe.dificil.size };
-  let inventados = cuantosInventados(azarDe(`${semilla}|${n}|inventados`));
-  const huecos = huecosDe(n, 5 - inventados, P);
+  const huecos = huecosDe(n, 5, P);
   const ocupados = new Set(vetados);
   const mensajes = [];
   // Primero los huecos escasos (F, D): los demás se llenan con lo que queda.
@@ -148,42 +149,23 @@ export function seleccionarDia({ banco, generador, n, semilla, usos, vetados = n
         break;
       }
     }
-    if (!hecho) {
-      if (inventados >= 2) throw new SinIdiomas(n);
-      inventados++;
-      continue;
-    }
-    ocupados.add(hecho.grupo);
-    mensajes.push(hecho);
-  }
-  const deHoy = new Set([...vetados, ...mensajes.map((m) => m.grupo)]);
-  for (let k = 0; mensajes.length < 5; k++) {
-    const m = mensajeInventado(banco, generador, { semilla: `${semilla}|${n}|inventado-${k}`, vetados: deHoy });
-    if (m) {
-      mensajes.push(m);
-      continue;
-    }
-    // Sin inventado posible: se intenta un real más.
-    const r = elegirReal(banco, 'media', { usos, n, ocupados, azar: azarDe(`${semilla}|${n}|recambio-${k}`) });
-    if (!r) throw new SinIdiomas(n);
-    const hecho = mensajeReal(banco, r, 'M', true);
+    if (!hecho) throw new SinIdiomas(n);
     ocupados.add(hecho.grupo);
     mensajes.push(hecho);
   }
   return barajar(mensajes, azarDe(`${semilla}|${n}|orden`));
 }
 
-export const usoDe = (n, m) =>
-  m.t === 0 ? { n, t: 0, idioma: m.idioma, grupo: m.grupo, fragmento: m.fragmento } : { n, t: 1, mezcla: m.mezcla, semilla: m.semilla, alfabeto: m.alfabeto };
+export const usoDe = (n, m) => ({ n, t: 0, idioma: m.idioma, grupo: m.grupo, fragmento: m.fragmento });
 
 // Días n = desde..hasta. Se para en el primero sin idiomas: {dias, error}.
-export function seleccionarDias({ banco, generador, desde, hasta, semilla, usos = [] }) {
+export function seleccionarDias({ banco, desde, hasta, semilla, usos = [] }) {
   const todos = [...usos];
   const dias = [];
   for (let n = desde; n <= hasta; n++) {
     let mensajes;
     try {
-      mensajes = seleccionarDia({ banco, generador, n, semilla, usos: todos });
+      mensajes = seleccionarDia({ banco, n, semilla, usos: todos });
     } catch (e) {
       if (!(e instanceof SinIdiomas)) throw e;
       return { dias, error: e };
@@ -194,20 +176,14 @@ export function seleccionarDias({ banco, generador, desde, hasta, semilla, usos 
   return { dias, error: null };
 }
 
-// Sustituto del mensaje en (n, posición) de una propuesta, del mismo tipo y hueco (--descartar).
-export function sustituto({ banco, generador, dias, n, posicion, semilla, usos, vetados, vez, inventar = false }) {
+// Sustituto del mensaje en (n, posición) de una propuesta, de la misma dificultad y hueco (--descartar).
+export function sustituto({ banco, dias, n, posicion, semilla, usos, vetados, vez }) {
   const dia = dias.find((d) => d.n === n);
   const actual = dia.mensajes[posicion - 1];
   const demas = dia.mensajes.filter((_, k) => k !== posicion - 1);
   const semillaNueva = `${semilla}|${n}|descarte-${posicion}-${vez}`;
   const otros = [...usos, ...dias.flatMap((d) => d.mensajes.filter((m) => m !== actual).map((m) => usoDe(d.n, m)))];
   const ocupados = new Set([...vetados, ...demas.map((m) => m.grupo).filter(Boolean)]);
-  // inventar: cambia un real por un inventado (--inventar); sin él, el sustituto es del mismo tipo
-  if (actual.t === 1 || inventar) {
-    const nuevo = mensajeInventado(banco, generador, { semilla: semillaNueva, vetados: ocupados });
-    if (!nuevo) throw new Error(`No sale otro texto inventado para el n.º ${n}.`);
-    return nuevo;
-  }
   const r = elegirReal(banco, actual.dificultad, { usos: otros, n, ocupados, simetrico: true, azar: azarDe(semillaNueva) });
   if (!r) throw new Error(`No queda otro idioma del mismo hueco de dificultad para el n.º ${n}: usa --nueva.`);
   return mensajeReal(banco, r, actual.hueco, actual.relajado);

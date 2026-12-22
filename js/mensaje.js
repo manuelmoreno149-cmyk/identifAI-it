@@ -14,6 +14,10 @@ export const TRADUCCION_FRASE_MAX_GRAFEMAS = 300;
 export const MENSAJE_TEXTO_MIN_GRAFEMAS = 60;
 export const MENSAJE_TEXTO_MAX_GRAFEMAS = 250;
 export const ID_FUENTE = /^[a-z0-9]{10}$/;
+// Pista «Zona de búsqueda» (spec 21.3): círculo de 2.000 km cuyo centro está a lo sumo al 60 % del radio del origen.
+export const MENSAJE_PISTA_BLOQUE = 48;
+export const PISTA_RADIO_KM = 2000;
+export const PISTA_DESPLAZAMIENTO_MAX_KM = 1200;
 
 const RAD = Math.PI / 180;
 
@@ -165,6 +169,7 @@ const BASE64_TEXTO = /^[A-Za-z0-9+/]{2048}$/;
 const BASE64_TRADUCCION = /^[A-Za-z0-9+/]{2048}$/;
 const TRADUCCION_MAX_BYTES = MENSAJE_TRADUCCION_BLOQUE - 2;
 const LENGUA_DESTINO_ISO = Object.freeze({ en: 'eng', es: 'spa' });
+const BASE64_PISTA = /^[A-Za-z0-9+/]{64}$/;
 const BASE64_FICHA = /^[A-Za-z0-9+/]{1366}==$/;
 const CLAVE = /^[A-Za-z0-9+/]{8}$/;
 const TEXTO_MAX_BYTES = 1524;
@@ -264,12 +269,35 @@ function anilloValido(anillo) {
   });
 }
 
+// Versión 2 (días heredados, sin pista) o versión 3 (con `pistas`, 21.2.4).
 export function validarDiaMensajes(obj, n) {
-  if (!esObjeto(obj) || !clavesExactas(obj, ['version', 'n', 'clave', 'textos', 'fichas', 'traducciones'])) return false;
-  if (obj.version !== 2 || !Number.isInteger(obj.n) || obj.n < 1 || (n !== undefined && obj.n !== n)) return false;
+  if (!esObjeto(obj)) return false;
+  const v3 = obj.version === 3;
+  if (!clavesExactas(obj, v3 ? ['version', 'n', 'clave', 'textos', 'fichas', 'traducciones', 'pistas'] : ['version', 'n', 'clave', 'textos', 'fichas', 'traducciones'])) return false;
+  if ((obj.version !== 2 && !v3) || !Number.isInteger(obj.n) || obj.n < 1 || (n !== undefined && obj.n !== n)) return false;
   if (typeof obj.clave !== 'string' || !CLAVE.test(obj.clave)) return false;
   const cinco = (lista, formato) => Array.isArray(lista) && lista.length === 5 && lista.every((b) => typeof b === 'string' && formato.test(b));
-  return cinco(obj.textos, BASE64_TEXTO) && cinco(obj.fichas, BASE64_FICHA) && cinco(obj.traducciones, BASE64_TRADUCCION);
+  return cinco(obj.textos, BASE64_TEXTO) && cinco(obj.fichas, BASE64_FICHA) && cinco(obj.traducciones, BASE64_TRADUCCION) && (!v3 || cinco(obj.pistas, BASE64_PISTA));
+}
+
+// ---------- Pista [21.3.3] ----------
+
+export const PISTA_EJEMPLO = Object.freeze({ v: 1, c: Object.freeze([48.17, 16.42]), r: PISTA_RADIO_KM });
+
+// {v: 1, c: [lat, lon], r: 2000}: claves exactas, 2 decimales como máximo, -180 <= lon < 180.
+export function pistaMensajeValida(p) {
+  if (!esObjeto(p) || !clavesExactas(p, ['v', 'c', 'r']) || p.v !== 1 || p.r !== PISTA_RADIO_KM) return false;
+  if (!Array.isArray(p.c) || p.c.length !== 2) return false;
+  const [lat, lon] = p.c;
+  return dosDecimales(lat) && Math.abs(lat) <= 90 && dosDecimales(lon) && lon >= -180 && lon < 180;
+}
+
+// La pista corresponde a la ficha: ficha real con origen (c[0], Glottolog) a lo sumo a 0,6 r + 1 km del centro. Falso si
+// alguna de las dos no es válida. Solo herramientas y validar.
+export function pistaCorresponde(p, ficha) {
+  if (!pistaMensajeValida(p) || !fichaMensajeValida(ficha) || ficha.t !== 0 || ficha.c.length < 1) return false;
+  const origen = { lat: ficha.c[0][0], lon: ficha.c[0][1] };
+  return distanciaKm({ lat: p.c[0], lon: p.c[1] }, origen) <= 0.6 * p.r + 1;
 }
 
 export function rutaMensajes(n) {
@@ -357,6 +385,23 @@ export function desofuscarFichaMensaje(cadena, clave, n, i) {
     if (bytes === null) return null;
     const ficha = JSON.parse(utf8(bytes));
     return fichaMensajeValida(ficha) ? ficha : null;
+  } catch {
+    return null;
+  }
+}
+
+export function ofuscarPistaMensaje(pista, clave, n, i, aleatorio) {
+  if (!pistaMensajeValida(pista)) throw new TypeError('Pista de mensaje no válida.');
+  return ofuscarBloque(bytesDe(JSON.stringify({ v: pista.v, c: [pista.c[0], pista.c[1]], r: pista.r })), semilla(clave, n, i, 'mensaje-pista'), MENSAJE_PISTA_BLOQUE, aleatorio);
+}
+
+// Nunca lanza.
+export function desofuscarPistaMensaje(cadena, clave, n, i) {
+  try {
+    const bytes = desofuscarBloque(cadena, semilla(clave, n, i, 'mensaje-pista'), MENSAJE_PISTA_BLOQUE);
+    if (bytes === null) return null;
+    const pista = JSON.parse(utf8(bytes));
+    return pistaMensajeValida(pista) ? pista : null;
   } catch {
     return null;
   }
@@ -489,6 +534,12 @@ function destino(origen, rumbo, km) {
   const f2 = Math.asin(Math.sin(f1) * Math.cos(d) + Math.cos(f1) * Math.sin(d) * Math.cos(rumbo));
   const dl = Math.atan2(Math.sin(rumbo) * Math.sin(d) * Math.cos(f1), Math.cos(d) - Math.sin(f1) * Math.sin(f2));
   return { lat: f2 / RAD, delta: dl / RAD };
+}
+
+// Punto a `km` de `origen` con el rumbo `rumboGrados` (0 = norte, en sentido horario), longitud normalizada a [-180, 180).
+export function destinoGeodesico(origen, rumboGrados, km) {
+  const d = destino(origen, rumboGrados * RAD, km);
+  return { lat: d.lat, lon: normalizarLon(origen.lon + d.delta) };
 }
 
 function rumboInicial(a, b) {

@@ -1,20 +1,20 @@
-// Mensaje interceptado: página de revisión (spec 17.8). HTML estático, sin JS ni peticiones externas: solo local, en
+// Mensaje interceptado: página de revisión (spec 17.8 y 21.4). HTML estático, sin JS ni peticiones externas: solo local, en
 // capturas/ (fuera de git). Todo texto que viene de las descargas se escapa.
-import { decodificarMapa, RADIO_TIERRA_KM, normalizarLon, contarGrafemas } from '../js/mensaje.js';
+import { decodificarMapa, RADIO_TIERRA_KM, normalizarLon, contarGrafemas, PISTA_RADIO_KM } from '../js/mensaje.js';
+import { desplazamientoKm } from './mensajes-pista.mjs';
 
 export const LISTA_REVISION_MENSAJES = Object.freeze([
   'Cada texto se ve entero, sin cuadros ni caracteres raros.',
-  'Cada texto real es del idioma indicado y no nombra el idioma ni el país de forma que lo delate.',
-  'Ningún texto (real o inventado) contiene palabras ofensivas en ningún idioma reconocible.',
-  'Las zonas del mapa son razonables para cada idioma real.',
-  'Cada nota de inventado es cierta y está bien en inglés y en español.',
+  'Cada texto es del idioma indicado y no nombra el idioma ni el país de forma que lo delate.',
+  'Ningún texto contiene palabras ofensivas en ningún idioma reconocible.',
+  'Las zonas del mapa (países en rojo y círculo de Glottolog) son razonables para cada idioma.',
+  'Cada zona de búsqueda (círculo azul discontinuo) contiene el origen y no apunta a un sitio engañoso.',
   'Los nombres de idioma en inglés y en español son correctos.',
-  'La mezcla de cada día (dificultades e inventados) es aceptable.',
-  'La traducción al inglés y al español de cada texto real que la tenga corresponde al texto, frase a frase, y está bien escrita.',
+  'La mezcla de dificultades de cada día es aceptable.',
+  'La traducción al inglés y al español de cada texto que la tenga corresponde al texto, frase a frase, y está bien escrita.',
   'Los textos cortos (menos de 100 grafemas) y los que unen 4 o 5 frases se leen como un mensaje razonable y no se repiten entre sí.'
 ]);
 
-export const FRASE_INVENTADO = Object.freeze({ es: 'Este texto no significa nada: es una falsificación.', en: "This text means nothing: it's a forgery." });
 const LENGUA = Object.freeze({ en: { iso: 'eng', nombre: 'inglés' }, es: { iso: 'spa', nombre: 'español' } });
 
 // Estado de traducción de un mensaje real (18d.3.4): completa directa o con cadena, solo una lengua, sin traducción o ya en
@@ -36,7 +36,7 @@ const ENTIDADES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": 
 export const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => ENTIDADES[c]);
 
 const DIFICULTAD = { facil: 'fácil', media: 'media', dificil: 'difícil' };
-const HUECO = { F: 'fácil', M: 'medio', D: 'difícil', I: 'inventado' };
+const HUECO = { F: 'fácil', M: 'medio', D: 'difícil' };
 
 // Equirectangular de 720 x 360.
 const X = (lon) => Math.round((lon + 180) * 20) / 10;
@@ -59,20 +59,24 @@ export function puntosCirculo([lat, lon, radio], lados = 64) {
 }
 
 // Copias desplazadas para lo que cruza el antimeridiano.
-function circuloSvg(c) {
+function circuloSvg(c, clase = 'circulo') {
   const puntos = puntosCirculo(c);
   const vueltas = [0];
   if (puntos.some(([x]) => x > 180)) vueltas.push(-360);
   if (puntos.some(([x]) => x < -180)) vueltas.push(360);
-  return vueltas.map((v) => `<path class="circulo" d="${anilloPath(puntos.map(([x, y]) => [x + v, y]))}"/>`).join('');
+  return vueltas.map((v) => `<path class="${clase}" d="${anilloPath(puntos.map(([x, y]) => [x + v, y]))}"/>`).join('');
 }
 
+// Círculo de la pista: 2.000 km alrededor de su centro.
+const circuloPista = (pista) => [pista.c[0], pista.c[1], pista.r ?? PISTA_RADIO_KM];
+
 // Recorte del mapa alrededor de la zona, o null si ocupa demasiado para que merezca la pena.
-function recorte(ficha, paises) {
+function recorte(ficha, paises, pista = null) {
   const xs = [];
   const ys = [];
   for (const c of ficha.p) for (const pol of paises.get(c) ?? []) for (const [x, y] of pol[0]) (xs.push(X(x)), ys.push(Y(y)));
   for (const c of ficha.c) for (const [x, y] of puntosCirculo(c, 16)) (xs.push(X(x)), ys.push(Y(y)));
+  if (pista) for (const [x, y] of puntosCirculo(circuloPista(pista), 16)) (xs.push(X(x)), ys.push(Y(y)));
   if (xs.length === 0) return null;
   const x0 = xs.reduce((a, b) => Math.min(a, b));
   const x1 = xs.reduce((a, b) => Math.max(a, b));
@@ -84,10 +88,11 @@ function recorte(ficha, paises) {
   return [(x0 + x1) / 2 - ancho / 2, (y0 + y1) / 2 - alto / 2, ancho, alto].map((v) => Math.round(v * 10) / 10).join(' ');
 }
 
-function mapaSvg(ficha, paises) {
-  const capas = `<use href="#mundo" class="mundo"/>${ficha.p.map((c) => `<use href="#p-${c}" class="zona"/>`).join('')}${ficha.c.map(circuloSvg).join('')}`;
+function mapaSvg(ficha, paises, pista = null) {
+  const origen = ficha.c.length > 0 ? `<circle class="origen" cx="${X(ficha.c[0][1])}" cy="${Y(ficha.c[0][0])}" r="2.2"/>` : '';
+  const capas = `<use href="#mundo" class="mundo"/>${ficha.p.map((c) => `<use href="#p-${c}" class="zona"/>`).join('')}${ficha.c.map((c) => circuloSvg(c)).join('')}${pista ? circuloSvg(circuloPista(pista), 'pista') : ''}${origen}`;
   const mundo = `<svg class="mapa" viewBox="0 0 720 360" width="720" height="360" role="img" aria-label="Zona en el mapamundi">${capas}</svg>`;
-  const caja = recorte(ficha, paises);
+  const caja = recorte(ficha, paises, pista);
   return caja ? `${mundo}<svg class="mapa" viewBox="${caja}" width="360" height="240" role="img" aria-label="Zona ampliada">${capas}</svg>` : mundo;
 }
 
@@ -144,10 +149,9 @@ function mensajeHtml(m, n, i, banco, paises) {
   const grafemas = contarGrafemas(m.texto);
   const marcas = [grafemas < 100 ? '<strong class="aviso">corto (60–99)</strong>' : '', (m.ficha.s?.length ?? 0) >= 4 ? '<strong class="aviso">4–5 frases</strong>' : ''].filter(Boolean).join(' ');
   const comun = [fila('Alfabeto', escapar(m.ficha.a)), fila('Fuente', `${escapar(m.fuente.familia)}, ${m.fuente.bytes.toLocaleString('es-ES')} bytes`)];
-  let cuerpo;
-  if (m.t === 0) {
-    const idioma = banco.idiomas[m.idioma];
-    cuerpo = `<dl>
+  const idioma = banco.idiomas[m.idioma];
+  const pista = m.pista ?? null;
+  const cuerpo = `<dl>
 ${fila('Idioma', `${escapar(m.ficha.l.es)} / ${escapar(m.ficha.l.en)} (ISO ${escapar(m.idioma)}, grupo ${escapar(m.grupo)})${idioma?.sin_es ? ' <strong class="aviso">(sin nombre en español)</strong>' : ''}`)}
 ${fila('Dificultad', `${DIFICULTAD[m.dificultad]} (automática: ${DIFICULTAD[idioma?.dificultad_auto] ?? '?'}); hueco ${HUECO[m.hueco]}${m.relajado ? ' <strong>(relajado)</strong>' : ''}`)}
 ${fila('Longitud', `${grafemas} grafemas, ${m.ficha.s?.length ?? 1} ${(m.ficha.s?.length ?? 1) === 1 ? 'frase' : 'frases'} ${marcas}`)}
@@ -157,32 +161,21 @@ ${nivel ? fila('Calidad', NIVEL[nivel]) : ''}
 ${comun.join('\n')}
 ${fila('Países', m.ficha.p.length ? m.ficha.p.map((c) => `${c} ${escapar(nombrePais(c))}`).join(', ') : 'ninguno')}
 ${fila('Círculos', m.ficha.c.length ? m.ficha.c.map(([lat, lon, r]) => `${lat}, ${lon} (${r} km)`).join('; ') : 'ninguno')}
+${pista ? fila('Zona de búsqueda', `círculo de ${pista.r} km alrededor de ${pista.c[0]}, ${pista.c[1]}; desplazamiento: ${Math.round(desplazamientoKm(pista, m.ficha))} km`) : ''}
 ${(idioma?.avisos ?? []).length ? fila('Avisos', idioma.avisos.map(escapar).join('; ')) : ''}
 </dl>
-<div class="mapas">${mapaSvg(m.ficha, paises)}</div>
+<div class="mapas">${mapaSvg(m.ficha, paises, pista)}</div>
 ${m.ficha.s ? traduccionHtml(m, fragmento?.frases.map((f) => f.texto)) : ''}`;
-  } else {
-    cuerpo = `<dl>
-${fila('Mezcla', m.mezcla.map((iso) => `${escapar(banco.idiomas[iso]?.nombre.es ?? iso)} (${escapar(iso)})`).join(', '))}
-${fila('Nota (es)', escapar(m.ficha.x.es))}
-${fila('Nota (en)', escapar(m.ficha.x.en))}
-${fila('Longitud', `${grafemas} grafemas ${marcas}`)}
-${comun.join('\n')}
-</dl>
-<p><em>${escapar(FRASE_INVENTADO.es)}</em> / <em>${escapar(FRASE_INVENTADO.en)}</em></p>`;
-  }
   return `<article>
-<h3>${n}.${i + 1} <span class="${m.t === 0 ? 'de-verdad' : 'inventado'}">${m.t === 0 ? 'REAL' : 'INVENTADO'}</span></h3>
+<h3>${n}.${i + 1} <span class="de-verdad">REAL</span></h3>
 ${texto}
 ${cuerpo}
 </article>`;
 }
 
 export function recuentoDia(mensajes) {
-  const reales = mensajes.filter((m) => m.t === 0);
-  const letras = reales.map((m) => ({ facil: 'F', media: 'M', dificil: 'D' })[m.dificultad]).sort((a, b) => 'FMD'.indexOf(a) - 'FMD'.indexOf(b));
-  const k = mensajes.length - reales.length;
-  return `${reales.length} reales (${letras.join(', ')}) y ${k} ${k === 1 ? 'inventado' : 'inventados'}`;
+  const letras = mensajes.map((m) => ({ facil: 'F', media: 'M', dificil: 'D' })[m.dificultad]).sort((a, b) => 'FMD'.indexOf(a) - 'FMD'.indexOf(b));
+  return `${mensajes.length} reales (${letras.join(', ')})`;
 }
 
 // Idiomas elegibles que no tienen nombre en español, para que el usuario los nombre en ajustes.json.
@@ -208,7 +201,7 @@ ${[...usados].sort().map((c) => `<path id="p-${c}" vector-effect="non-scaling-st
       const relajados = d.mensajes.filter((m) => m.relajado).length;
       return `<section>
 <h2>Mensaje n.º ${d.n}: ${recuentoDia(d.mensajes)}</h2>
-<p>Reales legibles en inglés y en español: ${legiblesEnLasDos(d.mensajes)} de ${d.mensajes.filter((m) => m.t === 0).length}.${d.mensajes.some((m) => m.t === 0 && m.ficha.s && m.traduccion && [m.traduccion.en, m.traduccion.es].some((l) => l?.some((e) => e[4] !== null))) ? ' <strong class="aviso">Algún mensaje lleva traducción por cadena.</strong>' : ''}</p>
+<p>Legibles en inglés y en español: ${legiblesEnLasDos(d.mensajes)} de ${d.mensajes.length}.${d.mensajes.some((m) => m.t === 0 && m.ficha.s && m.traduccion && [m.traduccion.en, m.traduccion.es].some((l) => l?.some((e) => e[4] !== null))) ? ' <strong class="aviso">Algún mensaje lleva traducción por cadena.</strong>' : ''}</p>
 ${relajados ? `<p class="aviso">Huecos relajados: ${relajados}.</p>` : ''}
 ${d.mensajes.map((m, i) => mensajeHtml(m, d.n, i, banco, paises)).join('\n')}
 </section>`;
@@ -234,8 +227,10 @@ dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}
 .mapa{max-width:100%;height:auto;background:#dbe9f4;border:1px solid #999}
 .mundo{fill:#e9e6dc;stroke:#888;stroke-width:.7}
 .zona{fill:#c0392b;stroke:#5c1a12;stroke-width:.7}
-.circulo{fill:#1f6fd1;fill-opacity:.45;stroke:#0b3d78;stroke-width:1;vector-effect:non-scaling-stroke}
-.de-verdad{color:#14612c}.inventado{color:#8a1f11}
+.circulo{fill:#c0392b;fill-opacity:.45;stroke:#5c1a12;stroke-width:1;vector-effect:non-scaling-stroke}
+.pista{fill:#1f6fd1;fill-opacity:.22;stroke:#0b3d78;stroke-width:1.5;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+.origen{fill:#111;stroke:#fff;stroke-width:.6}
+.de-verdad{color:#14612c}
 .aviso{color:#8a4b00;font-weight:600}
 table.traduccion{border-collapse:collapse;width:100%;margin:8px 0}
 .traduccion th,.traduccion td{border:1px solid #bbb;padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
@@ -245,11 +240,12 @@ table.traduccion{border-collapse:collapse;width:100%;margin:8px 0}
 ${defs}
 <h1>Mensaje interceptado: ${ejemplo ? 'revisión de PRUEBA (no publica nada)' : 'revisión antes de publicar'}</h1>
 <p>Huella <strong>${escapar(propuesta.huella.slice(0, 12))}</strong>. Semilla ${escapar(propuesta.semilla)}. Mensajes n.º ${propuesta.desde} a ${propuesta.hasta}.</p>
+${Array.isArray(propuesta.reemplaza) ? `<p class="aviso">Rehace los n.º ${propuesta.reemplaza[0]}–${propuesta.reemplaza[1]} publicados (sus fragmentos quedan vetados).</p>` : ''}
 <h2>Lista de revisión</h2>
 <ol>
 ${LISTA_REVISION_MENSAJES.map((x) => `<li>${escapar(x)}</li>`).join('\n')}
 </ol>
-<p>Países en rojo: variante con país claro (tabla manual), gran lengua internacional (solo su lista manual de países de lengua materna) o, en las demás, lengua oficial principal o materna de al menos el 20 % (CLDR). Círculo azul: alrededor de las coordenadas de Glottolog.</p>
+<p>Países en rojo: variante con país claro (tabla manual), gran lengua internacional (solo su lista manual de países de lengua materna) o, en las demás, lengua oficial principal o materna de al menos el 20 % (CLDR). Círculo rojo: alrededor de las coordenadas de Glottolog; el punto negro es el origen. Círculo azul discontinuo: la zona de búsqueda de la pista (2.000 km, con el centro desplazado del origen).</p>
 ${avisoSinEs(propuesta, banco)}
 ${ejemplo ? '' : '<p>Si todo se cumple: <code>npm run mensajes -- --revisado</code>. Para cambiar un mensaje: <code>npm run mensajes -- --descartar=N.P</code>.</p>'}
 ${dias}

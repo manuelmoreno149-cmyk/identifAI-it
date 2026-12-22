@@ -1,4 +1,4 @@
-// `npm run validar` con Mensaje interceptado (spec 17.9, criterio 513). Raíces temporales con datos sintéticos.
+// `npm run validar` con Mensaje interceptado (spec 17.9 y 21.2.4, criterios 513 y 644). Raíces temporales con datos sintéticos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { validarMensajes } from '../herramientas/mensajes-validar.mjs';
 import { validar } from '../herramientas/validar.mjs';
-import { ofuscarTextoMensaje, ofuscarFichaMensaje, ofuscarTraduccionMensaje, rutaFuenteMensaje } from '../js/mensaje.js';
+import { ofuscarTextoMensaje, ofuscarFichaMensaje, ofuscarTraduccionMensaje, ofuscarPistaMensaje, rutaFuenteMensaje } from '../js/mensaje.js';
 
 const CERO = () => 0;
 const CLAVE = 'AAECAwQF';
@@ -17,16 +17,19 @@ const textoDe = (n, i) => `Mensaje sintetico numero ${n} posicion ${i} de prueba
 const idDe = (n, i) => `z${String(n).padStart(5, '0')}xx${String(i).padStart(2, '0')}`;
 
 // Los dos primeros de cada día son inventados según `inventados`; los reales usan idiomas distintos (k = idioma).
-function mensaje(n, i, { inventado = false, k = (n - 1) * 5 + i, pais = 'LT', texto = null, traduccion = null, frases = false } = {}) {
+// Desde el n.º 4 (días v3) los mensajes son reales con origen (c[0]) y llevan pista.
+const ORIGEN = [55.17, 23.91, 250];
+const PISTA = { v: 1, c: [55.5, 24], r: 2000 };
+function mensaje(n, i, { inventado = false, k = (n - 1) * 5 + i, pais = 'LT', texto = null, traduccion = null, frases = false, origen = false } = {}) {
   const ficha = inventado
     ? { v: 1, t: 1, i: null, u: null, art: null, l: null, a: 'Latn', p: [], c: [], x: { en: `Invented note ${n}-${i}.`, es: `Nota inventada ${n}-${i}.` }, m: [iso(k)] }
     : frases
-      ? { v: 2, t: 0, i: iso(k), s: [[1000 + k, 'autor_x', 0]], l: { en: 'Name', es: 'Nombre' }, a: 'Latn', p: [pais], c: [], x: null, m: null }
-      : { v: 1, t: 0, i: iso(k), u: iso(k), art: 1, l: { en: 'Name', es: 'Nombre' }, a: 'Latn', p: [pais], c: [], x: null, m: null };
+      ? { v: 2, t: 0, i: iso(k), s: [[1000 + k, 'autor_x', 0]], l: { en: 'Name', es: 'Nombre' }, a: 'Latn', p: [pais], c: origen ? [ORIGEN] : [], x: null, m: null }
+      : { v: 1, t: 0, i: iso(k), u: iso(k), art: 1, l: { en: 'Name', es: 'Nombre' }, a: 'Latn', p: [pais], c: origen ? [ORIGEN] : [], x: null, m: null };
   return { texto: texto ?? textoDe(n, i), fuente: idDe(n, i), ficha, ...(traduccion ? { traduccion } : {}) };
 }
 
-function raizCon(t, { dias = 2, cambiar = () => ({}), mapa = MAPA, banco = true } = {}) {
+function raizCon(t, { dias = 2, cambiar = () => ({}), mapa = MAPA, banco = true, pistas = () => PISTA } = {}) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'mvalidar-'));
   t.after(() => fs.rmSync(raiz, { recursive: true, force: true }));
   const escribe = (rel, texto) => {
@@ -37,16 +40,18 @@ function raizCon(t, { dias = 2, cambiar = () => ({}), mapa = MAPA, banco = true 
   const usos = [];
   const idiomas = {};
   for (let n = 1; n <= dias; n++) {
-    const cinco = Array.from({ length: 5 }, (_, i) => mensaje(n, i, cambiar(n, i)));
+    const v3 = n >= 4;
+    const cinco = Array.from({ length: 5 }, (_, i) => mensaje(n, i, v3 ? { frases: true, ...cambiar(n, i), origen: true } : cambiar(n, i)));
     escribe(
       `data/mensajes/${n}.json`,
       JSON.stringify({
-        version: 2,
+        version: v3 ? 3 : 2,
         n,
         clave: CLAVE,
         textos: cinco.map((m, i) => ofuscarTextoMensaje({ fuente: m.fuente, texto: m.texto }, CLAVE, n, i, CERO)),
         fichas: cinco.map((m, i) => ofuscarFichaMensaje(m.ficha, CLAVE, n, i, CERO)),
-        traducciones: cinco.map((m, i) => ofuscarTraduccionMensaje(m.traduccion ?? { v: 1, en: null, es: null }, CLAVE, n, i, CERO))
+        traducciones: cinco.map((m, i) => ofuscarTraduccionMensaje(m.traduccion ?? { v: 1, en: null, es: null }, CLAVE, n, i, CERO)),
+        ...(v3 ? { pistas: cinco.map((_, i) => ofuscarPistaMensaje(pistas(n, i), CLAVE, n, i, CERO)) } : {})
       })
     );
     cinco.forEach((m, i) => {
@@ -189,4 +194,46 @@ test('599 un real de menos de 100 grafemas necesita traducción completa; el res
   assert.deepEqual(correr(inv.raiz).errores, []);
   // Traducción con el id de una frase de la ficha: no corresponde.
   unError(correr(caso((n) => ({ texto: largo, traduccion: { ...tr(n), en: tr(n).en.map((e) => [e[0], 1000, ...e.slice(2)]) } })).raiz), /no corresponde a su ficha/);
+});
+
+test('644 días v3 desde el n.º 4: pista que corresponde a su ficha, sin inventados y versión 3 obligatoria', (t) => {
+  const bien = raizCon(t, { dias: 4 });
+  assert.deepEqual(correr(bien.raiz, { estricto: true }).errores, []);
+
+  // Versión 2 en un n >= 4.
+  const v2 = raizCon(t, { dias: 4 });
+  const dia = JSON.parse(fs.readFileSync(path.join(v2.raiz, 'data/mensajes/4.json'), 'utf8'));
+  const { pistas, ...sin } = dia;
+  v2.escribe('data/mensajes/4.json', JSON.stringify({ ...sin, version: 2 }));
+  unError(correr(v2.raiz), /n.º 4: versión 2 desde el n.º 4/);
+
+  // Ficha con t: 1 en un día v3.
+  const inv = raizCon(t, { dias: 4, cambiar: (n, i) => (n === 4 && i === 2 ? { inventado: true } : {}) });
+  unError(correr(inv.raiz), /n.º 4.3: un día de la versión 3 \(o desde el n.º 4\) no puede tener inventados/);
+
+  // Pista a más de 1.201 km del origen: error, sin imprimir el centro.
+  const lejos = raizCon(t, { dias: 4, pistas: (n, i) => (n === 4 && i === 1 ? { v: 1, c: [40.11, 23.91], r: 2000 } : PISTA) });
+  const r = correr(lejos.raiz);
+  unError(r, /n.º 4.2: la pista no contiene el origen de su idioma/);
+  assert.ok(![...r.errores, ...r.avisos].some((e) => /40.11|55.5|23.91/.test(e)));
+
+  // Bloque de pista roto.
+  const roto = raizCon(t, { dias: 4 });
+  const d4 = JSON.parse(fs.readFileSync(path.join(roto.raiz, 'data/mensajes/4.json'), 'utf8'));
+  roto.escribe('data/mensajes/4.json', JSON.stringify({ ...d4, pistas: [d4.textos[0].slice(0, 64), ...d4.pistas.slice(1)] }));
+  unError(correr(roto.raiz), /n.º 4.1: la pista no se puede descifrar/);
+
+  // Días heredados (n.º 1 a 3) con 0 a 2 inventados: válidos.
+  const heredado = raizCon(t, { dias: 3, cambiar: (n, i) => ({ inventado: i < 2 }) });
+  assert.deepEqual(correr(heredado.raiz, { estricto: true }).errores, []);
+
+  // Estricto: un uso retirado (día rehecho) ya no cuenta, pero veta su frase y su fuente.
+  const rehecho = raizCon(t, { dias: 4 });
+  const rutaBanco = path.join(rehecho.raiz, 'privado/mensajes/banco.json');
+  const banco = JSON.parse(fs.readFileSync(rutaBanco, 'utf8'));
+  banco.usos.push({ n: 4, i: 0, t: 0, idioma: 'qzz', grupo: 'qzz', fuente: 'zzzzzzzzzz', retirado: true, frases: [1000 + 15] });
+  rehecho.escribe('privado/mensajes/banco.json', JSON.stringify(banco));
+  const vetada = correr(rehecho.raiz, { estricto: true });
+  unError(vetada, /n.º 4.1: usa una frase de un día retirado/);
+  assert.ok(!vetada.errores.some((e) => /no coincide con los usos|que no está publicado/.test(e)));
 });
