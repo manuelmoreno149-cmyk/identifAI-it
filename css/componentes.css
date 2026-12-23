@@ -671,14 +671,6 @@ html:has(#casos[open]) {
   overflow: hidden;
 }
 
-.instrucciones-cabecera {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-2);
-}
-
 .boton-volver {
   flex: 0 1 auto;
   min-width: 0;
@@ -714,26 +706,6 @@ html:has(#casos[open]) {
   flex: none;
   font-size: 1.25em;
   line-height: 1;
-}
-
-/* El logo solo cabe cuando hay ancho de sobra */
-.instrucciones-logo {
-  display: none;
-  flex: none;
-  font-family: var(--fuente-titulos);
-  font-weight: 600;
-  font-size: 1.5rem;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-papel);
-  text-shadow: 0 0 24px rgba(242, 169, 59, 0.35);
-}
-
-@media (min-width: 480px) {
-  .instrucciones-logo {
-    display: block;
-  }
 }
 
 /* Caja de la carpeta: la pestana de carton va encima de la carpeta, a la izquierda */
@@ -4316,18 +4288,10 @@ html:has(#casos[open]) {
 }
 
 /* ---------- Pantalla de la partida: movil por defecto (una columna, R23) ---------- */
+/* La composicion (rejilla, panel, LED) vive en css/rediseno.css (23.4); aqui solo lo que necesitan las animaciones */
 #pantalla-caja:not([hidden]) {
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas:
-    "cab"
-    "esc"
-    "pan";
-  gap: 4px;
-  padding-block: 6px;
 }
 
 /* Destellos de sirena (solo en la bloqueada): detras de todo, sin recibir toques. Fijos a la ventana
@@ -4343,100 +4307,10 @@ html:has(#casos[open]) {
     radial-gradient(ellipse 90% 55% at 50% 100%, rgba(155, 28, 28, 0.85), transparent 70%);
 }
 
-/* Cabecera: volver | "LA CAJA FUERTE · Caso N.º 41" / chip "Normal · intento 4/8" */
-.caja-cabecera {
-  grid-area: cab;
-  position: relative;
-  z-index: 2; /* por encima de la puerta en perspectiva durante la animacion de abierta */
-  min-width: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "volver titulo"
-    "volver chip";
-  align-items: center;
-  column-gap: var(--espacio-3);
-  row-gap: 2px;
-}
-
-.caja-cabecera .boton-volver {
-  grid-area: volver;
-  justify-content: center;
-  min-width: var(--tactil-min);
-}
-
-#caja-titulo {
-  grid-area: titulo;
-  min-width: 0;
-  font-size: clamp(1rem, 4.4vw, 1.375rem);
-  line-height: 1.1;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  color: var(--color-papel);
-}
-
-#caja-titulo-reto {
-  text-transform: uppercase;
-}
-
-#caja-titulo-caso {
-  font-family: var(--fuente-datos);
-  font-weight: 400;
-  font-size: 0.875em;
-  color: var(--color-ambar);
-}
-
-#caja-chip {
-  grid-area: chip;
-  justify-self: start;
-  max-width: 100%;
-  padding: 0 0.6em;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-family: var(--fuente-datos);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--color-ambar);
-  border: 1px solid var(--color-ambar);
-  border-radius: 999px;
-}
-
-#caja-chip:empty {
-  visibility: hidden;
-}
-
-/* En el movil, "volver" solo con la flecha (el texto sigue para lectores de pantalla) */
-@media (max-width: 599px) {
-  .caja-cabecera .boton-volver {
-    padding: 0 var(--espacio-2);
-  }
-
-  .caja-cabecera .boton-volver .boton-texto {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* Escena: caja pequena + LCD grande al lado, texto de la animacion y leyenda */
+/* Cabecera y escena: sus piezas se reparten en la rejilla de #pantalla-caja (css/rediseno.css, 23.4) */
+.caja-cabecera,
 #caja-escena {
-  grid-area: esc;
-  position: relative;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "dib lcd"
-    "dib txt"
-    "ley ley";
-  align-items: center;
-  column-gap: var(--espacio-3);
-  row-gap: 2px;
+  display: contents;
 }
 
 /* El dibujo: cuerpo (interior) detras y puerta (la cara con teclado y manivela) delante, del mismo tamano */
@@ -4887,238 +4761,7 @@ html:has(#casos[open]) {
   }
 }
 
-/* ---------- Ordenador (>= 900 x 560, R23): dos columnas, caja grande con el LCD dentro ---------- */
-@media (min-width: 900px) and (min-height: 560px) {
-  #pantalla-caja:not([hidden]) {
-    max-width: 72rem;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "cab cab"
-      "esc pan";
-    column-gap: clamp(16px, 3vw, 48px);
-    row-gap: clamp(8px, 1.5dvh, 16px);
-    padding-block: clamp(8px, 2dvh, 24px);
-  }
-
-  .caja-cabecera {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "volver titulo chip";
-  }
-
-  #caja-titulo {
-    font-size: clamp(1.25rem, 2.2vw, 2rem);
-  }
-
-  #caja-chip {
-    font-size: 0.9375rem;
-  }
-
-  #caja-escena {
-    container-type: size;
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "dib"
-      "txt"
-      "ley";
-    row-gap: clamp(4px, 1dvh, 12px);
-  }
-
-  /* Hasta 60dvh de alto y sin salirse de la columna (deja sitio al texto y a la leyenda) */
-  .caja-dibujo {
-    --ancho-caja: min(100cqw, calc((100cqh - 5rem) * 300 / 340), calc(60dvh * 300 / 340));
-    align-self: center;
-  }
-
-  /* El LCD se ve dentro del dibujo: el de la escena queda solo para lectores de pantalla */
-  #caja-lcd {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    min-height: 0;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    border: 0;
-  }
-
-  #caja-texto-animacion {
-    font-size: clamp(1.125rem, 3dvh, 1.75rem);
-  }
-
-  #caja-aviso {
-    font-size: clamp(1rem, 2.4dvh, 1.375rem);
-  }
-
-  #caja-leyenda {
-    gap: 0 var(--espacio-5);
-    font-size: 0.9375rem;
-  }
-
-  #caja-panel {
-    --alto-fila: clamp(28px, 3.8dvh, 40px); /* [3.4b] 12 filas: 12 x 28 + 11 x 3,6 = 376 px a 1280 x 720 */
-    --alto-tecla: clamp(48px, 7dvh, 64px);
-    gap: clamp(4px, 1dvh, 10px);
-  }
-
-  #caja-registro-titulo {
-    font-size: 0.8125rem;
-  }
-
-  #caja-registro {
-    gap: clamp(2px, 0.5dvh, 4px);
-  }
-
-  /* Las filas crecen hasta 1,5 veces su alto para repartir el sitio libre (Normal y Extremo dejaban
-     un hueco grande sobre el teclado); con 12 filas (Facil) no bajan de --alto-fila y, si aun asi
-     no cupieran, desliza solo el registro (R67) */
-  #caja-registro .caja-fila {
-    flex: 1 1 0;
-    height: auto;
-    min-height: var(--alto-fila);
-    max-height: calc(var(--alto-fila) * 1.5);
-    font-size: clamp(0.9375rem, calc(var(--alto-fila) * 0.55), 1.25rem);
-  }
-
-  .caja-tecla {
-    font-size: 1.75rem;
-  }
-
-  #caja-teclado,
-  #caja-acciones {
-    gap: clamp(6px, 1dvh, 10px);
-  }
-
-  #caja-acciones .boton {
-    font-size: 1.125rem;
-  }
-}
-
-/* ---------- Apaisado bajo (alto < 560, p. ej. 640 x 360, R23): dos columnas ----------
-   Izquierda: caja pequena + LCD, leyenda, teclado y acciones. Derecha: el registro (caben 12 filas).
-   Escena y panel se "disuelven" (display: contents) para repartir sus piezas en una sola rejilla;
-   los toques siguen subiendo por el DOM hasta #caja-escena y #caja-panel */
-@media (orientation: landscape) and (max-height: 559px) {
-  #pantalla-caja:not([hidden]) {
-    max-width: 72rem;
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.05fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-    grid-template-areas:
-      "cab cab cab"
-      "dib lcd tit"
-      "dib txt reg"
-      "ley ley reg"
-      "tec tec reg"
-      "acc acc reg";
-    column-gap: var(--espacio-3);
-    row-gap: 4px;
-  }
-
-  #caja-escena,
-  #caja-panel {
-    display: contents;
-  }
-
-  /* [3.4b] Filas mas bajas: 12 filas de ~20 px + 11 huecos de 1 px = ~253 px a 640 x 360 (el registro
-     tiene ~255). Con la franja de vista previa encogen hasta 17 px (sin deslizar) */
-  #caja-panel {
-    --alto-fila: clamp(19px, 5.6dvh, 26px);
-  }
-
-  #caja-registro {
-    gap: 1px;
-  }
-
-  #caja-registro .caja-fila {
-    min-height: 17px;
-  }
-
-  .caja-cabecera {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "volver titulo chip";
-  }
-
-  /* Cabecera de una sola linea: "volver" solo con la flecha (el texto sigue para lectores de pantalla)
-     y el titulo con elipsis si no cabe ("LA CAJA FUERTE · Caso N.º 3 (archivo)") */
-  .caja-cabecera .boton-volver {
-    padding: 0 var(--espacio-2);
-  }
-
-  .caja-cabecera .boton-volver .boton-texto {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  #caja-titulo {
-    font-size: 1.125rem;
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .caja-dibujo {
-    --ancho-caja: clamp(60px, 22dvh, 90px);
-    align-self: start;
-  }
-
-  #caja-lcd {
-    font-size: 1.5rem;
-  }
-
-  #caja-texto-animacion {
-    align-self: start;
-    font-size: 0.875rem;
-  }
-
-  /* [3.4b] Aqui la celda txt es alta (la caja ocupa dos filas): el aviso puede partir en dos lineas */
-  #caja-aviso {
-    align-self: start;
-    font-size: 0.8125rem;
-    white-space: normal;
-    text-overflow: clip;
-  }
-
-  /* Por si la caja llegara a bajar hasta su fila, la leyenda queda por encima y nunca tapada */
-  #caja-leyenda {
-    position: relative;
-    z-index: 1;
-  }
-
-  /* Una sola linea, con elipsis (la regla completa esta en las instrucciones) */
-  #caja-registro-titulo {
-    grid-area: tit;
-    align-self: end;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  #caja-registro {
-    grid-area: reg;
-  }
-
-  #caja-teclado {
-    grid-area: tec;
-  }
-
-  #caja-acciones {
-    grid-area: acc;
-  }
-
-  .caja-fila {
-    font-size: 0.875rem;
-  }
-}
+/* Composicion de escritorio y apaisado bajo de la caja: css/rediseno.css (23.4.2, R26) */
 
 /* ---------- Animaciones (15.7.3.4). Fotograma final = reglas estaticas de data-final;
    las animaciones solo corren con data-animacion y se cortan al saltar (data-animacion="no") ---------- */
