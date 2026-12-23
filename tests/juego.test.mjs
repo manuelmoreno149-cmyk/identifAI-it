@@ -937,3 +937,35 @@ test('pantallaAMostrar: al volver a la portada o en MEDIANOCHE no se queda a la 
   assert.equal(medianoche.pantalla, 'iniciando');
   assert.equal(pantallaAMostrar('ya-jugado', medianoche.pantalla, 'MEDIANOCHE'), 'portada');
 });
+
+test('676. VER_INSTRUCCIONES desde resultado y ya-jugado', () => {
+  const resultado = ir(enAfirmaciones(4), 'PINTADA', { tipo: 'VOTO', voto: 'autentica' }, 'SIGUIENTE');
+  assert.equal(resultado.pantalla, 'resultado');
+  const ins = transicion(resultado, { tipo: 'VER_INSTRUCCIONES' });
+  assert.equal(ins.pantalla, 'instrucciones');
+  assert.equal(ins.reto, 'afirmaciones');
+  for (const k of ['fase', 'texto', 'revelada', 'ficha', 'fecha', 'caja']) assert.equal(ins[k], null, k);
+  assert.equal(ins.indice, 0);
+  assert.equal(ins.resultados, '-----');
+  assert.equal(ins.retos, resultado.retos);
+  assert.equal(ins.archivo, resultado.archivo);
+  assert.equal(ins.idioma, resultado.idioma);
+  assert.deepEqual(ins.textos, CASO_T.textos);
+  assert.equal(ins.n, CASO_T.n);
+  // Con el intento gastado, EMPEZAR lleva a ya-jugado.
+  assert.equal(transicion(ins, { tipo: 'EMPEZAR', fecha: CASO_T.fecha }).pantalla, 'ya-jugado');
+  const yj = ir(portada({}, { jugados: { imagenes: true } }), abrir('imagenes'));
+  assert.equal(yj.pantalla, 'ya-jugado');
+  const ins2 = transicion(yj, { tipo: 'VER_INSTRUCCIONES' });
+  assert.equal(ins2.pantalla, 'instrucciones');
+  assert.equal(ins2.reto, 'imagenes');
+  assert.equal(ins2.retos, yj.retos);
+  assert.deepEqual(ins2.pruebas, CASO.pruebas);
+  // Cualquier otra pantalla: el mismo objeto.
+  for (const e of [estadoInicial({}), portada(), enInstrucciones(), enPregunta(), enAfirmaciones(), ir(enAfirmaciones(), 'PINTADA'), ins]) {
+    assert.equal(transicion(e, { tipo: 'VER_INSTRUCCIONES' }), e);
+  }
+  // Sin caso en el reto: se ignora.
+  const sinCaso = { ...yj, retos: { ...yj.retos, imagenes: { ...yj.retos.imagenes, caso: null } } };
+  assert.equal(transicion(sinCaso, { tipo: 'VER_INSTRUCCIONES' }), sinCaso);
+});

@@ -12,6 +12,15 @@ export function segundosRestantes(restanteMs) {
   return Math.max(0, Math.ceil(restanteMs / 1000));
 }
 
+// Texto del LED con décimas [22.6.3, D-440]. null (Investigador) -> '--.-'.
+export function textoLed(restanteMs) {
+  if (restanteMs === null) return '--.-';
+  if (typeof restanteMs !== 'number' || !Number.isFinite(restanteMs)) {
+    throw new TypeError('textoLed: se esperaba un número finito o null');
+  }
+  return (Math.ceil(Math.max(0, restanteMs) / 100) / 10).toFixed(1);
+}
+
 export function crearTemporizador({
   duracionMs,
   alTick = () => {},

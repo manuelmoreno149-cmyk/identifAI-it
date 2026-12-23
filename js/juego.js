@@ -577,6 +577,21 @@ export function transicion(estado, evento) {
         resultados: '-----'
       };
     }
+    case 'VER_INSTRUCCIONES': {
+      // Instrucciones del mismo reto y caso desde resultado y ya-jugado; no gasta nada [22.6.1, D-435].
+      if (pantalla !== 'resultado' && pantalla !== 'ya-jugado') return estado;
+      if (!estado.retos[estado.reto]?.caso) return estado;
+      return {
+        ...estado,
+        ...LIMPIO,
+        ...copiarCaso(estado.retos, estado.reto),
+        pantalla: 'instrucciones',
+        indice: 0,
+        resultados: '-----',
+        fecha: null,
+        caja: null
+      };
+    }
     case 'OTRA_PESTANA': {
       if (['iniciando', 'error', 'sin-casos'].includes(pantalla) || !retoValido(evento.reto)) return estado;
       if (evento.reto === 'caja') return otraPestanaCaja(estado, evento);
