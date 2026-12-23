@@ -739,3 +739,1354 @@
     animation: none;
   }
 }
+
+/* ============================================================================
+   281 · #pantalla-caso: rejilla de la pantalla (R25, 22.7.2) y piezas comunes de Imagenes y Dato o Bulo
+   Notas de especificidad: las reglas viejas de componentes.css llevan hasta 3 ids; las de aqui llevan
+   #pantalla-caso y #caso-cuerpo para ganarles sin !important. Una columna por defecto (movil);
+   dos columnas en horizontal o desde 900 px. Siempre con [data-fase] para que el orden de las reglas decida.
+   ============================================================================ */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso:not([hidden]) {
+  gap: 0;
+  padding-block: 4px 12px;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 8px;
+}
+
+/* Una columna */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] #caso-cuerpo {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "cab led"
+    "escena escena"
+    "mando mando";
+}
+
+/* Veredicto de Imagenes: la foto no baja del 40 % del alto de la ventana; la ficha toma lo que quede (R13 dentro de ella) */
+#app[data-reto="imagenes"] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo {
+  grid-template-rows: auto minmax(40dvh, 1fr) minmax(0, auto) auto;
+  grid-template-areas:
+    "cab cab"
+    "escena escena"
+    "ficha ficha"
+    "mando mando";
+}
+
+/* Veredicto de Dato o Bulo: el papel con su alto y la ficha con el resto */
+#app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "cab cab"
+    "escena escena"
+    "ficha ficha"
+    "mando mando";
+}
+
+/* #caso-escena no pinta nada: sus hijos son celdas de la rejilla (R111) */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-escena {
+  display: contents;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-cabecera {
+  grid-area: cab;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-led {
+  grid-area: led;
+  min-width: 0;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-led {
+  display: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo .caso-mando {
+  grid-area: mando;
+  align-self: end;
+  min-width: 0;
+}
+
+/* ---------- Panel del caso (22.7.1) ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cabecera {
+  min-width: 0;
+  display: block;
+  padding: 18px 22px;
+  text-align: center;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-titulo {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-numero {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.2;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--marca-acierto);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-tema-nombre {
+  margin: 6px 0 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--texto-crema);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-pregunta {
+  margin: 4px 0 0;
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.3;
+  color: #c3cad6;
+  font-synthesis: none;
+}
+
+/* Los dos nombres de #caso-reto y #caso-tema, #caso-puntuacion y #caso-etiqueta son solo para lectores (DP-230) */
+
+/* ---------- Marcador LED de la partida (22.4.3, 22.6.3) ---------- */
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-led .led-tiempo,
+#app[data-reto="imagenes"] #pantalla-caso #caso-led .led-pestana {
+  display: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led #caso-led-indice {
+  min-width: 3ch;
+}
+
+/* ---------- Mesa de luz de Imagenes (22.7.1) ---------- */
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina {
+  /* El alto de la foto es lo que queda del alto del marco tras la tira del temporizador y el pie; el ancho es 4/5 de ese alto */
+  --mesa-reserva: 44px;
+  --ancho-caja: max(0px, min(100cqw, (100cqh - var(--mesa-reserva)) * 0.8));
+  grid-area: escena;
+  position: relative;
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px;
+  background: linear-gradient(#2b3039, #1a1d24);
+  border: 4px solid #0b0f17;
+  border-radius: 10px;
+  box-shadow: var(--sombra-solida);
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina .tornillo {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: radial-gradient(circle at 35% 30%, #e3c88c 0 18%, #b08a4a 55%, #6e5427 100%);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina .tornillo:nth-of-type(1) { top: 8px; left: 8px; }
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina .tornillo:nth-of-type(2) { top: 8px; right: 8px; }
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina .tornillo:nth-of-type(3) { bottom: 8px; left: 8px; }
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina .tornillo:nth-of-type(4) { bottom: 8px; right: 8px; }
+
+/* La caja 4:5 incluye su borde crema (el brillo de la mesa); dentro, la foto o el sobre */
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-caja {
+  --marco-foto: 10px;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--ancho-caja);
+  aspect-ratio: 4 / 5;
+  padding: var(--marco-foto);
+  background: #fff7e6;
+  box-shadow: 0 0 40px rgba(255, 240, 200, 0.35);
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-marco,
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-sobre {
+  inset: var(--marco-foto);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-marco {
+  background: #fff7e6;
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-marco .prueba-img {
+  background: #fff7e6;
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-sobre-texto {
+  font-size: max(12px, calc(var(--ancho-caja) * 0.055));
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-etiqueta {
+  font-size: clamp(0.75rem, calc(var(--ancho-caja) * 0.05), 1rem);
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-sello {
+  font-size: clamp(1.25rem, calc(var(--ancho-caja) * 0.1), 2.25rem);
+}
+
+/* Tira del temporizador bajo la foto: mismo ancho que la caja; la cinta y su color critico no cambian */
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #temporizador {
+  flex: none;
+  width: var(--ancho-caja);
+  height: 8px;
+  border-radius: 0;
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-pie {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c9cfd9;
+  font-synthesis: none;
+}
+
+#app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-pie:empty {
+  display: none;
+}
+
+/* ---------- Ficha de la revelacion: papel con marco de madera ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] #caso-tarjeta {
+  display: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-tarjeta.panel-marco {
+  grid-area: ficha;
+  align-self: start;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 6px;
+  color: var(--color-tinta);
+  background: url("../img/ui/papel.svg") repeat top left / 240px 240px, var(--color-papel);
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Dato o Bulo: la ficha ya no lleva la afirmacion ni el sello grande (los lleva el papel del teletipo) */
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #veredicto {
+  order: 0;
+  margin: 0;
+  padding: 8px var(--margen-tarjeta) 6px;
+  border-top: 0;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #veredicto-banda {
+  padding-right: var(--margen-tarjeta);
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #veredicto-sello {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  animation: none;
+}
+
+/* ---------- Mando: casillas, votos y Siguiente ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] .caso-mando #caso-botones {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: auto;
+  padding: 0;
+  justify-items: stretch;
+  background: none;
+  border-radius: 0;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: auto;
+  padding: 0;
+  justify-items: stretch;
+  background: none;
+  border-radius: 0;
+}
+
+/* Siguiente / Ver resultado: color del juego con texto oscuro; anula la barra oscura de componentes.css */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
+  --cuerpo-sombra: var(--sombra-reto);
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 74px;
+  padding: 0 12px;
+  font-size: 28px;
+  letter-spacing: 0.04em;
+  color: var(--boton-borde);
+  background: var(--color-reto);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 6px 0 var(--sombra-reto);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"]:active {
+  box-shadow: 0 2px 0 var(--sombra-reto);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"]:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 3px;
+}
+
+/* El aviso de ausencia solo en la pregunta */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-aviso {
+  display: none;
+}
+
+/* Revelacion: la ficha reparte su alto y lo que no cabe se desplaza dentro de ella (R13), nunca la pantalla */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #veredicto {
+  min-height: 0;
+}
+
+/* ---------- Dos columnas: horizontal o desde 900 px (R25) ---------- */
+@media (orientation: landscape), (min-width: 900px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] #caso-cuerpo {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "cab escena"
+      "led escena"
+      "mando escena";
+    gap: 14px 20px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-cuerpo {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "cab escena"
+      "ficha escena"
+      "mando escena";
+    gap: 14px 20px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso[data-fase] #caso-cuerpo {
+    column-gap: 24px;
+  }
+
+  #app[data-reto="imagenes"] #pantalla-caso #caso-cuerpo #veredicto-confesion-nota {
+    display: none;
+  }
+}
+
+/* Ficha de Imagenes en la columna izquierda: letra mas contenida que la del diseno anterior (con poco alto mandan las reglas de 14 px y 17 px) */
+@media (orientation: landscape) and (min-height: 521px) {
+  #app[data-reto="imagenes"] #pantalla-caso #caso-cuerpo #veredicto-resumen {
+    font-size: 21px;
+  }
+
+  #app[data-reto="imagenes"] #pantalla-caso #caso-cuerpo #veredicto-confesion-texto {
+    padding: 10px 12px;
+    font-size: 15px;
+  }
+}
+
+/* Horizontal estrecho (hasta 859 px de ancho, 640 x 360): la columna derecha mide lo justo para la foto o el papel */
+@media (orientation: landscape) and (max-width: 859px) {
+  #app[data-reto="imagenes"] #pantalla-caso[data-fase] #caso-cuerpo {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso[data-fase] #caso-cuerpo {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+/* ---------- Corte movil y bajo ---------- */
+@media (max-width: 767px), (max-height: 420px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cabecera {
+    padding: 8px 12px;
+    text-align: left;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-numero {
+    font-size: 12px;
+    letter-spacing: 0.15em;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-tema-nombre {
+    margin: 0;
+    font-size: 20px;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-pregunta {
+    display: none;
+  }
+
+  #app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina {
+    --mesa-reserva: 20px;
+    padding: 10px;
+    border-width: 3px;
+    border-radius: 8px;
+  }
+
+  #app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-caja {
+    --marco-foto: 6px;
+  }
+
+  #app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina .tornillo,
+  #app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina #prueba-pie {
+    display: none;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-tarjeta.panel-marco {
+    padding: 4px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] .caso-mando #caso-botones,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones {
+    gap: 10px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
+    min-height: 60px;
+    font-size: 24px;
+  }
+}
+
+/* Movil vertical: el LED enseña solo las cifras (sin etiquetas) y el mando deja 22 px bajo los botones (12 con alto <= 700) */
+@media (max-width: 767px) and (min-height: 421px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led {
+    gap: 14px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led .led-etiqueta,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led .led-vigilada,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led .led-pestana {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) and (min-height: 701px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo .caso-mando {
+    margin-bottom: 10px;
+  }
+}
+
+/* Bajo (640 x 360): panel del caso en una linea, LED de 26 px, mesa de luz con 6 px de relleno */
+@media (max-height: 420px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso:not([hidden]) {
+    padding-block: 2px 10px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo {
+    gap: 8px 16px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-titulo {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-numero {
+    flex: none;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-tema-nombre {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  #app[data-reto="imagenes"] #pantalla-caso #prueba-vitrina {
+    padding: 6px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo .caso-mando #caso-aviso {
+    display: none;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
+    min-height: 48px;
+  }
+}
+
+/* ============================================================================
+   282 · ¿Dato o Bulo?: el teletipo (22.8). Solo la afirmacion actual; la maquina es decoracion.
+   Sin palabras prohibidas en nombres: teletipo, papel, maquina, tecla, rodillo, agencia, cabecera, pregunta, sello.
+   ============================================================================ */
+#app[data-reto="imagenes"] #teletipo {
+  display: none;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #teletipo {
+  grid-area: escena;
+  align-self: start;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Papel pautado */
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion {
+  position: relative;
+  flex: none;
+  width: 86%;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 22px 26px 16px;
+  color: #1b1b1b;
+  background-color: #f3ecd9;
+  background-image: repeating-linear-gradient(#f3ecd9 0 26px, #ebe2cb 26px 27px);
+  border-inline: 2px dashed #b9ad92;
+  box-shadow: 0 0 30px rgba(243, 236, 217, 0.18);
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion:not([hidden]) {
+  display: flex;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion > * {
+  order: 0;
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-synthesis: none;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-titulo {
+  display: none;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-cabecera {
+  margin-bottom: 10px;
+  font-size: 16px;
+  line-height: 1.3;
+  color: #625a49;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-texto {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 22px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-align: left;
+  text-wrap: wrap;
+  color: #1b1b1b;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-pregunta {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #9b1c1c;
+}
+
+/* Cursor: 1 s en pasos; con movimiento reducido, fijo */
+#app[data-reto="afirmaciones"] #pantalla-caso #teletipo #afirmacion-pregunta::after {
+  content: "\00a0\25AE";
+  animation: teletipo-cursor 1s steps(1, end) infinite;
+}
+
+@keyframes teletipo-cursor {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #teletipo #afirmacion-pregunta {
+  display: none;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-marca {
+  margin-top: 14px;
+  padding-top: 8px;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: left;
+  color: #625a49;
+  border-top: 1px dashed #b9ad92;
+}
+
+/* Veredicto: el papel conserva la afirmacion (mas pequena, tachada si no es cierta) y el sello se estampa en el papel */
+#app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #teletipo #afirmacion-texto {
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+#app[data-reto="afirmaciones"] #caso-escena:has(#veredicto[data-verdad="generada"]) #teletipo #afirmacion-texto {
+  text-decoration: line-through;
+  text-decoration-color: var(--color-sello);
+  text-decoration-thickness: 0.1em;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-sello:empty {
+  display: none;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-sello:not(:empty) {
+  --giro: -8deg;
+  align-self: flex-end;
+  margin-top: 10px;
+  padding: 0 0.5rem;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-hecho);
+  background: var(--color-papel);
+  border: 4px solid var(--color-hecho);
+  border-radius: var(--radio-1);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  transform: rotate(var(--giro));
+  pointer-events: none;
+  animation: estampar var(--duracion-sello) var(--curva-estampa) both;
+}
+
+#app[data-reto="afirmaciones"] #caso-escena:has(#veredicto[data-verdad="generada"]) #teletipo #afirmacion-sello:not(:empty) {
+  color: var(--color-papel);
+  background: var(--color-sello);
+  border-color: var(--color-tinta);
+  box-shadow: 0 0 0 2px var(--color-papel), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+#app[data-reto="afirmaciones"] #caso-escena:has(#veredicto[data-estado="fallo"]) #teletipo #afirmacion-sello:not(:empty) {
+  animation: estampar var(--duracion-sello) var(--curva-estampa) both, sacudida 0.4s linear var(--duracion-sello);
+}
+
+/* Maquina decorativa debajo del papel */
+#app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-maquina {
+  flex: none;
+  width: 100%;
+  height: 148px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(#4a5546, #2f3830);
+  border: 4px solid #0b0f17;
+  border-radius: 14px 14px 6px 6px;
+  box-shadow: var(--sombra-solida);
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-rodillo {
+  display: block;
+  width: 80%;
+  height: 10px;
+  background: #1a1d1a;
+  border-radius: 4px;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-teclas {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 5px;
+  width: 80%;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-tecla {
+  display: block;
+  aspect-ratio: 1;
+  background: #d9cdb4;
+  border: 2px solid #1a1d1a;
+  border-radius: 50%;
+}
+
+#app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-agencia {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #c9cfd9;
+  font-synthesis: none;
+}
+
+/* Una columna (vertical hasta 899 px) */
+@media (orientation: portrait) and (max-width: 899px) {
+  #app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-maquina {
+    height: 109px;
+  }
+
+  /* En el veredicto no hay sitio para la maquina: el papel ocupa todo el ancho */
+  #app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #teletipo .teletipo-maquina {
+    display: none;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #teletipo #afirmacion {
+    width: 100%;
+  }
+}
+
+/* Movil: papel mas compacto */
+@media (max-width: 767px), (max-height: 420px) {
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion {
+    padding: 14px 18px 12px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-cabecera {
+    font-size: 12px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-texto {
+    font-size: 18px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-pregunta {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #teletipo #afirmacion-texto {
+    font-size: 16px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-sello:not(:empty) {
+    margin-top: 8px;
+    font-size: 22px;
+    border-width: 3px;
+  }
+}
+
+/* Orden de compresion en una columna con poco alto (<= 700): maquina de 64 px, una fila de teclas y sin agencia */
+@media (orientation: portrait) and (max-width: 899px) and (max-height: 700px) {
+  #app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-maquina {
+    height: 64px;
+    gap: 6px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-tecla:nth-child(n + 11),
+  #app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-agencia {
+    display: none;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso[data-fase="pregunta"] #caso-cuerpo #teletipo #afirmacion-cabecera {
+    display: none;
+  }
+}
+
+/* Bajo (640 x 360): sin maquina, papel a todo el ancho de su columna y letra de 15 a 16 px */
+@media (max-height: 420px) {
+  #app[data-reto="afirmaciones"] #pantalla-caso #teletipo .teletipo-maquina {
+    display: none;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion {
+    width: 100%;
+    padding: 10px 14px 8px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-texto,
+  #app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #teletipo #afirmacion-texto {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-pregunta {
+    margin-top: 6px;
+    font-size: 14px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-marca {
+    margin-top: 8px;
+    padding-top: 4px;
+  }
+
+  #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #teletipo #afirmacion-sello:not(:empty) {
+    margin-top: 6px;
+    font-size: 20px;
+  }
+}
+
+/* ============================================================================
+   283 · Instrucciones, cargando, cuenta atras, resultado, ya jugado, error y dialogos (22.9)
+   Todas con #pantalla-* o el id del dialogo: la portada y caja/mensaje no entran en este alcance.
+   ============================================================================ */
+
+/* ---------- Instrucciones ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones .instrucciones-cabecera {
+  display: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones:not([hidden]) {
+  padding-block: 4px 12px;
+}
+
+/* La carpeta pasa de carton a marco de madera; las paginas conservan el papel */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones .carpeta {
+  background: var(--panel-fondo);
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -8px;
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones .carpeta-pestana {
+  margin-bottom: -4px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--boton-borde);
+  background: var(--color-reto);
+  border: 3px solid var(--boton-borde);
+  border-bottom: 0;
+  border-radius: 0;
+  font-synthesis: none;
+}
+
+/* «Case No. N ▾»: estilo crema de la barra */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-casos-boton {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--boton-borde);
+  background: var(--boton-crema);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 3px 0 var(--boton-sombra);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-casos-boton[aria-expanded="true"] {
+  background: var(--boton-ambar);
+}
+
+@media (hover: hover) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-casos-boton:hover {
+    color: var(--boton-borde);
+    background: #fff7e6;
+  }
+}
+
+/* Modos de Imagenes: tarjetas con cuerpo; la elegida, con el color del juego y un ✓ */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="imagenes"] #pantalla-instrucciones .modo label {
+  color: var(--boton-borde);
+  background: var(--boton-crema);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 3px 0 var(--boton-sombra);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="imagenes"] #pantalla-instrucciones .modo label::before {
+  display: grid;
+  place-items: center;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--boton-borde);
+  background: #fff7e6;
+  border: 2px solid var(--boton-borde);
+  border-radius: 0;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="imagenes"] #pantalla-instrucciones .modo input:checked + label {
+  background: var(--color-reto);
+  border-color: var(--boton-borde);
+  box-shadow: inset 0 0 0 1px var(--boton-borde), 0 3px 0 var(--boton-sombra);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="imagenes"] #pantalla-instrucciones .modo input:checked + label::before {
+  content: "\2713";
+  background: #fff7e6;
+}
+
+/* Aviso de Dato o Bulo: pastilla ambar con letra oscura (el icono rojo se distingue sobre el ambar) */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-aviso-caja {
+  color: var(--boton-borde);
+  background: var(--color-ambar);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 3px 0 var(--boton-sombra);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-aviso-caja .aviso-titulo {
+  color: var(--boton-borde);
+}
+
+/* Ficha de ejemplo: papel de teletipo sin maquina */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo {
+  color: #1b1b1b;
+  background-color: #f3ecd9;
+  background-image: repeating-linear-gradient(#f3ecd9 0 22px, #ebe2cb 22px 23px);
+  border-inline: 2px dashed #b9ad92;
+  box-shadow: 0 0 20px rgba(243, 236, 217, 0.18);
+  transform: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: left;
+  text-wrap: wrap;
+  color: #1b1b1b;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-marca {
+  color: #625a49;
+}
+
+/* «Open the case»: boton con cuerpo del color del juego, a todo el ancho */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-accion > .boton {
+  min-height: 52px;
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+  color: var(--boton-borde);
+  background: var(--color-reto);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--sombra-reto);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-accion > .boton:active {
+  box-shadow: 0 2px 0 var(--sombra-reto);
+}
+
+@media (orientation: landscape) and (max-height: 420px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-accion > .boton {
+    min-height: 44px;
+    font-size: 1.0625rem;
+  }
+}
+
+/* Dos paginas (horizontal desde 600 px o cualquier orientacion desde 700 px): letra del ejemplo mayor */
+@media (min-width: 600px) and (orientation: landscape), (min-width: 700px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
+    font-size: 1.125rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 420px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
+    font-size: 0.8125rem;
+  }
+}
+
+/* La barra resta alto a la carpeta (R19): entre 701 y 800 px de alto se usa la letra intermedia de 421 a 700 */
+@media (min-width: 600px) and (orientation: landscape) and (min-height: 701px) and (max-height: 800px), (min-width: 700px) and (min-height: 701px) and (max-height: 800px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-titulo {
+    font-size: clamp(2.5rem, min(6vw, 9dvh), 4rem);
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-frase {
+    font-size: 1rem;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-pasos {
+    gap: 8px;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-firma {
+    font-size: 0.875rem;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones .pagina {
+    gap: 6px;
+  }
+}
+
+/* ---------- Cargando, cuenta atras y error: el .centrado es un panel de madera ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-cargando .centrado,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-cuenta-atras .centrado,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .centrado {
+  flex: 0 1 auto;
+  align-self: center;
+  margin-block: auto;
+  width: min(100%, 30rem);
+  padding: 24px 28px;
+  color: var(--texto-crema);
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-cuenta-atras #cuenta-atras-numero {
+  min-width: 2ch;
+  padding: 8px 28px;
+  font-family: var(--fuente-led);
+  font-weight: 400;
+  font-size: clamp(96px, 30dvh, 200px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--led);
+  text-shadow: 0 0 8px var(--led);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--led) 80%, transparent);
+  background: var(--led-fondo);
+  border: 4px solid var(--led-borde);
+  box-shadow: inset 0 0 0 3px var(--led-filete), var(--sombra-solida);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-cuenta-atras #cuenta-atras-numero:empty {
+  display: none;
+}
+
+/* ---------- Botones con cuerpo de resultado, ya jugado y error ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .acciones .boton,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nuevo-caso .boton {
+  min-height: 44px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--boton-borde);
+  background: var(--boton-crema);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--boton-sombra);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton-primario,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton-primario,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .acciones .boton-primario,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nuevo-caso .boton-primario {
+  background: var(--color-reto);
+  box-shadow: 0 4px 0 var(--sombra-reto);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton-casos-anterior,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton-casos-anterior {
+  background: var(--boton-ambar);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton-casos-anterior,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton:not(.boton-casos-anterior) {
+  height: auto;
+  min-height: 44px;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton:active:not(:disabled),
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton:active:not(:disabled),
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .acciones .boton:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--boton-sombra);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton:disabled,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton:disabled {
+  opacity: 0.6;
+  box-shadow: 0 4px 0 var(--boton-sombra);
+}
+
+/* ---------- Resultado ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .cinta-peligro {
+  display: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-franja,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-tablon {
+  color: var(--texto-crema);
+  background: var(--panel-fondo);
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -8px;
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-aciertos {
+  color: var(--texto-crema);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-reto {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--marca-acierto);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-mensaje {
+  color: var(--texto-crema);
+}
+
+/* El sello sigue en rojo de tinta, ahora sobre una etiqueta de papel para que lea sobre el panel oscuro */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-sello {
+  background: var(--color-papel);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Miniaturas: botones de papel con borde oscuro y sombra inferior; el fallo conserva su borde rojo */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura {
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 3px 0 var(--boton-sombra);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura[data-estado="fallo"] {
+  border-color: var(--color-fallo);
+}
+
+/* Cifras como mini-LED; la cuenta atras, en ambar */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .cifra,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-archivo,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nuevo-caso {
+  padding: 4px 10px;
+  background: var(--led-fondo);
+  border: 3px solid var(--led-borde);
+  box-shadow: inset 0 0 0 2px var(--led-filete);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .cifra-valor {
+  font-family: var(--fuente-led);
+  font-weight: 400;
+  color: var(--led);
+  text-shadow: 0 0 6px var(--led);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--led) 70%, transparent);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .cifra-valor.cifra-ambar {
+  color: var(--boton-ambar);
+  text-shadow: 0 0 6px rgba(242, 169, 59, 0.7);
+}
+
+/* La linea del porcentaje de jugadores va en un panel oscuro (el texto no puede quedar sobre el fondo del escenario) */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-posicion {
+  padding: 4px 12px;
+  background: var(--panel-fondo);
+  border: 3px solid var(--madera-borde);
+}
+
+/* Compresion con la barra: sin la nota bajo las pruebas hasta 700 px de alto */
+@media (max-height: 700px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nota {
+    display: none;
+  }
+}
+
+@media (max-width: 767px), (max-height: 420px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .cifra,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-archivo,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nuevo-caso {
+    padding: 2px 8px;
+    border-width: 2px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton-casos-anterior {
+    box-shadow: 0 3px 0 var(--boton-sombra);
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton-primario {
+    box-shadow: 0 3px 0 var(--sombra-reto);
+  }
+}
+
+/* ---------- Ya jugado ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .tarjeta {
+  color: var(--texto-crema);
+  background: var(--panel-fondo);
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -8px;
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .tarjeta h2 {
+  color: var(--texto-crema);
+  border-bottom: 2px dashed var(--madera-filete);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-reto {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--marca-acierto);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-aciertos {
+  color: var(--texto-crema);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-archivo,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-posicion {
+  color: var(--texto-crema);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-posicion .posicion-cifra {
+  color: var(--boton-ambar);
+}
+
+/* Los cuadros del resultado, en una casilla oscura como las de la partida (su contenido no cambia) */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-cuadros {
+  align-self: flex-start;
+  padding: 4px 10px;
+  background: var(--casilla-vacia);
+  border: 2px solid var(--casilla-borde);
+}
+
+/* Cuenta atras en mini-LED ambar */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-cuenta-atras {
+  align-self: flex-start;
+  padding: 4px 12px;
+  font-family: var(--fuente-led);
+  font-weight: 400;
+  color: var(--boton-ambar);
+  text-shadow: 0 0 6px rgba(242, 169, 59, 0.7);
+  background: var(--led-fondo);
+  border: 3px solid var(--led-borde);
+  box-shadow: inset 0 0 0 2px var(--led-filete);
+  font-synthesis: none;
+}
+
+/* ---------- Dialogos: ficha y lista de casos ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #ficha {
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -8px;
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #ficha-cerrar {
+  min-height: 44px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--boton-borde);
+  background: var(--boton-ambar);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--boton-sombra);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos {
+  color: var(--texto-crema);
+  background: #0b0f17;
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -8px;
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos-titulo {
+  color: var(--texto-crema);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos-cerrar {
+  color: var(--boton-borde);
+  background: var(--boton-crema);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--boton-sombra);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos-cerrar:hover {
+  border-color: var(--boton-borde);
+  background: #fff7e6;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos .caso-fila {
+  border-radius: 0;
+  border-color: var(--casilla-borde);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos .caso-fila[aria-current="true"],
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos .caso-fila:hover {
+  border-color: var(--color-reto);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos .caso-fila[aria-current="true"] {
+  box-shadow: inset 4px 0 0 var(--color-reto);
+}
+
+/* ---------- Movimiento reducido (criterio 706) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #app[data-reto="afirmaciones"] #pantalla-caso #teletipo #afirmacion-pregunta::after,
+  #app[data-reto="afirmaciones"] #pantalla-caso #teletipo #afirmacion-sello {
+    animation: none;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .acciones .boton,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-accion > .boton,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos-cerrar,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #ficha-cerrar {
+    transition: none;
+    animation: none;
+  }
+}
