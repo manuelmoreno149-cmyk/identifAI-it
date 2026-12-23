@@ -96,6 +96,8 @@
     <button type="button" id="barra-logo" class="barra-logo" data-accion="volver-portada" aria-describedby="barra-bloqueado">
       <span data-reto-nombre="imagenes" data-texto="portada.reto_imagenes">Images</span>
       <span data-reto-nombre="afirmaciones" data-texto="portada.reto_afirmaciones">Fact or Fake</span>
+      <span data-reto-nombre="caja" data-texto="portada.reto_caja">The Safe</span>
+      <span data-reto-nombre="mensaje"><span class="logo-largo" data-texto="portada.reto_mensaje">Intercepted message</span><span class="logo-corto" data-texto="juego.logo_mensaje_corto">Message</span></span>
     </button>
     <div class="selector-idioma selector-barra" role="group" data-texto-aria="portada.idioma" aria-label="Language">
       <button type="button" data-accion="idioma" data-idioma="en" lang="en" aria-label="English" aria-pressed="true" aria-describedby="barra-bloqueado">EN</button>
@@ -355,17 +357,6 @@
 
   <!-- Instrucciones: carpeta abierta con el briefing y la pagina de accion -->
   <section class="pantalla" id="pantalla-instrucciones" hidden>
-    <header class="instrucciones-cabecera">
-      <button type="button" class="boton-volver" data-accion="volver-portada">
-        <span class="boton-volver-flecha" aria-hidden="true">←</span><span class="boton-texto" data-texto="instrucciones.volver">All case files</span>
-      </button>
-      <p class="instrucciones-logo" data-texto="portada.titulo">identifAI-it</p>
-      <div class="selector-idioma" role="group" data-texto-aria="portada.idioma" aria-label="Language">
-        <button type="button" data-accion="idioma" data-idioma="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
-        <span class="selector-idioma-barra" aria-hidden="true">|</span>
-        <button type="button" data-accion="idioma" data-idioma="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
-      </div>
-    </header>
     <div class="carpeta-caja">
     <div class="carpeta-fila">
       <p class="carpeta-pestana" aria-hidden="true">
@@ -629,11 +620,16 @@
   <!-- La caja fuerte (15.7.3): la escena con la caja y la pantallita, y el panel con el registro y el teclado -->
   <section class="pantalla" id="pantalla-caja" data-animacion="no" data-final="no" data-notas="no" hidden>
     <div class="caja-sirena" aria-hidden="true"></div>
-    <header class="caja-cabecera">
-      <button type="button" class="boton-volver" data-accion="volver-portada"><span class="boton-volver-flecha" aria-hidden="true">←</span><span class="boton-texto" data-texto="caja.volver">All case files</span></button>
-      <h2 id="caja-titulo" tabindex="-1" data-foco><span id="caja-titulo-reto" data-texto="portada.reto_caja">The Safe</span> · <span id="caja-titulo-caso"></span></h2>
-      <p id="caja-chip"></p>
-    </header>
+    <!-- Panel de la caja (23.4.1): titulo con el numero, modo y marcador LED del intento; la barra comun ya lleva el nombre del reto -->
+    <div class="caja-cabecera">
+      <h2 id="caja-titulo" tabindex="-1" data-foco><span class="solo-lectores"><span id="caja-titulo-reto" data-texto="portada.reto_caja">The Safe</span> · </span><span id="caja-titulo-caso"></span></h2>
+      <p id="caja-modo" aria-hidden="true"></p>
+      <p id="caja-chip" class="solo-lectores"></p>
+      <div id="caja-led" class="panel-led" aria-hidden="true">
+        <p class="led-etiqueta" data-texto="juego.led_intento">Attempt</p>
+        <p id="caja-led-intento" class="led"></p>
+      </div>
+    </div>
     <div id="caja-escena">
       <div class="caja-dibujo" aria-hidden="true">
         <svg class="caja-cuerpo" viewBox="0 0 300 340" focusable="false">
@@ -719,22 +715,10 @@
 
   <!-- Mensaje interceptado (18.6.3, R24): la ficha de papel y el mapa; la revelacion va en la misma pantalla -->
   <section class="pantalla" id="pantalla-mensaje" data-fase="responder" data-eleccion="ninguna" data-cargando="no" data-traduccion="no" data-compacta="0" data-desborde="no" data-dia="heredado" data-pista-visible="no" hidden>
-    <header class="mensaje-cabecera">
-      <button type="button" class="boton-volver" data-accion="volver-portada"><span class="boton-volver-flecha" aria-hidden="true">←</span><span class="boton-texto" data-texto="mensaje.volver">All case files</span></button>
+    <header class="mensaje-cabecera solo-lectores">
       <h2 id="mensaje-titulo"><span id="mensaje-titulo-reto" data-texto="portada.reto_mensaje">Intercepted message</span> · <span id="mensaje-titulo-caso"></span></h2>
       <p id="mensaje-chip"><span id="mensaje-chip-mensaje"></span><span id="mensaje-chip-puntos"></span></p>
     </header>
-    <!-- Barra de puntos hacia 5.000 (21.8): main.js crea los span.barra-tramo y pone --inicio y --ancho con style.setProperty -->
-    <div id="mensaje-barra" data-pleno="no" aria-hidden="true">
-      <div class="barra-pista">
-        <span class="barra-marca" data-umbral="1500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_1">Lost</span></span>
-        <span class="barra-marca" data-umbral="2500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_2">Meh</span></span>
-        <span class="barra-marca" data-umbral="3500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_3">Not bad</span></span>
-        <span class="barra-marca" data-umbral="4500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_4">Expert</span></span>
-        <span class="barra-destello"></span>
-      </div>
-      <p id="mensaje-barra-sello"></p>
-    </div>
     <ol id="mensaje-barra-lista" class="solo-lectores" data-texto-aria="mensaje.tira" aria-label="Points toward 5,000">
       <li></li>
       <li></li>
@@ -743,6 +727,23 @@
       <li></li>
     </ol>
     <div id="mensaje-cuerpo">
+      <!-- Panel radio (23.5.1): LED de puntos y barra hacia 5.000 (21.8): main.js crea los span.barra-tramo y pone --inicio y --ancho con style.setProperty -->
+      <div id="mensaje-radio" class="panel-radio">
+        <div id="mensaje-led" class="panel-led" aria-hidden="true">
+          <p id="mensaje-led-etiqueta" class="led-etiqueta"><span class="largo"></span><span class="corto"></span></p>
+          <p id="mensaje-led-puntos" class="led"></p>
+        </div>
+        <div id="mensaje-barra" data-pleno="no" aria-hidden="true">
+          <div class="barra-pista">
+            <span class="barra-marca" data-umbral="1500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_1">Lost</span></span>
+            <span class="barra-marca" data-umbral="2500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_2">Meh</span></span>
+            <span class="barra-marca" data-umbral="3500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_3">Not bad</span></span>
+            <span class="barra-marca" data-umbral="4500" data-encendida="no"><span class="barra-marca-etiqueta" data-texto="mensaje.nivel_4">Expert</span></span>
+            <span class="barra-destello"></span>
+          </div>
+          <p id="mensaje-barra-sello"></p>
+        </div>
+      </div>
       <div id="mensaje-zona-ficha">
         <p id="mensaje-etiqueta" class="solo-lectores" tabindex="-1" data-foco></p>
         <p id="mensaje-aviso" data-texto="mensaje.aviso_oculta" hidden>Leaving the page for more than a few seconds scores 0 for that message.</p>
@@ -766,6 +767,7 @@
           <p class="mensaje-ficha-sello" id="mensaje-ficha-sello-texto" aria-hidden="true"></p>
         </article>
         <p id="mensaje-consigna" data-texto="mensaje.consigna">WHERE DOES THIS MESSAGE COME FROM? POINT TO IT ON THE MAP.</p>
+        <p id="mensaje-ayuda"><span class="largo" data-texto="mensaje.ayuda">Tap the map to drop the pin. Pinch or use + / − to zoom. Move the pin before confirming.</span><span class="corto" data-texto="mensaje.ayuda_corta">Tap to drop the pin. Pinch to zoom.</span></p>
         <div id="mensaje-revelacion" role="status" aria-live="polite" hidden>
           <p id="mensaje-revelacion-banda"></p>
           <p id="mensaje-revelacion-sello"></p>
@@ -788,8 +790,14 @@
             <button type="button" data-accion="mensaje-alejar" data-texto-aria="mensaje.alejar" aria-label="Zoom out" aria-keyshortcuts="-">−</button>
           </div>
         </div>
-        <p id="mensaje-ayuda"><span class="largo" data-texto="mensaje.ayuda">Tap the map to drop the pin. Pinch or use + / − to zoom. Move the pin before confirming.</span><span class="corto" data-texto="mensaje.ayuda_corta">Tap to drop the pin. Pinch to zoom.</span></p>
       </div>
+      <ol id="mensaje-casillas" aria-hidden="true">
+        <li data-estado="pendiente"></li>
+        <li data-estado="pendiente"></li>
+        <li data-estado="pendiente"></li>
+        <li data-estado="pendiente"></li>
+        <li data-estado="pendiente"></li>
+      </ol>
       <div id="mensaje-acciones">
         <!-- Pista (21.5.3): oculta de serie; main.js la muestra en los dias v3 y pone data-pista, el estado y aria-keyshortcuts -->
         <button type="button" id="mensaje-pista" class="mensaje-pista" data-accion="mensaje-pista" data-pista="disponible" aria-describedby="mensaje-pista-estado" hidden>

@@ -473,3 +473,32 @@ test('5.ª respuesta ausente al reanudar: reanudarMensaje la devuelve en su reve
   assert.equal(reanudarMensaje({ respuestas: respuestas.map((r, i) => (i === 4 ? { tipo: 'sello' } : r)), puntos }, { revelar: 4 }), null);
   assert.equal(reanudarMensaje({ respuestas, puntos }), null);
 });
+
+test('717. VER_INSTRUCCIONES desde resultado y ya-jugado del mensaje; en la partida no hacen nada', () => {
+  const resultado = siguiente(partidaCompleta());
+  assert.equal(resultado.pantalla, 'resultado');
+  const ins = ir(resultado, { tipo: 'VER_INSTRUCCIONES' });
+  assert.equal(ins.pantalla, 'instrucciones');
+  assert.equal(ins.reto, 'mensaje');
+  assert.equal(ins.mensaje, null);
+  assert.equal(ins.caja, null);
+  assert.equal(ins.retos, resultado.retos);
+  assert.equal(ins.archivo, resultado.archivo);
+  assert.equal(ins.idioma, resultado.idioma);
+  assert.equal(ir(ins, { tipo: 'EMPEZAR' }).pantalla, 'ya-jugado');
+  const yj = ir(portada({ mensaje: { caso: CASO, jugado: true } }), { tipo: 'ABRIR_RETO', reto: 'mensaje' });
+  assert.equal(yj.pantalla, 'ya-jugado');
+  const ins2 = ir(yj, { tipo: 'VER_INSTRUCCIONES' });
+  assert.equal(ins2.pantalla, 'instrucciones');
+  assert.equal(ins2.reto, 'mensaje');
+  assert.equal(ins2.mensaje, null);
+  assert.equal(ins2.retos, yj.retos);
+  const enPartida = presentado();
+  const enRevelacion = confirmar(punto(presentado(), 5, 5));
+  for (const e of [enPartida, enRevelacion]) {
+    assert.equal(ir(e, { tipo: 'CAMBIAR_IDIOMA', idioma: 'en' }), e);
+    assert.equal(ir(e, { tipo: 'ELEGIR_CASO', reto: 'mensaje', n: 1 }), e);
+    assert.equal(ir(e, { tipo: 'VER_INSTRUCCIONES' }), e);
+  }
+  assert.equal(ir(enPartida, { tipo: 'VOLVER_PORTADA' }).retos.mensaje.enCurso !== null, true);
+});

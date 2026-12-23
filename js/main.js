@@ -420,9 +420,11 @@ function selloDe(reto, verdad) {
 const PANTALLAS_CASOS = ['portada', 'instrucciones', 'resultado', 'ya-jugado'];
 
 // Rediseño de las pantallas de juego de Images y Fact or Fake [22.6.2].
-const RETOS_REDISENO = ['imagenes', 'afirmaciones'];
-const PANTALLAS_MENU = ['instrucciones', 'resultado', 'ya-jugado'];
+const RETOS_REDISENO = ['imagenes', 'afirmaciones', 'caja', 'mensaje'];
+const PANTALLAS_MENU = ['instrucciones', 'resultado', 'ya-jugado', 'caja', 'mensaje'];
 const PANTALLAS_BLOQUEO = ['cargando', 'cuenta-atras', 'caso'];
+// En la caja y el mensaje la barra deja activos el menú y el logo; el resto se desactiva [23.3.2].
+const PANTALLAS_PARCIAL = ['caja', 'mensaje'];
 
 // ---- Despacho ----
 function despachar(evento) {
@@ -810,6 +812,8 @@ function renderPantallaCaja(e) {
   seccion.dataset.notas = caja.notasActivas ? 'si' : 'no';
   poner('caja-titulo-caso', rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n }));
   poner('caja-chip', rellenar(g.chip, { modo: nombreModoCaja(caja.modo), k: intentoVisible(caja), max: caja.max }));
+  poner('caja-modo', rellenar(t().juego.modo_caja, { modo: nombreModoCaja(caja.modo) }));
+  poner('caja-led-intento', `${intentoVisible(caja)}/${caja.max}`);
   // LCD: lo tecleado; durante el fallo, el intento probado; con final, el código revelado.
   let cifras;
   if (caja.final !== null) cifras = caja.codigo ?? '';
@@ -879,7 +883,7 @@ function limpiarCaja() {
   seccion.dataset.notas = 'no';
   pintarAvisoCaja(null);
   for (const tecla of seccion.querySelectorAll('.caja-tecla')) tecla.removeAttribute('aria-disabled');
-  for (const id of ['caja-lcd', 'caja-texto-animacion', 'caja-anuncio', 'caja-chip', 'caja-titulo-caso']) poner(id, '');
+  for (const id of ['caja-lcd', 'caja-texto-animacion', 'caja-anuncio', 'caja-chip', 'caja-titulo-caso', 'caja-modo', 'caja-led-intento']) poner(id, '');
   const dibujo = seccion.querySelector('.caja-lcd-dibujo');
   if (dibujo) dibujo.textContent = '';
   $('caja-registro').replaceChildren();
@@ -1768,8 +1772,9 @@ function renderBarra(e) {
   const barra = $('barra-juego');
   if (!barra) return;
   const bloqueada = PANTALLAS_BLOQUEO.includes(e.pantalla);
-  const sinIdioma = bloqueada || e.pantalla === 'resultado' || e.pantalla === 'ya-jugado';
-  barra.dataset.bloqueada = bloqueada ? 'si' : 'no';
+  const parcial = PANTALLAS_PARCIAL.includes(e.pantalla);
+  const sinIdioma = bloqueada || parcial || e.pantalla === 'resultado' || e.pantalla === 'ya-jugado';
+  barra.dataset.bloqueada = bloqueada ? 'si' : parcial ? 'parcial' : 'no';
   const marcar = (boton, desactivado) => {
     if (desactivado) {
       boton.setAttribute('aria-disabled', 'true');
@@ -1779,7 +1784,7 @@ function renderBarra(e) {
       boton.removeAttribute('aria-describedby');
     }
   };
-  for (const id of IDS_BARRA) marcar($(id), bloqueada);
+  for (const id of IDS_BARRA) marcar($(id), bloqueada || (parcial && id !== 'barra-menu' && id !== 'barra-logo'));
   for (const boton of barra.querySelectorAll('[data-accion="idioma"]')) marcar(boton, sinIdioma);
   const aviso = $('barra-bloqueado');
   aviso.textContent = sinIdioma ? t().juego.bloqueado : '';
@@ -1800,6 +1805,12 @@ function pintarMenu() {
     else item.removeAttribute('aria-current');
     if (botonTarjeta(info, t().portada).desactivado) item.setAttribute('aria-disabled', 'true');
     else item.removeAttribute('aria-disabled');
+  }
+  // ARCHIVO del menú no actúa en las partidas de la caja y el mensaje [23.3.2].
+  const archivo = $('menu-juego-archivo');
+  if (archivo) {
+    if (PANTALLAS_PARCIAL.includes(estado.pantalla)) archivo.setAttribute('aria-disabled', 'true');
+    else archivo.removeAttribute('aria-disabled');
   }
 }
 
@@ -3095,6 +3106,8 @@ function anunciarNivel(umbral) {
 
 function ponerPuntosChip(total, idioma) {
   poner('mensaje-chip-puntos', rellenar(t().mensaje.chip_puntos, { puntos: formatearMiles(total, idioma) }));
+  // El LED cuenta con el chip, en el mismo fotograma [23.7.1].
+  poner('mensaje-led-puntos', formatearMiles(total, idioma));
 }
 
 // Estado final de la barra, sin animar: tramos, marcas, total y pleno. Se usa al reanudar, recargar y repintar.
@@ -3192,7 +3205,16 @@ function vaciarBarra() {
   encenderMarcasHasta(0);
   poner('mensaje-chip-mensaje', '');
   poner('mensaje-chip-puntos', '');
+  poner('mensaje-led-puntos', '');
+  for (const sel of ['#mensaje-led-etiqueta .largo', '#mensaje-led-etiqueta .corto']) {
+    const el = document.querySelector(sel);
+    if (el) el.textContent = '';
+  }
   for (const li of $('mensaje-barra-lista').children) li.textContent = '';
+  for (const li of $('mensaje-casillas')?.children ?? []) {
+    li.dataset.estado = 'pendiente';
+    li.textContent = '';
+  }
 }
 
 // ---- Pantalla `mensaje` ----
@@ -3214,6 +3236,12 @@ function renderMensaje(e) {
   const heredado = e.retos.mensaje.caso?.version !== 3;
   seccion.dataset.dia = heredado ? 'heredado' : 'v3';
   poner('mensaje-chip-mensaje', rellenar(g.chip_mensaje, { i: i + 1 }));
+  // Etiqueta del LED de puntos: larga en ordenador y corta con el corte móvil (el CSS elige) [23.5.2].
+  const casoLed = rellenar(e.archivo ? g.caso_archivo : g.caso, { n: e.n });
+  const ledLargo = document.querySelector('#mensaje-led-etiqueta .largo');
+  const ledCorto = document.querySelector('#mensaje-led-etiqueta .corto');
+  if (ledLargo) ledLargo.textContent = rellenar(t().juego.led_mensaje, { caso: casoLed });
+  if (ledCorto) ledCorto.textContent = rellenar(t().juego.led_mensaje_corto, { caso: casoLed, i: i + 1 });
   poner('mensaje-etiqueta', rellenar(g.etiqueta_texto, { i: i + 1 }));
   poner('mensaje-ficha-titulo', rellenar(g.ficha_titulo, { i: String(i + 1).padStart(2, '0') }));
   $('mensaje-aviso').hidden = !(i === 0 && !rev);
@@ -3240,10 +3268,15 @@ function renderMensaje(e) {
 
   // Texto accesible de la barra: una línea por mensaje (la barra en sí es aria-hidden).
   const casillas = $('mensaje-barra-lista').children;
+  const casillasPuntos = $('mensaje-casillas')?.children ?? [];
   for (let k = 0; k < 5; k++) {
     const hecho = m.puntos[k] !== null && m.puntos[k] !== undefined;
     const estadoCasilla = hecho ? 'hecho' : k === i ? 'actual' : 'pendiente';
     const puntos = hecho ? formatearMiles(m.puntos[k], e.idioma) : '—';
+    if (casillasPuntos[k]) {
+      casillasPuntos[k].dataset.estado = estadoCasilla;
+      casillasPuntos[k].textContent = hecho ? puntos : String(k + 1);
+    }
     casillas[k].textContent =
       estadoCasilla === 'hecho'
         ? rellenar(m.pistaUsada === k ? g.tira_hecho_pista : g.tira_hecho, { i: k + 1, puntos })
@@ -3853,7 +3886,7 @@ app.addEventListener(
   'click',
   (e) => {
     if (estado.pantalla !== 'caja' || !estado.caja || estado.caja.animacion === null) return;
-    if (!e.target.closest('#caja-escena, #caja-panel')) return;
+    if (!e.target.closest('#pantalla-caja')) return;
     e.preventDefault();
     e.stopPropagation();
     despachar({ tipo: 'FIN_ANIMACION' });
@@ -3896,6 +3929,7 @@ app.addEventListener('click', (e) => {
     return;
   }
   if (accion === 'abrir-casos' && boton.id === 'menu-juego-archivo') {
+    if (boton.getAttribute('aria-disabled') === 'true') return;
     cerrarMenu(false);
     abrirCasos($('barra-menu'));
     return;

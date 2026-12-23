@@ -27,8 +27,36 @@ test('285: el LED del tiempo se escribe en el alTick existente y main.js no crea
   assert.ok(!/setInterval\([^)]*caso-led/.test(main));
 });
 
-test('285: PANTALLAS_BLOQUEO y PANTALLAS_MENU según 22.6.2', () => {
+test('285/711: PANTALLAS_BLOQUEO, PANTALLAS_MENU, PANTALLAS_PARCIAL y RETOS_REDISENO según 23.7.1', () => {
   assert.match(main, /const PANTALLAS_BLOQUEO = \['cargando', 'cuenta-atras', 'caso'\];/);
-  assert.match(main, /const PANTALLAS_MENU = \['instrucciones', 'resultado', 'ya-jugado'\];/);
-  assert.match(main, /const RETOS_REDISENO = \['imagenes', 'afirmaciones'\];/);
+  assert.match(main, /const PANTALLAS_MENU = \['instrucciones', 'resultado', 'ya-jugado', 'caja', 'mensaje'\];/);
+  assert.match(main, /const PANTALLAS_PARCIAL = \['caja', 'mensaje'\];/);
+  assert.match(main, /const RETOS_REDISENO = \['imagenes', 'afirmaciones', 'caja', 'mensaje'\];/);
+});
+
+test("711: la zona de salto de la animación es closest('#pantalla-caja')", () => {
+  assert.ok(main.includes("closest('#pantalla-caja')"));
+  assert.ok(!main.includes("closest('#caja-escena, #caja-panel')"));
+});
+
+test('23.7: la barra tiene el estado parcial y el menú desactiva ARCHIVO en la partida', () => {
+  assert.match(main, /barra\.dataset\.bloqueada = bloqueada \? 'si' : parcial \? 'parcial' : 'no'/);
+  assert.match(main, /PANTALLAS_PARCIAL\.includes\(estado\.pantalla\)\) archivo\.setAttribute\('aria-disabled', 'true'\)/);
+});
+
+test('23.7: el LED de puntos se escribe junto al chip (sin otro reloj) y limpiarCaja y vaciarBarra vacían los marcadores', () => {
+  assert.match(main, /function ponerPuntosChip[\s\S]*?poner\('mensaje-chip-puntos'[\s\S]*?poner\('mensaje-led-puntos'/);
+  assert.match(main, /'caja-chip', 'caja-titulo-caso', 'caja-modo', 'caja-led-intento'/);
+  const vaciar = main.slice(main.indexOf('function vaciarBarra'), main.indexOf('// ---- Pantalla `mensaje`'));
+  for (const id of ['mensaje-led-puntos', 'mensaje-led-etiqueta', 'mensaje-casillas']) assert.ok(vaciar.includes(id), id);
+  assert.ok(!/setInterval/.test(vaciar));
+});
+
+test('23.7: la plantilla ya no tiene los botones volver de la caja ni del mensaje ni .instrucciones-cabecera', () => {
+  for (const id of ['pantalla-caja', 'pantalla-mensaje']) {
+    const ini = plantilla.indexOf(`id="${id}"`);
+    const fin = plantilla.indexOf('</section>', ini);
+    assert.ok(!plantilla.slice(ini, fin).includes('data-accion="volver-portada"'), id);
+  }
+  assert.ok(!plantilla.includes('instrucciones-cabecera'));
 });
