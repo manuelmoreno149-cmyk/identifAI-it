@@ -105,7 +105,7 @@ async function proyecto(fn, o = {}) {
     escribe('.gitignore', 'entrada/\nherramientas/banco.json\nherramientas/banco.anterior.json\nherramientas/lote.json\n');
     for (const d of ['plantillas', 'contenido']) fs.cpSync(path.join(REPO, 'herramientas', d), ruta('herramientas', d), { recursive: true });
     escribe('herramientas/adsense.json', json({ version: 1, editor: o.editor ?? null }));
-    for (const f of ['variables', 'base', 'componentes', 'paginas']) escribe(`css/${f}.css`, '');
+    for (const f of ['variables', 'base', 'componentes', 'rediseno', 'paginas']) escribe(`css/${f}.css`, '');
     escribe('img/ui/icono.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
     for (const f of ['en', 'es']) escribe(`img/og/portada-${f}.png`, '');
     escribe('js/raiz.js', '');

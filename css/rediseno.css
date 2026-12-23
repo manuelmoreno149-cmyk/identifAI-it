@@ -1,0 +1,741 @@
+/* 22 */
+/* Rediseno de las pantallas de juego, tanda 1 (spec 3.12, seccion 22): fondo de escenario, columna central,
+   barra superior, menu, marco de madera, marcador LED, casillas y botones con cuerpo.
+   Va DESPUES de componentes.css. Todas las reglas de pantallas compartidas empiezan por el alcance T1:
+     #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])
+   para que La caja fuerte y Mensaje interceptado se vean exactamente igual que antes (22.1).
+   Pesos: Oswald solo 600, Special Elite y Share Tech Mono solo 400 (22.5).
+   Corte movil: (max-width: 767px), (max-height: 420px). */
+
+/* ---------- Variables por reto (22.4.1) ---------- */
+#app[data-reto="imagenes"] {
+  --color-reto: var(--color-reto-imagenes);
+  --sombra-reto: var(--sombra-reto-imagenes);
+  --led: var(--led-imagenes);
+  --led-etiqueta: var(--led-etiqueta-imagenes);
+  --ancho-juego: var(--ancho-juego-imagenes);
+}
+
+#app[data-reto="afirmaciones"] {
+  --color-reto: var(--color-reto-afirmaciones);
+  --sombra-reto: var(--sombra-reto-afirmaciones);
+  --led: var(--led-afirmaciones);
+  --led-etiqueta: var(--led-etiqueta-afirmaciones);
+  --ancho-juego: var(--ancho-juego-afirmaciones);
+}
+
+/* ---------- Fondo de escenario (22.2.2): solo en las pantallas de juego; portada, iniciando y sin-casos no cambian ---------- */
+#app[data-reto="imagenes"]:is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="error"]) {
+  background: #120809 url("../img/ui/fondos/fondo-imagenes.svg") center / cover no-repeat;
+}
+
+#app[data-reto="afirmaciones"]:is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="error"]) {
+  background: #0a0e16 url("../img/ui/fondos/fondo-afirmaciones.svg") center / cover no-repeat;
+}
+
+/* ---------- Columna central (22.2.2): la barra y la seccion visible miden lo mismo ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]):is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"]) > .pantalla:not([hidden]) {
+  width: min(100% - 24px, var(--ancho-juego));
+  max-width: var(--ancho-juego);
+  padding-inline: 0;
+}
+
+/* ---------- Barra superior (22.3.1): oculta salvo en las pantallas de juego de estos dos retos ---------- */
+#barra-juego {
+  display: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]):is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"]) > #barra-juego {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100% - 24px, var(--ancho-juego));
+  max-width: var(--ancho-juego);
+  margin-inline: auto;
+  padding: 18px 0 10px;
+}
+
+/* Boton con cuerpo (22.4.5): borde 3 px, sombra inferior maciza, Oswald 600 en mayusculas */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+  --cuerpo: 6px;
+  --cuerpo-sombra: var(--boton-sombra);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--boton-borde);
+  background: var(--color-reto);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 var(--cuerpo) 0 var(--cuerpo-sombra);
+  cursor: pointer;
+  transition: transform 60ms, box-shadow 60ms;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+  --cuerpo: 4px;
+  height: 52px;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo-crema,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra-crema {
+  background: var(--boton-crema);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo-ambar,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra-ambar {
+  background: var(--boton-ambar);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+  background: var(--boton-menta);
+  padding: 0 16px;
+  min-width: 52px;
+  letter-spacing: 0.04em;
+}
+
+/* Pulsado: baja y la sombra se reduce a 2 px; los desactivados no se mueven */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo:active:not(:disabled):not([aria-disabled="true"]),
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra:active:not([aria-disabled="true"]),
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button:active:not([aria-disabled="true"]) {
+  transform: translateY(calc(var(--cuerpo) - 2px));
+  box-shadow: 0 2px 0 var(--cuerpo-sombra);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo:disabled,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Barra desactivada durante la partida (22.3.2): atenuada, sigue enfocable; texto >= 4,5:1 */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-juego [aria-disabled="true"] {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+/* Solo se ve el boton del idioma que NO esta activo (22.3.1) */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra [aria-pressed="true"] {
+  display: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra {
+  flex: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-menu {
+  width: 52px;
+  padding: 0;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .barra-icono-menu {
+  font-size: 24px;
+  line-height: 1;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .barra-icono-ayuda {
+  line-height: 1;
+}
+
+/* Logo = nombre del reto (los span[data-reto-nombre] ya los muestra componentes.css): boton sin caja */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-logo {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 0 0 6px;
+  padding: 0;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--texto-crema);
+  text-shadow: 4px 4px 0 var(--sombra-reto);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  font-synthesis: none;
+}
+
+#app[data-reto="afirmaciones"] #barra-logo {
+  font-size: 40px;
+}
+
+/* ---------- Menu (22.3.3) ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego {
+  padding: 0;
+  overflow: hidden;
+  color: var(--texto-crema);
+  background: #0b0f17;
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -8px;
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego[open] {
+  position: fixed;
+  display: block;
+  inset: 76px auto auto max(12px, calc(50% - var(--ancho-juego) / 2));
+  margin: 0;
+  width: 320px;
+  max-width: calc(100% - 24px);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego::backdrop {
+  background: rgba(5, 8, 13, 0.7);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-caja {
+  max-height: calc(100dvh - 100px);
+  padding: 14px 14px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego-titulo {
+  font-size: 26px;
+  line-height: 1.1;
+  color: var(--texto-crema);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego-cerrar {
+  --cuerpo: 4px;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--boton-borde);
+  background: var(--boton-crema);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--boton-sombra);
+  cursor: pointer;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego h3 {
+  margin: 14px 0 4px;
+  padding: 0 12px;
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a7b0bf;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-decoration: none;
+  text-transform: uppercase;
+  color: var(--texto-crema);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--casilla-borde);
+  border-radius: 0;
+  cursor: pointer;
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) a.menu-item {
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 16px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+@media (hover: hover) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item:hover {
+    background: #131a26;
+  }
+}
+
+/* El juego activo: color del reto y marca ● (no solo color) */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item[aria-current="true"] {
+  color: var(--color-reto);
+  cursor: default;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item[aria-current="true"]::after {
+  content: "\25CF";
+  font-size: 12px;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item:focus-visible,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego-cerrar:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: -3px;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-solo-movil {
+  display: none;
+}
+
+/* ---------- Panel con marco de madera (22.4.2) ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .panel-marco {
+  padding: 16px;
+  background: var(--panel-fondo);
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -8px;
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+}
+
+/* ---------- Marcador LED (22.4.3): todo el panel va aria-hidden; brillo estatico ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .panel-led {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--led-fondo);
+  border: 4px solid var(--led-borde);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--led-filete), var(--sombra-solida);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-bloque {
+  min-width: 0;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-tiempo,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-pestana {
+  text-align: right;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led {
+  min-width: 4ch;
+  font-family: var(--fuente-led);
+  font-weight: 400;
+  font-size: 54px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--led);
+  text-shadow: 0 0 8px var(--led);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--led) 80%, transparent);
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-etiqueta {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--led-etiqueta);
+  font-synthesis: none;
+}
+
+/* Con el tiempo critico el LED solo aclara su color: sin parpadeo */
+#app[data-reto="imagenes"] #pantalla-caso:has(#temporizador[data-nivel="critico"]) .led-tiempo .led {
+  color: #ff8d84;
+}
+
+/* "PESTANA · ● VIGILADA" (solo el segundo reto): decoracion fija */
+#app[data-reto="afirmaciones"] .led-vigilada {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--marca-acierto);
+}
+
+#app[data-reto="afirmaciones"] .led-vigilada::before {
+  content: "\25CF\00a0";
+}
+
+/* ---------- Casillas de progreso, estilo dardos (22.4.4) ---------- */
+/* Solo dentro de .caso-mando (el DOM nuevo de #pantalla-caso, tarea 281): el DOM actual no cambia antes */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  counter-reset: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  height: 54px;
+  padding: 0;
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1;
+  color: #a7b0bf;
+  background: var(--casilla-vacia);
+  border: 2px solid var(--casilla-borde);
+  border-radius: 0;
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li::before {
+  content: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li::after {
+  content: "\00b7";
+  width: auto;
+  height: auto;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--marca-pendiente);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="acierto"] {
+  background: var(--casilla-acierto);
+  border-color: var(--casilla-borde);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="acierto"]::before,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="fallo"]::before {
+  content: none;
+  background: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="acierto"]::after {
+  content: "\2713";
+  color: var(--marca-acierto);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="fallo"] {
+  background: var(--casilla-fallo);
+  border-color: var(--casilla-borde);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="fallo"]::after {
+  content: "\2717";
+  color: var(--marca-fallo);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="actual"] {
+  background: var(--casilla-actual);
+  border-color: var(--casilla-borde);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="actual"]::after {
+  content: "\2026";
+  color: var(--led);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .casilla-etiqueta-corta {
+  display: none;
+}
+
+/* ---------- Votos y Siguiente con cuerpo (22.4.5): dentro de .caso-mando ---------- */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones {
+  gap: 12px;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"] {
+  --cuerpo: 6px;
+  min-height: 74px;
+  padding: 0 12px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 28px;
+  letter-spacing: 0.04em;
+  color: var(--texto-crema);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 6px 0 var(--cuerpo-sombra, var(--boton-sombra));
+  font-synthesis: none;
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto[data-voto="autentica"] {
+  --cuerpo-sombra: var(--voto-autentica-sombra);
+  background: var(--voto-autentica);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto[data-voto="generada"] {
+  --cuerpo-sombra: var(--voto-generada-sombra);
+  background: var(--voto-generada);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"] {
+  --cuerpo-sombra: var(--sombra-reto);
+  color: var(--boton-borde);
+  background: var(--color-reto);
+}
+
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto:active,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"]:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--cuerpo-sombra);
+}
+
+/* La tecla en pastilla oscura (>= 4,5:1), solo con raton y pantalla ancha; sigue en aria-keyshortcuts */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto kbd {
+  display: none;
+  padding: 2px 8px;
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--texto-crema);
+  background: #0b0f17;
+  border: 0;
+  border-radius: 0;
+  font-synthesis: none;
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto kbd {
+    display: inline-block;
+  }
+}
+
+/* Aviso de ausencia bajo los botones */
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-aviso {
+  padding: 0;
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  color: #a7b0bf;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+/* ---------- Corte movil y bajo ---------- */
+@media (max-width: 767px), (max-height: 420px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]):is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"]) > #barra-juego {
+    gap: 8px;
+    padding: 8px 0;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+    height: 44px;
+    min-width: 44px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-menu {
+    width: 44px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .barra-icono-menu {
+    font-size: 20px;
+  }
+
+  /* ARCHIVO pasa al menu; COMO JUGAR queda en "?" (el texto sigue dando nombre accesible) */
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-archivo {
+    display: none;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-ayuda {
+    width: 44px;
+    padding: 0;
+    font-size: 20px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-ayuda .boton-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-logo {
+    margin-left: 0;
+    font-size: clamp(18px, 6.2vw, 28px);
+    text-shadow: 3px 3px 0 var(--sombra-reto);
+  }
+
+  #app[data-reto="afirmaciones"] #barra-logo {
+    font-size: clamp(18px, 6.2vw, 24px);
+  }
+
+  /* Menu: hoja a pantalla completa */
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego[open] {
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-caja {
+    max-height: 100dvh;
+    height: 100%;
+    padding-inline: 12px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-solo-movil {
+    display: flex;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .panel-marco {
+    padding: 12px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .panel-led {
+    padding: 4px 10px;
+    border-width: 3px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led {
+    font-size: 26px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-etiqueta {
+    font-size: 11px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso {
+    gap: 4px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li {
+    height: 44px;
+    font-size: 11px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li::after {
+    font-size: 13px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando {
+    gap: 10px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones {
+    gap: 10px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"] {
+    min-height: 60px;
+    font-size: 24px;
+  }
+}
+
+/* Etiqueta corta de las casillas por debajo de 400 px de ancho */
+@media (max-width: 399px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .casilla-etiqueta {
+    display: none;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .casilla-etiqueta-corta {
+    display: inline;
+  }
+}
+
+/* Bajo (640 x 360): barra de 44 px con 4 px de relleno, casillas de 32 px sin etiqueta, votos de 48 px */
+@media (max-height: 420px) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]):is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"]) > #barra-juego {
+    padding: 4px 0;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li {
+    height: 32px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li .casilla-etiqueta,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li .casilla-etiqueta-corta {
+    display: none;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"] {
+    min-height: 48px;
+  }
+
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-aviso {
+    display: none;
+  }
+}
+
+/* ---------- Movimiento reducido: sin transiciones ni escalados (criterio 706) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-logo,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego,
+  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto {
+    transition: none;
+    animation: none;
+  }
+}

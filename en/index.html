@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="../css/variables.css">
 <link rel="stylesheet" href="../css/base.css">
 <link rel="stylesheet" href="../css/componentes.css">
+<link rel="stylesheet" href="../css/rediseno.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"identifAI-it","alternateName":["identifaiit","IdentifAI-it","identifai it","IdentifAI"],"url":"https://identifaiit.com/","inLanguage":"en","description":"A daily game with four cases: spot AI images, catch fake facts, crack the safe's code and trace intercepted messages. Free, no account."}</script>
 <script type="module" src="../js/main.js"></script>
 </head>
@@ -84,6 +85,32 @@
   </defs>
 </svg>
 <main id="app" data-pantalla="portada" data-reto="imagenes" data-modo="normal">
+
+  <!-- Barra superior comun de las pantallas de juego de Imagenes y Fact or Fake (22.3.1). Oculta por CSS fuera de ellas -->
+  <header id="barra-juego" class="barra-juego" data-bloqueada="no">
+    <button type="button" id="barra-menu" class="boton-barra boton-barra-crema" data-accion="abrir-menu"
+            aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-juego"
+            data-texto-aria="juego.menu" aria-label="Menu" aria-describedby="barra-bloqueado">
+      <span class="barra-icono-menu" aria-hidden="true">☰</span>
+    </button>
+    <button type="button" id="barra-logo" class="barra-logo" data-accion="volver-portada" aria-describedby="barra-bloqueado">
+      <span data-reto-nombre="imagenes" data-texto="portada.reto_imagenes">Images</span>
+      <span data-reto-nombre="afirmaciones" data-texto="portada.reto_afirmaciones">Fact or Fake</span>
+    </button>
+    <div class="selector-idioma selector-barra" role="group" data-texto-aria="portada.idioma" aria-label="Language">
+      <button type="button" data-accion="idioma" data-idioma="en" lang="en" aria-label="English" aria-pressed="true" aria-describedby="barra-bloqueado">EN</button>
+      <button type="button" data-accion="idioma" data-idioma="es" lang="es" aria-label="Español" aria-pressed="false" aria-describedby="barra-bloqueado">ES</button>
+    </div>
+    <button type="button" id="barra-archivo" class="boton-barra boton-barra-crema" data-accion="abrir-casos"
+            aria-haspopup="dialog" aria-expanded="false" aria-controls="casos" aria-describedby="barra-bloqueado">
+      <span class="boton-texto" data-texto="portada.casos_tarjeta">Archive</span>
+    </button>
+    <button type="button" id="barra-ayuda" class="boton-barra boton-barra-ambar" data-accion="ver-instrucciones" aria-describedby="barra-bloqueado">
+      <span class="barra-icono-ayuda" aria-hidden="true">?</span>
+      <span class="boton-texto" data-texto="pie.como_jugar">How to play</span>
+    </button>
+    <p id="barra-bloqueado" class="solo-lectores" hidden></p>
+  </header>
 
   <!-- Portada con scroll (3.10, 20.2): cabecera, cuatro tarjetas apiladas y, debajo, cuenta atras, enlaces y texto estatico -->
   <section class="pantalla" id="pantalla-portada">
@@ -866,6 +893,36 @@
       </div>
       <ol id="casos-lista"></ol>
       <p id="casos-vacia" data-texto="casos.vacia" hidden>No earlier cases yet.</p>
+    </div>
+  </dialog>
+
+  <!-- Menu de la barra (22.3.3): solo se abre en instrucciones, resultado y ya jugado -->
+  <dialog id="menu-juego" aria-labelledby="menu-juego-titulo">
+    <div class="menu-caja">
+      <div class="menu-cabecera">
+        <h2 id="menu-juego-titulo" data-texto="juego.menu">Menu</h2>
+        <button type="button" id="menu-juego-cerrar" data-accion="cerrar-menu" data-texto-aria="juego.menu_cerrar" aria-label="Close menu"><span class="casos-cerrar-aspa" aria-hidden="true"></span></button>
+      </div>
+      <nav data-texto-aria="juego.menu" aria-label="Menu">
+        <button type="button" class="menu-item" data-accion="volver-portada" data-texto="juego.menu_portada">Home: all games</button>
+        <h3 data-texto="juego.menu_juegos">Games</h3>
+        <ul>
+          <li><button type="button" class="menu-item" data-accion="menu-reto" data-reto-destino="imagenes" data-texto="portada.reto_imagenes">Images</button></li>
+          <li><button type="button" class="menu-item" data-accion="menu-reto" data-reto-destino="afirmaciones" data-texto="portada.reto_afirmaciones">Fact or Fake</button></li>
+          <li><button type="button" class="menu-item" data-accion="menu-reto" data-reto-destino="caja" data-texto="portada.reto_caja">The Safe</button></li>
+          <li><button type="button" class="menu-item" data-accion="menu-reto" data-reto-destino="mensaje" data-texto="portada.reto_mensaje">Intercepted message</button></li>
+        </ul>
+        <button type="button" id="menu-juego-archivo" class="menu-item menu-solo-movil" data-accion="abrir-casos" data-texto="portada.casos_tarjeta">Archive</button>
+        <h3 data-texto="juego.menu_paginas">About identifAI-it</h3>
+        <ul>
+          <li><a class="menu-item" data-enlace="como_jugar" href="how-to-play/" data-texto="pie.como_jugar">How to play</a></li>
+          <li><a class="menu-item" data-enlace="sobre" href="about/" data-texto="pie.sobre">About the game</a></li>
+          <li><a class="menu-item" data-enlace="metodo" href="how-we-pick-cases/" data-texto="pie.metodo">How we pick the cases</a></li>
+          <li><a class="menu-item" data-enlace="archivo" href="archive/" data-texto="pie.corto_archivo">Archive</a></li>
+          <li><a class="menu-item" data-enlace="creditos" href="credits/" data-texto="pie.corto_creditos">Credits</a></li>
+          <li><a class="menu-item" data-enlace="privacidad" href="privacy/" data-texto="pie.corto_privacidad">Privacy</a></li>
+        </ul>
+      </nav>
     </div>
   </dialog>
 

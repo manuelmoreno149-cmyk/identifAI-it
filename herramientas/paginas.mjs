@@ -818,7 +818,7 @@ export function generarJuego({ idioma, plantillas, ajustes = AJUSTES_NULOS, port
     alternativas: { en: 'en/', es: 'es/' },
     xDefault: '',
     pref: prefijo(1),
-    css: ['variables', 'base', 'componentes'],
+    css: ['variables', 'base', 'componentes', 'rediseno'],
     jsonld: jsonLdWebSite(idioma, descripcion),
     editor: ajustes.editor,
     estadisticas: ajustes.estadisticas ?? null
