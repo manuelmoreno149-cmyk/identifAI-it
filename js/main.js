@@ -175,7 +175,8 @@ import {
   crearTemporizador,
   esperarPintado,
   nivelTemporizador,
-  segundosRestantes
+  segundosRestantes,
+  textoLed
 } from './temporizador.js';
 import {
   rellenar,
@@ -417,6 +418,11 @@ function selloDe(reto, verdad) {
 // Pantallas desde las que se elige un caso anterior [16.5].
 const PANTALLAS_CASOS = ['portada', 'instrucciones', 'resultado', 'ya-jugado'];
 
+// Rediseño de las pantallas de juego de Images y Fact or Fake [22.6.2].
+const RETOS_REDISENO = ['imagenes', 'afirmaciones'];
+const PANTALLAS_MENU = ['instrucciones', 'resultado', 'ya-jugado'];
+const PANTALLAS_BLOQUEO = ['cargando', 'cuenta-atras', 'caso'];
+
 // ---- Despacho ----
 function despachar(evento) {
   const previo = estado;
@@ -430,6 +436,8 @@ function despachar(evento) {
   }
   // La lista de casos solo existe sobre las instrucciones, el resultado y el ya jugado: otro contexto la cierra antes de pintar.
   if (casosAbiertos() && !PANTALLAS_CASOS.includes(nuevo.pantalla)) cerrarCasos(false);
+  // El menú de la barra tampoco sobrevive a un cambio de pantalla (medianoche, otra pestaña) [22.3.3].
+  if (menuAbierto() && previo.pantalla !== nuevo.pantalla) cerrarMenu(false);
   render(nuevo, pantallaAMostrar(previo.pantalla, nuevo.pantalla, evento.tipo));
   despuesDeRender(previo, nuevo, evento);
   // Una ausencia solo puede estar abierta durante una pregunta.
@@ -1288,6 +1296,10 @@ async function iniciarPrueba() {
       cinta.style.setProperty('--restante', String(fraccion));
       const nivel = nivelTemporizador(fraccion);
       if (cinta.dataset.nivel !== nivel) cinta.dataset.nivel = nivel;
+      // LED del tiempo [22.6.3]: dentro de este mismo tick, escribe solo si el texto cambia.
+      const led = textoLed(restante);
+      const ledEl = $('caso-led-tiempo');
+      if (ledEl.textContent !== led) ledEl.textContent = led;
       if (anunciar) {
         const s = segundosRestantes(restante);
         if (s !== ultimoSegundo && s > 0) {
@@ -1586,8 +1598,8 @@ function renderCaso(e) {
     $('afirmacion-texto').textContent = '';
   }
 
-  // Aviso de ausencia: solo en la pregunta de la prueba 1 de Fact or Fake [D-115].
-  $('caso-aviso').hidden = !(afirmaciones && e.fase === 'pregunta' && e.indice === 0);
+  // Aviso de ausencia: visible en todas las preguntas de Fact or Fake [D-443]; solo se anuncia tras PINTADA de la prueba 1.
+  $('caso-aviso').hidden = !(afirmaciones && e.fase === 'pregunta');
 
   // Votos: texto y tecla según el reto [D-122].
   const grupo = afirmaciones ? t().afirmaciones : t().partida;
@@ -1601,9 +1613,17 @@ function renderCaso(e) {
   }
 
   const casillas = $('caso-progreso').children;
+  const g22 = t().juego;
   for (let i = 0; i < casillas.length; i++) {
     casillas[i].dataset.estado = estadoDeCodigo(e.resultados[i]) ?? (i === e.indice ? 'actual' : 'pendiente');
+    // Etiqueta larga y corta de la casilla [22.4.4]: nada que diga la verdad.
+    const larga = rellenar(g22[`casilla_${e.reto}`], { i: i + 1 });
+    const corta = rellenar(g22[`casilla_corta_${e.reto}`], { i: i + 1 });
+    if (casillas[i].querySelector('.casilla-etiqueta')?.textContent !== larga || casillas[i].querySelector('.casilla-etiqueta-corta')?.textContent !== corta) {
+      casillas[i].replaceChildren(crearSpan('casilla-etiqueta', larga, false), crearSpan('casilla-etiqueta-corta', corta, false));
+    }
   }
+  pintarMarcadoresCaso(e);
   $('caso-modo').textContent = afirmaciones
     ? ''
     : rellenar(t().partida.modo_etiqueta, { modo: nombreModo(e.modo) });
@@ -1650,6 +1670,8 @@ function renderCaso(e) {
       $('prueba-etiqueta').textContent = rellenar(t().revelacion.etiqueta_prueba, { i: e.indice + 1 });
       $('prueba-sello').textContent = $('veredicto-sello').textContent;
     }
+    // El sello del teletipo solo existe en el veredicto de Fact or Fake [22.8].
+    $('afirmacion-sello').textContent = afirmaciones ? $('veredicto-sello').textContent : '';
     // La ficha, la aclaración y los detalles solo existen en el DOM a partir de aquí (ya respondida).
     if (afirmaciones) {
       pintarAclaracion(aclaracion, aclaracionTexto, detalles, e.ficha);
@@ -1660,6 +1682,139 @@ function renderCaso(e) {
     }
   } else {
     vaciarVeredicto();
+  }
+}
+
+// Panel del caso, LED, pie de la mesa de luz y cabecera del teletipo [22.7.1, 22.8]. Solo posiciones, tema y modo.
+function pintarMarcadoresCaso(e) {
+  const g = t().juego;
+  const afirmaciones = e.reto === 'afirmaciones';
+  $('caso-numero').textContent = rellenar(e.archivo ? g.caso_anterior : g.caso_hoy, { n: e.n });
+  $('caso-tema-nombre').textContent = temaActual(e);
+  $('caso-led-indice').textContent = `${e.indice + 1}/5`;
+  $('prueba-pie').textContent = afirmaciones ? '' : rellenar(g.mesa_luz, { i: e.indice + 1 });
+  $('afirmacion-cabecera').textContent = afirmaciones ? rellenar(g.teletipo, { i: e.indice + 1 }) : '';
+  $('caso-led-modo').textContent = afirmaciones ? '' : rellenar(g.led_tiempo, { modo: nombreModo(e.modo) });
+  if (afirmaciones) {
+    $('caso-led-tiempo').textContent = '';
+    return;
+  }
+  // Valor inicial del LED al llegar a una prueba nueva o al sellarse; después manda el tick del temporizador.
+  const nueva = ultima.pantalla !== 'caso' || ultima.fase !== e.fase || ultima.indice !== e.indice;
+  if (e.fase === 'pregunta' && e.tapada) $('caso-led-tiempo').textContent = '0.0';
+  else if (nueva && e.fase === 'pregunta') $('caso-led-tiempo').textContent = textoLed(MODOS[e.modo] ?? null);
+}
+
+// ---- Barra superior y menú de las pantallas de juego [22.3] ----
+const IDS_BARRA = ['barra-menu', 'barra-logo', 'barra-archivo', 'barra-ayuda'];
+
+function renderBarra(e) {
+  const barra = $('barra-juego');
+  if (!barra) return;
+  const bloqueada = PANTALLAS_BLOQUEO.includes(e.pantalla);
+  const sinIdioma = bloqueada || e.pantalla === 'resultado' || e.pantalla === 'ya-jugado';
+  barra.dataset.bloqueada = bloqueada ? 'si' : 'no';
+  const marcar = (boton, desactivado) => {
+    if (desactivado) {
+      boton.setAttribute('aria-disabled', 'true');
+      boton.setAttribute('aria-describedby', 'barra-bloqueado');
+    } else {
+      boton.removeAttribute('aria-disabled');
+      boton.removeAttribute('aria-describedby');
+    }
+  };
+  for (const id of IDS_BARRA) marcar($(id), bloqueada);
+  for (const boton of barra.querySelectorAll('[data-accion="idioma"]')) marcar(boton, sinIdioma);
+  const aviso = $('barra-bloqueado');
+  aviso.textContent = sinIdioma ? t().juego.bloqueado : '';
+  aviso.hidden = !sinIdioma;
+  $('barra-logo').setAttribute('aria-label', rellenar(t().juego.logo_aria, { reto: nombreReto(e.reto) }));
+}
+
+function menuAbierto() {
+  return $('menu-juego').open;
+}
+
+// Juegos del menú: el activo con aria-current; sin caso hoy o antes de su n.º 1, desactivado [22.3.3].
+function pintarMenu() {
+  for (const item of $('menu-juego').querySelectorAll('[data-accion="menu-reto"]')) {
+    const reto = item.dataset.retoDestino;
+    const info = reto === 'caja' ? infoDeCaja(estado) : reto === 'mensaje' ? infoDeMensaje(estado) : infoDeReto(estado, reto);
+    if (reto === estado.reto) item.setAttribute('aria-current', 'true');
+    else item.removeAttribute('aria-current');
+    if (botonTarjeta(info, t().portada).desactivado) item.setAttribute('aria-disabled', 'true');
+    else item.removeAttribute('aria-disabled');
+  }
+}
+
+let focoAlCerrarMenu = true;
+
+function abrirMenu() {
+  if (!PANTALLAS_MENU.includes(estado.pantalla) || !RETOS_REDISENO.includes(estado.reto)) return;
+  if (menuAbierto() || fichaAbierta() || casosAbiertos()) return;
+  pintarMenu();
+  $('menu-juego').showModal();
+  $('barra-menu').setAttribute('aria-expanded', 'true');
+  ponerFoco($('menu-juego-cerrar'));
+}
+
+// conFoco: devolver el foco a #barra-menu; false cuando cambia el contexto.
+function cerrarMenu(conFoco = true) {
+  focoAlCerrarMenu = conFoco;
+  if (menuAbierto()) $('menu-juego').close();
+}
+
+$('menu-juego').addEventListener('close', () => {
+  $('barra-menu').setAttribute('aria-expanded', 'false');
+  const conFoco = focoAlCerrarMenu;
+  focoAlCerrarMenu = true;
+  if (conFoco && PANTALLAS_MENU.includes(estado.pantalla)) {
+    ponerFoco($('barra-menu'));
+    // WebKit aún trata el fondo como inerte durante el evento close: se repite en el siguiente fotograma.
+    requestAnimationFrame(() => {
+      if (!menuAbierto() && document.activeElement === document.body) ponerFoco($('barra-menu'));
+    });
+  }
+});
+
+// Clic fuera de la caja del menú (en el fondo del diálogo) lo cierra.
+$('menu-juego').addEventListener('click', (ev) => {
+  if (!ev.target.closest('.menu-caja')) cerrarMenu(true);
+});
+
+// Otro juego desde el menú: portada y, ya pintada, ABRIR_RETO (lo mismo que tocar su tarjeta) [22.3.3].
+function menuReto(item) {
+  if (item.getAttribute('aria-disabled') === 'true' || item.getAttribute('aria-current') === 'true') return;
+  const reto = item.dataset.retoDestino;
+  if (!RETOS.includes(reto)) return;
+  cerrarMenu(false);
+  const desde = estado.pantalla;
+  despachar({ tipo: 'VOLVER_PORTADA' });
+  if (estado.pantalla === 'iniciando') {
+    // Desde un caso anterior pasa por la carga: el reto pedido se abre con el CARGADO siguiente [16.3.3].
+    abrir = reto;
+    return;
+  }
+  if (['resultado', 'instrucciones'].includes(desde) && hoy() !== fechaCarga) {
+    despachar({ tipo: 'MEDIANOCHE' });
+    return;
+  }
+  if (estado.pantalla === 'portada') despachar({ tipo: 'ABRIR_RETO', reto });
+}
+
+let relojResalto = null;
+
+// CÓMO JUGAR de la barra: en las instrucciones, foco al briefing y resalte de los pasos 1 s; en resultado y ya jugado, VER_INSTRUCCIONES.
+function verInstrucciones() {
+  if (!RETOS_REDISENO.includes(estado.reto)) return;
+  if (estado.pantalla === 'instrucciones') {
+    ponerFoco($('instrucciones-titulo'));
+    const pasos = $('instrucciones-pasos');
+    pasos.dataset.resalto = 'si';
+    clearTimeout(relojResalto);
+    relojResalto = setTimeout(() => pasos.removeAttribute('data-resalto'), 1000);
+  } else if (estado.pantalla === 'resultado' || estado.pantalla === 'ya-jugado') {
+    despachar({ tipo: 'VER_INSTRUCCIONES' });
   }
 }
 
@@ -1675,6 +1830,7 @@ function vaciarVeredicto() {
   $('veredicto-resumen').textContent = '';
   $('prueba-etiqueta').textContent = '';
   $('prueba-sello').textContent = '';
+  $('afirmacion-sello').textContent = '';
   vaciarAclaracion($('veredicto-aclaracion'), $('veredicto-aclaracion-texto'), $('veredicto-detalles'));
 }
 
@@ -1920,6 +2076,7 @@ function render(e, visible = e.pantalla !== 'iniciando' ? e.pantalla : null) {
   app.dataset.modo = e.reto === 'caja' ? e.modoCaja : e.reto === 'mensaje' ? '' : e.modo;
   app.dataset.archivo = e.archivo ? 'si' : 'no';
   actualizarSelectorIdioma(e.idioma);
+  renderBarra(e);
 
   if (e.pantalla !== 'caso') limpiarCaso();
   if (e.pantalla !== 'caja') limpiarCaja();
@@ -3664,6 +3821,29 @@ app.addEventListener('click', (e) => {
   const boton = e.target.closest('[data-voto], [data-accion]');
   if (!boton || !app.contains(boton)) return;
   const accion = boton.dataset.accion;
+  // Lo desactivado de la barra no actúa [22.3.2].
+  if (boton.closest('#barra-juego') && boton.getAttribute('aria-disabled') === 'true') return;
+  if (accion === 'abrir-menu') {
+    abrirMenu();
+    return;
+  }
+  if (accion === 'cerrar-menu') {
+    cerrarMenu(true);
+    return;
+  }
+  if (accion === 'menu-reto') {
+    menuReto(boton);
+    return;
+  }
+  if (accion === 'ver-instrucciones') {
+    verInstrucciones();
+    return;
+  }
+  if (accion === 'abrir-casos' && boton.id === 'menu-juego-archivo') {
+    cerrarMenu(false);
+    abrirCasos($('barra-menu'));
+    return;
+  }
   if (accion === 'abrir-reto') {
     if (boton.getAttribute('aria-disabled') === 'true') return;
     despachar({ tipo: 'ABRIR_RETO', reto: boton.dataset.retoBoton });
@@ -3763,7 +3943,7 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   // Las flechas del mapa sí se repiten al mantenerlas [18.2.3].
   if (e.repeat && !(estado.pantalla === 'mensaje' && e.key.startsWith('Arrow'))) return;
-  if (fichaAbierta() || casosAbiertos()) return; // con un diálogo abierto no hay atajos (Escape lo cierra de forma nativa)
+  if (fichaAbierta() || casosAbiertos() || menuAbierto()) return; // con un diálogo abierto no hay atajos (Escape lo cierra de forma nativa)
   if (estado.pantalla === 'mensaje') {
     teclaMensaje(e);
     return;
