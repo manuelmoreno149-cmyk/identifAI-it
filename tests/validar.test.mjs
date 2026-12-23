@@ -111,6 +111,7 @@ async function proyecto(fn, o = {}) {
     escribe('js/raiz.js', '');
     escribe('fonts/OFL-oswald.txt', 'licencia');
     escribe('fonts/LICENSE-special-elite.txt', 'licencia');
+    escribe('fonts/OFL-share-tech-mono.txt', 'licencia');
     for (const idioma of IDIOMAS) escribe(ARCHIVOS_CREDITOS[idioma], creditosParaBanco(o.banco ?? { version: 3, imagenes: [] }, idioma, undefined, { editor: o.editor ?? null, anunciosActivos: false, publicable: false }, false));
     if (o.banco) escribe('herramientas/banco.json', json(o.banco));
     // Páginas generadas como las dejaría npm run paginas; con datos rotos no se pueden generar y el test lo provoca a propósito.

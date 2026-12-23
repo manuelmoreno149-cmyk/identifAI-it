@@ -22,11 +22,13 @@ const TES = TEXTOS.es;
 test('77 tipografías y sin imágenes', () => {
   assert.deepEqual(TIPOGRAFIAS, [
     { familia: 'Oswald', licencia: 'SIL Open Font License 1.1', archivo: 'fonts/OFL-oswald.txt' },
-    { familia: 'Special Elite', licencia: 'Apache License 2.0', archivo: 'fonts/LICENSE-special-elite.txt' }
+    { familia: 'Special Elite', licencia: 'Apache License 2.0', archivo: 'fonts/LICENSE-special-elite.txt' },
+    { familia: 'Share Tech Mono', licencia: 'SIL Open Font License 1.1', archivo: 'fonts/OFL-share-tech-mono.txt' }
   ]);
   const html = creditosParaBanco({ version: 2, imagenes: [] });
   assert.ok(html.includes(`<li>Oswald · SIL Open Font License 1.1 (<a href="../../fonts/OFL-oswald.txt">${T.creditos.ver_licencia}</a>)</li>`));
   assert.ok(html.includes(`<li>Special Elite · Apache License 2.0 (<a href="../../fonts/LICENSE-special-elite.txt">${T.creditos.ver_licencia}</a>)</li>`));
+  assert.ok(html.includes(`<li>Share Tech Mono · SIL Open Font License 1.1 (<a href="../../fonts/OFL-share-tech-mono.txt">${T.creditos.ver_licencia}</a>)</li>`));
   assert.ok(!html.includes('OFL-special-elite'));
   assert.ok(html.includes(`<p>${T.creditos.sin_imagenes}</p>`));
   assert.ok(!html.includes('creditos-lista'));

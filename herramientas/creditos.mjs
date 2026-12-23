@@ -18,7 +18,8 @@ const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const TIPOGRAFIAS = [
   { familia: 'Oswald', licencia: 'SIL Open Font License 1.1', archivo: 'fonts/OFL-oswald.txt' },
-  { familia: 'Special Elite', licencia: 'Apache License 2.0', archivo: 'fonts/LICENSE-special-elite.txt' }
+  { familia: 'Special Elite', licencia: 'Apache License 2.0', archivo: 'fonts/LICENSE-special-elite.txt' },
+  { familia: 'Share Tech Mono', licencia: 'SIL Open Font License 1.1', archivo: 'fonts/OFL-share-tech-mono.txt' }
 ];
 
 // Mensaje interceptado (spec 17.10 y 18.10.2): solo se publica con lanzamiento (LANZAMIENTOS.mensaje); sin él, la página no cambia.
