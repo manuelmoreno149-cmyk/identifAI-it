@@ -5,6 +5,7 @@ import { TEXTOS, RUTAS } from '../js/textos.js';
 import { IDIOMAS } from '../js/diario.js';
 
 const CLAVES = {
+  juego: ['menu','menu_cerrar','menu_portada','menu_juegos','menu_paginas','logo_aria','bloqueado','caso_hoy','caso_anterior','pregunta_imagenes','pregunta_afirmaciones','led_prueba','led_afirmacion','led_tiempo','led_pestana','led_vigilada','casilla_imagenes','casilla_corta_imagenes','casilla_afirmaciones','casilla_corta_afirmaciones','mesa_luz','teletipo','teletipo_pregunta','teletipo_agencia'],
   portada: [
     'titulo', 'lema', 'idioma', 'sello_ilustracion', 'etiqueta_caso',
     'reto_imagenes', 'reto_afirmaciones', 'estado_sin_caso', 'estado_sin_caso_archivo',
@@ -564,7 +565,7 @@ test('final.mensajes_afirmaciones no habla de IA, imágenes ni fotos, y difiere 
 
 test('"IA" solo aparece como palabra suelta en los sitios permitidos del español', () => {
   const permitidas = [
-    /^partida\./, /^portada\.sello_ilustracion$/, /^revelacion\.resumen_generada$/, /^confesion\./, /^tarjeta\.frases_imagenes\[0\]$/,
+    /^partida\./, /^juego\.pregunta_imagenes$/, /^portada\.sello_ilustracion$/, /^revelacion\.resumen_generada$/, /^confesion\./, /^tarjeta\.frases_imagenes\[0\]$/,
     /^final\.mensajes\[/, /^portada\.desc_(reto|corta)_imagenes$/, /^instrucciones\.(frase|pasos)_imagenes/, /^pie\.(guia|corto_guia)_imagenes$/, /^portada\.lema$/, /^raiz\.lema(_mensaje)?$/, /^seo\./, /^archivo\./
   ];
   for (const [ruta, valor] of cadenas(TEXTOS.es)) {

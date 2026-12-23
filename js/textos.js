@@ -335,6 +335,34 @@ export const TEXTOS = {
       sin_traduccion: 'No translation available'
     },
 
+    // Pantallas de juego con el rediseño de 3.12 (22.11): barra, menú, LED, casillas, mesa de luz y teletipo.
+    juego: {
+      menu: 'Menu',
+      menu_cerrar: 'Close menu',
+      menu_portada: 'Home: all games',
+      menu_juegos: 'Games',
+      menu_paginas: 'About identifAI-it',
+      logo_aria: '{reto}: back to home',
+      bloqueado: 'Available once you close the case',
+      caso_hoy: 'Today\'s case · No. {n}',
+      caso_anterior: 'Past case · No. {n}',
+      pregunta_imagenes: 'Real photo or AI-generated?',
+      pregunta_afirmaciones: 'Real fact or fake news?',
+      led_prueba: 'Evidence',
+      led_afirmacion: 'Claim',
+      led_tiempo: 'Time · {modo}',
+      led_pestana: 'Tab',
+      led_vigilada: 'Watched',
+      casilla_imagenes: 'Evidence {i}',
+      casilla_corta_imagenes: 'Ev. {i}',
+      casilla_afirmaciones: 'Claim {i}',
+      casilla_corta_afirmaciones: 'Cl. {i}',
+      mesa_luz: 'Light table · Evidence No. {i}',
+      teletipo: '— Teletype · Claim {i}/5 —',
+      teletipo_pregunta: 'Fact or fake?',
+      teletipo_agencia: 'identifAI-it newswire'
+    },
+
     revelacion: {
       titulo_afirmacion: 'The claim',
       titulo_imagenes: 'The verdict',
@@ -994,6 +1022,34 @@ export const TEXTOS = {
       anuncio_traduccion: 'Traducción a la vista',
       anuncio_original: 'Texto original a la vista',
       sin_traduccion: 'Sin traducción disponible'
+    },
+
+    // Pantallas de juego con el rediseño de 3.12 (22.11): barra, menú, LED, casillas, mesa de luz y teletipo.
+    juego: {
+      menu: 'Menú',
+      menu_cerrar: 'Cerrar el menú',
+      menu_portada: 'Portada: todos los juegos',
+      menu_juegos: 'Juegos',
+      menu_paginas: 'Sobre identifAI-it',
+      logo_aria: '{reto}: volver a la portada',
+      bloqueado: 'Disponible al terminar el caso',
+      caso_hoy: 'Caso de hoy · N.º {n}',
+      caso_anterior: 'Caso anterior · N.º {n}',
+      pregunta_imagenes: '¿Fotografía real o generada con IA?',
+      pregunta_afirmaciones: '¿Dato real o bulo?',
+      led_prueba: 'Prueba',
+      led_afirmacion: 'Afirmación',
+      led_tiempo: 'Tiempo · {modo}',
+      led_pestana: 'Pestaña',
+      led_vigilada: 'Vigilada',
+      casilla_imagenes: 'Prueba {i}',
+      casilla_corta_imagenes: 'Pr. {i}',
+      casilla_afirmaciones: 'Afirm. {i}',
+      casilla_corta_afirmaciones: 'Af. {i}',
+      mesa_luz: 'Mesa de luz · Prueba n.º {i}',
+      teletipo: '— Teletipo · Afirmación {i}/5 —',
+      teletipo_pregunta: '¿Dato o bulo?',
+      teletipo_agencia: 'Agencia · identifAI-it'
     },
 
     revelacion: {
