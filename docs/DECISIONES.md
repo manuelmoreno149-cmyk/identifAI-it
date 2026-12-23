@@ -1106,3 +1106,43 @@ Para cambiar una decisión:
 - Los usos de días retirados llevan `retirado: true` y `frases`: no cuentan para la ventana de 45 días, pero sus fragmentos y frases quedan vetados para siempre.
 - Marcas de contenido: se añade `sin-estadisticas` (contrario de `solo-estadisticas`), cada una sola en su línea; se resuelven según `URL_ESTADISTICAS` de js/estadisticas.js, que debe definirse una sola vez como `export const URL_ESTADISTICAS = null;` o con un origen https entre comillas simples (única URL permitida en js/).
 - `privado/mensajes/corpus/` queda sin uso y sin borrar (el usuario puede eliminarlo).
+
+### 2026-12-23 · Versión 3.12: rediseño visual de las pantallas de juego, tanda 1 (pedido del usuario; sube versión)
+
+- D-429 · **Especificación 3.12** (`docs/especificacion/22-rediseno-juegos.md`). Sube versión: cambia lo que ve el jugador en todas las pantallas de juego de Imágenes y ¿Dato o Bulo? y añade el menú ☰. Cambio solo visual: sin cambios de reglas, datos, almacenes, rachas, textos de reglas, compartir ni PNG. Sin requisito en `CLAUDE.md`. Caja y mensaje, en una tanda 2.
+- D-430 · **Fondos** en `img/ui/fondos/fondo-{imagenes,afirmaciones,caja,mensaje}.svg` (`fondo-dato-bulo` se renombra), como `background-image` de `#app` por `data-reto` y pantalla, `cover` centrado, con color de reserva; los de caja y mensaje se mueven ya sin usarse. CSP sin cambios.
+- D-431 · **Columna central** de 900 px (Imágenes) y 940 px (¿Dato o Bulo?) para la barra y la pantalla; `#app` sigue a 100dvh y el fondo no añade alto. Composición R25: dos columnas en horizontal o desde 900 px, una columna en vertical, modo bajo con alto ≤ 420 y orden de compresión.
+- D-432 · **Barra superior común**: un solo `header#barra-juego` hijo de `#app`, fuera de las secciones, visible solo en las pantallas de juego de los retos con rediseño (alcance T1). En móvil, ☰, logo, idioma y «?»; ARCHIVO pasa al menú. El selector muestra solo el idioma no activo.
+- D-433 · **En la partida la barra se desactiva** (`aria-disabled` en `cargando`, `cuenta-atras` y `caso`): hoy no hay salida del caso y salir cierra la partida (D-79) o es fallo (3 s); así no da ventaja ni gasta el intento.
+- D-434 · **Menú ☰** (`dialog#menu-juego`, modal): portada, los cuatro juegos (con `VOLVER_PORTADA` + `ABRIR_RETO`, sin eventos nuevos), ARCHIVO en móvil y seis páginas (Cómo jugar, Sobre el juego, Cómo elegimos los casos, Archivo, Créditos, Privacidad); sin guías ni enlaces externos. Solo en instrucciones, resultado y ya jugado.
+- D-435 · **CÓMO JUGAR**: en instrucciones lleva el foco al briefing; en resultado y ya jugado, evento puro nuevo `VER_INSTRUCCIONES` (instrucciones del mismo reto y caso, sin gastar nada).
+- D-436 · **Logo = volver a la portada** (botón con `juego.logo_aria`) fuera de la partida; `.instrucciones-cabecera` se oculta en los dos retos (sigue en caja y mensaje); «Case No. N ▾» se queda.
+- D-437 · **Tipografías**: Share Tech Mono para los LED (`fonts/share-tech-mono-400.woff2`, subconjunto latin de 13 KB, y `fonts/OFL-share-tech-mono.txt`, ya en el repositorio; `@font-face` en `base.css`; créditos); Oswald solo 600 (los bocetos piden 500/700); Special Elite 400; `font-synthesis: none`. Textos nuevos en el grupo `juego` (24 claves).
+- D-438 · **Sistema visual común** en tokens de `css/variables.css`: panel con marco de madera (`#3a2716` + filete `#6b4a2b`), LED (brillo del color del juego, `aria-hidden`), casillas estilo dardos (marca por CSS según `data-estado`), botones con cuerpo (borde `#0b0f17`, sombra inferior; votos verde/rojo por `data-voto`; tecla en pastilla oscura para AA).
+- D-439 · **DOM nuevo de `#pantalla-caso`** con `#caso-cuerpo` en rejilla, panel del caso, `#caso-led`, `.caso-mando` y `#caso-escena` con `display: contents`; se conservan todos los ids que usan `js/` y `tests/` y se listan los nuevos (22.7.1).
+- D-440 · **LED del tiempo** con décimas (`textoLed`, puro, en `temporizador.js`), pintado dentro del `alTick` existente; el temporizador, su `aria-hidden` y su anuncio no cambian.
+- D-441 · **Teletipo** de ¿Dato o Bulo?: `#afirmacion` pasa a `#teletipo` como papel pautado en Special Elite que acaba en «¿DATO O BULO? ▮», con la máquina decorativa debajo; solo la afirmación actual en el DOM; marca conservada; sello en el papel en el veredicto (`#afirmacion-sello`).
+- D-442 · **Mesa de luz** de Imágenes: marco metálico con cuatro tornillos de latón, brillo detrás y pie «MESA DE LUZ · PRUEBA N.º i»; sobre sellado, 4:5 y `alt` sin cambios.
+- D-443 · **Aviso de ausencia** de ¿Dato o Bulo? visible bajo los botones en todas las preguntas (texto sin cambios), anunciado solo una vez.
+- D-444 · **Alcance T1**: los estilos de pantallas compartidas van bajo `#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])`; caja y mensaje se ven igual que hoy (comprobado con capturas). Instrucciones, cargando, cuenta atrás, resultado, ya jugado, error y diálogos se visten con el mismo sistema.
+- D-445 · **Peso de los fondos**: ≤ 10 KB cada uno y ≤ 32 KB los cuatro, optimizados a mano (autocierre, trazos unidos, `<g>`, `<pattern>`/`<use>`, 1 decimal), sin texto, estilos, scripts ni metadatos; test `tests/fondos.test.mjs`.
+- D-446 · **No cambian** la PNG de compartir, el texto compartido, la portada ni las páginas de contenido y del archivo (`npm run paginas` solo cambia los dos `index.html` del juego; `npm run creditos`, los créditos).
+- D-447 · **Verificación**: matriz Playwright (Chromium y WebKit, en y es, 360x640, 390x844, 640x360, 1280x720 y 1920x1080) con capturas en `capturas/rediseno/`, criterios 670–710 y tareas 277–289.
+
+### Decisiones pendientes nuevas (3.12)
+
+- DP-224 · Los bocetos y fondos originales salen de `docs/diseno/rediseno/` a `capturas/rediseno/referencia/` (no se publican) antes del primer commit, porque `docs/` se publica y dos llevan `dato-bulo` en el nombre y cargan Google Fonts. Alternativa: versionarlos en `docs/` con nombres neutros y sin la carga de fuentes externas.
+- DP-225 · Durante la partida (y en cargando y cuenta atrás) los botones de la barra están desactivados. Alternativa: que pidan confirmación («Si sales, las pruebas que faltan cuentan como fallo») y lleven a la portada cerrando la partida como abandonada.
+- DP-226 · EN/ES de la barra solo funciona en instrucciones (como hoy, 1.1); en resultado y ya jugado se ve desactivado. Alternativa: permitir cambiar de idioma también allí (repintando el tablón ya contestado).
+- DP-227 · El LED del tiempo muestra décimas («2.4»). Alternativa: segundos enteros como el boceto («0:03»).
+- DP-228 · No se pone en la partida la línea «Racha: 6 días · …» del boceto de Imágenes (la racha está en el resultado). Alternativa: mostrar la racha bajo los botones.
+- DP-229 · El menú no enlaza a las guías de imágenes ni de bulos (anti-trampas, D-216 y D-407). Alternativa: ampliar la excepción de `CLAUDE.md` al menú.
+- DP-230 · El marcador «Aciertos: N» y el modo pasan a solo lectores (las casillas y el LED los enseñan). Alternativa: mostrar los aciertos en el LED.
+- DP-231 · El logo de la barra vuelve a la portada. Alternativa: logo sin acción y volver solo desde el menú y los botones «Volver».
+
+### Ajustes de la 3.12 antes del merge (pedido del usuario, 2026-12-23; sin subir versión)
+
+- D-448 · **Revelación de Imágenes en móvil vertical (≤ 767 px)**: la foto ocupa el alto libre (≥ 60 % del ancho útil: 72–93 % en 360x640 y 390x844) y el prompt (`#veredicto-confesion`, ahora `<details>`) va plegado; abierto en los demás tamaños. Sin scroll de página.
+- D-449 · **Revelación de ¿Dato o Bulo?**: la afirmación se lee entera (sin recorte a 3 líneas); `ajustarLetraAfirmacion` (js/main.js, lógica pura `elegirTamanoLetra` en js/juego.js) fija `--tam-afirmacion` entre 22 y 12 px según quepa. En 360x640 el panel «Caso n.º N» se oculta en las revelaciones de los dos juegos.
+- D-450 · **Pantallas anchas (≥ 1600 px)**: la columna de Imágenes pasa a 1100 px (`--ancho-juego-imagenes`); ¿Dato o Bulo? sigue en 940 px.
+- D-451 · Resto de DP-224 a DP-231 con la opción por defecto (aceptadas por el usuario).

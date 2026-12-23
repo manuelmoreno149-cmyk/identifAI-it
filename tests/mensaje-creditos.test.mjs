@@ -25,7 +25,7 @@ test('514 FUENTES_MENSAJES tiene las 6 fuentes con licencia, URL y atribución',
 });
 
 test('514 sin lanzamiento la página de créditos no lleva Mensaje interceptado; la publicada (ya lanzado) sí', () => {
-  assert.deepEqual(TIPOGRAFIAS.map((t) => t.familia), ['Oswald', 'Special Elite']);
+  assert.deepEqual(TIPOGRAFIAS.map((t) => t.familia), ['Oswald', 'Special Elite', 'Share Tech Mono']);
   for (const idioma of ['en', 'es']) {
     const html = creditosParaBanco({ version: 3, imagenes: [] }, idioma, undefined, undefined, false);
     for (const s of ['Noto', 'OHCHR', 'CLDR', 'Glottolog', 'Natural Earth']) assert.ok(!html.includes(s), `${idioma}: ${s}`);

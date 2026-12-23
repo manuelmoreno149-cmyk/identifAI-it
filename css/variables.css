@@ -186,4 +186,49 @@
   --texto-titulo: clamp(2.6rem, 14vw, 4.5rem);
   --texto-afirmacion: clamp(1.25rem, min(7vw, 6.5dvh + 0.5rem), 2.5rem); /* 20 px como minimo */
   --curva-estampa: cubic-bezier(0.2, 1.3, 0.4, 1);
+
+  /* Rediseno de las pantallas de juego (3.12, 22.4.1). Solo lo usan las pantallas con el alcance T1 */
+  --sombra-reto-imagenes: #9b1c1c;
+  --sombra-reto-afirmaciones: #2f5fa8;
+  --sombra-reto-caja: #b07a12;
+  --sombra-reto-mensaje: #2f7a50;
+  --led-imagenes: #ff4a3d;
+  --led-afirmaciones: #6fb0ff;
+  --led-etiqueta-imagenes: #ff7a6e;   /* #e05a4f daba 4,1:1 sobre #1a1a1f con 13 px: aclarado para AA */
+  --led-etiqueta-afirmaciones: #6fb0ff;
+  --madera-borde: #3a2716;
+  --madera-filete: #6b4a2b;
+  --panel-fondo: rgba(11, 15, 23, 0.94);
+  --led-fondo: #1a1a1f;
+  --led-borde: #2b3039;
+  --led-filete: #3a3f4a;
+  --boton-borde: #0b0f17;
+  --boton-sombra: #05070b;
+  --boton-menta: #bfe8d5;
+  --boton-crema: #efe6d2;
+  --boton-ambar: #f2a93b;
+  --voto-autentica: #1e8a4f;
+  --voto-autentica-sombra: #0d4a28;
+  --voto-generada: #d23a2f;
+  --voto-generada-sombra: #6e1410;
+  --texto-crema: #f3ead6;
+  --casilla-acierto: #16301f;
+  --casilla-actual: #2a2010;
+  --casilla-vacia: #0b0f17;
+  --casilla-fallo: #3a1414;
+  --casilla-borde: #2c3445;
+  --marca-acierto: #4fd17a;
+  --marca-fallo: #ff6b5f;
+  --marca-pendiente: #5d6576;
+  --fuente-led: "Share Tech Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --ancho-juego-imagenes: 900px;
+  --ancho-juego-afirmaciones: 940px;
+  --sombra-solida: 0 8px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* Pantallas anchas: la columna central de Imagenes crece para que la foto tome el alto libre (22.2) */
+@media (min-width: 1600px) {
+  :root {
+    --ancho-juego-imagenes: 1100px;
+  }
 }

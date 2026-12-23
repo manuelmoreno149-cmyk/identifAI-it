@@ -6,7 +6,8 @@ import {
   esperarPintado,
   fraccionRestante,
   nivelTemporizador,
-  segundosRestantes
+  segundosRestantes,
+  textoLed
 } from '../js/temporizador.js';
 
 // Reloj y frames simulados.
@@ -199,4 +200,10 @@ test('precisión en el modo de 1 s (±50 ms) con frames de 16,7 ms', () => {
   t.iniciar();
   for (let i = 0; i < 100; i++) sim.frame();
   assert.ok(exceso >= 0 && exceso <= 50, String(exceso));
+});
+
+test('677. textoLed: décimas hacia arriba, null y errores', () => {
+  const casos = [[null, '--.-'], [3000, '3.0'], [2901, '3.0'], [2900, '2.9'], [1000, '1.0'], [999, '1.0'], [1, '0.1'], [0, '0.0'], [-5, '0.0']];
+  for (const [entrada, salida] of casos) assert.equal(textoLed(entrada), salida, String(entrada));
+  for (const malo of [NaN, '3', undefined, Infinity]) assert.throws(() => textoLed(malo), TypeError);
 });

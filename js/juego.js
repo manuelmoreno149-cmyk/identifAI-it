@@ -148,6 +148,16 @@ export function mensajeFinal(aciertos, mensajes) {
   return mensajes[aciertos];
 }
 
+// Tamaño de letra de la afirmación en la revelación de ¿Dato o Bulo?: el mayor, de `inicio` hacia abajo de a 1 px
+// hasta `minimo`, para el que `cabe(px)` es verdadero; si ni el mínimo cabe, se queda en el mínimo (y hay scroll interno).
+export function elegirTamanoLetra(inicio, minimo, cabe) {
+  const arriba = Math.max(minimo, Math.floor(inicio));
+  for (let px = arriba; px > minimo; px--) {
+    if (cabe(px)) return px;
+  }
+  return minimo;
+}
+
 // Recorta la confesión mostrada en el veredicto sin partir puntos de código [D-88].
 export function recortarFicha(texto, max = 90) {
   if (typeof texto !== 'string') return { texto: '', recortada: false };
@@ -575,6 +585,21 @@ export function transicion(estado, evento) {
         fecha: null,
         indice: 0,
         resultados: '-----'
+      };
+    }
+    case 'VER_INSTRUCCIONES': {
+      // Instrucciones del mismo reto y caso desde resultado y ya-jugado; no gasta nada [22.6.1, D-435].
+      if (pantalla !== 'resultado' && pantalla !== 'ya-jugado') return estado;
+      if (!estado.retos[estado.reto]?.caso) return estado;
+      return {
+        ...estado,
+        ...LIMPIO,
+        ...copiarCaso(estado.retos, estado.reto),
+        pantalla: 'instrucciones',
+        indice: 0,
+        resultados: '-----',
+        fecha: null,
+        caja: null
       };
     }
     case 'OTRA_PESTANA': {
