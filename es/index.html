@@ -589,11 +589,12 @@
             <p id="veredicto-aclaracion-texto"></p>
             <ul id="veredicto-detalles"></ul>
           </div>
-          <div id="veredicto-confesion">
-            <p id="veredicto-confesion-titulo" data-texto="confesion.titulo">La confesión del sospechoso</p>
+          <!-- Desplegable: cerrado en movil vertical estrecho y abierto en los demas tamanos (lo decide JS con el atributo open) -->
+          <details id="veredicto-confesion">
+            <summary id="veredicto-confesion-titulo" data-texto="confesion.titulo">La confesión del sospechoso</summary>
             <blockquote id="veredicto-confesion-texto"></blockquote>
             <p id="veredicto-confesion-nota" aria-hidden="true" data-texto="confesion.nota">La instrucción con la que se creó esta imagen.</p>
-          </div>
+          </details>
         </div>
         <!-- Solo Images (ordenador/horizontal): marca al pie de la ficha, sobre la barra del boton -->
         <p id="veredicto-marca" aria-hidden="true" data-texto="partida.marca">identifAI-it · ¿Real o IA?</p>

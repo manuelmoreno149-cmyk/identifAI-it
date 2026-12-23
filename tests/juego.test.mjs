@@ -14,6 +14,7 @@ import {
   elegirVariante,
   mensajeFinal,
   recortarFicha,
+  elegirTamanoLetra,
   estadoInicial,
   transicion,
   RETOS,
@@ -968,4 +969,17 @@ test('676. VER_INSTRUCCIONES desde resultado y ya-jugado', () => {
   // Sin caso en el reto: se ignora.
   const sinCaso = { ...yj, retos: { ...yj.retos, imagenes: { ...yj.retos.imagenes, caso: null } } };
   assert.equal(transicion(sinCaso, { tipo: 'VER_INSTRUCCIONES' }), sinCaso);
+});
+
+test('elegirTamanoLetra: el mayor tamaño que cabe, bajando de 1 en 1 hasta el mínimo', () => {
+  const visitados = [];
+  const cabeDesde = (limite) => (px) => (visitados.push(px), px <= limite);
+  assert.equal(elegirTamanoLetra(18, 12, cabeDesde(18)), 18);
+  assert.equal(elegirTamanoLetra(22, 12, cabeDesde(17)), 17);
+  assert.deepEqual(visitados.slice(0, 2), [18, 22]);
+  assert.equal(elegirTamanoLetra(18.7, 12, () => true), 18, 'parte del entero inferior');
+  visitados.length = 0;
+  assert.equal(elegirTamanoLetra(16, 12, cabeDesde(0)), 12, 'si ni a 12 px cabe, se queda en 12');
+  assert.deepEqual(visitados, [16, 15, 14, 13]);
+  assert.equal(elegirTamanoLetra(10, 12, () => false), 12, 'nunca por debajo del mínimo');
 });

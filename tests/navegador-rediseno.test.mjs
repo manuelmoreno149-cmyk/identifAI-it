@@ -2,6 +2,8 @@
 //   npx --yes -p playwright node --test tests/navegador-rediseno.test.mjs
 // Sin Playwright (npm test normal) se salta. Variables opcionales (separadas por comas):
 //   MOTORES=chromium,webkit  IDIOMAS=en,es  TAMANOS=360x640,390x844  CAPTURAS=0 (no guarda PNG)
+//   PANTALLAS=revelacion,caso  (solo esas pantallas: por prefijo del nombre; vacío = todas)
+// Medidas del rediseño (foto, columna, afirmación) en capturas/rediseno/informe.json -> medidas.
 // Recorre, con un contexto limpio por reto/modo (un solo intento al día), las pantallas de Imágenes (instrucciones,
 // partida en Investigador, Normal y Extremo con el sobre sellado, revelación, resultado, ya jugado) y de ¿Dato o Bulo?
 // y comprueba en cada una: sin scroll, controles >= 44 px, sin errores de consola propios, anti-trampas en nombres
@@ -24,6 +26,11 @@ const lista = (v, def) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean)
 const TAMANOS = lista(process.env.TAMANOS, ['360x640', '390x844', '640x360', '1280x720', '1920x1080']).map((x) => x.split('x').map(Number));
 const IDIOMAS = lista(process.env.IDIOMAS, ['en', 'es']);
 const MOTORES = lista(process.env.MOTORES, ['chromium', 'webkit']);
+const PANTALLAS = lista(process.env.PANTALLAS, []);
+const quiere = (pantalla) => PANTALLAS.length === 0 || PANTALLAS.some((f) => pantalla.startsWith(f));
+// Caso anterior con la afirmación más larga de la prueba 1 (140 y 127 caracteres) para la revelación de ¿Dato o Bulo?
+const CASO_LARGO = { es: 26, en: 35 };
+const COLUMNA_GRANDE = [2560, 1440];
 
 function cargarPlaywright() {
   try {
@@ -158,6 +165,45 @@ function medirEnPagina() {
   return res;
 }
 
+// Revelación de Imágenes: foto frente a la columna útil (#app - 24) y estado de la confesión plegable.
+function medirImagenes() {
+  const app = document.getElementById('app');
+  const caja = document.getElementById('prueba-marco');
+  const img = caja?.querySelector('img') ?? document.getElementById('prueba-caja');
+  const foto = img ? img.getBoundingClientRect() : null;
+  const conf = document.getElementById('veredicto-confesion');
+  return {
+    app: app.getBoundingClientRect().width,
+    // Columna útil = sección visible (min(#app - 24, ancho del juego)); lo que valen 900 y 1100 px.
+    columna: Math.round((document.querySelector('#app > .pantalla:not([hidden])') ?? app).getBoundingClientRect().width * 10) / 10,
+    foto: foto ? Math.round(foto.width * 10) / 10 : null,
+    fotoAlto: foto ? Math.round(foto.height * 10) / 10 : null,
+    confesionAbierta: conf && !conf.hidden ? conf.open : null,
+    vertical: matchMedia('(max-width: 767px) and (orientation: portrait)').matches
+  };
+}
+
+// Revelación de ¿Dato o Bulo?: la afirmación se lee entera dentro del teletipo.
+function medirAfirmacion() {
+  const el = document.getElementById('afirmacion-texto');
+  const tel = document.getElementById('teletipo');
+  const cs = getComputedStyle(el);
+  const r = el.getBoundingClientRect();
+  const rt = tel.getBoundingClientRect();
+  const clamp = cs.webkitLineClamp ?? cs.getPropertyValue('-webkit-line-clamp');
+  return {
+    caracteres: el.textContent.length,
+    letra: parseFloat(cs.fontSize),
+    scrollAlto: el.scrollHeight,
+    clienteAlto: el.clientHeight,
+    clamp: clamp && clamp !== 'none' ? clamp : null,
+    dentro: r.top >= rt.top - 1 && r.bottom <= rt.bottom + 1 && r.left >= rt.left - 1 && r.right <= rt.right + 1,
+    teletipoScroll: tel.scrollHeight > tel.clientHeight + 1,
+    teletipo: [tel.scrollHeight, tel.clientHeight],
+    visibleTodo: el.getClientRects().length > 0
+  };
+}
+
 // Que durante la partida no hay verdad en el DOM (22.12, 691, 692, 703).
 function secretosEnPagina() {
   const vacios = ['veredicto-resumen', 'veredicto-aclaracion-texto', 'veredicto-confesion-texto', 'veredicto-sello', 'afirmacion-sello', 'prueba-sello', 'prueba-etiqueta', 'veredicto-banda-texto', 'veredicto-texto'];
@@ -180,6 +226,7 @@ function secretosEnPagina() {
 // ---- Recorrido ----
 const fallos = [];
 const filas = [];
+const medidas = [];
 
 function esErrorAjeno(msg, origen) {
   const url = msg.location()?.url ?? '';
@@ -188,6 +235,14 @@ function esErrorAjeno(msg, origen) {
   if (url && !url.startsWith(origen)) return true;
   if (/Failed to load resource/i.test(texto) && url && !url.startsWith(origen)) return true;
   return false;
+}
+
+// Columna central de Imágenes: 900 px a 1280x720 y 1100 px (±2) a partir de 1920x1080.
+function comprobarColumna(motor, idioma, ancho, alto, m) {
+  const falla = (detalle) => fallos.push({ juego: 'imagenes', pantalla: 'caso-investigador', motor, idioma, tamano: `${ancho}x${alto}`, tipo: 'columna', detalle, captura: '' });
+  if (!m || m.columna === undefined) return falla('sin medida de la columna');
+  if (ancho === 1280 && alto === 720 && Math.abs(m.columna - 900) > 2) falla(`la columna mide ${m.columna} px (esperado 900)`);
+  if (ancho >= 1920 && Math.abs(m.columna - 1100) > 2) falla(`la columna mide ${m.columna} px (esperado 1100)`);
 }
 
 async function recorrer(motor, navegador, idioma, [ancho, alto], origen) {
@@ -208,6 +263,7 @@ async function recorrer(motor, navegador, idioma, [ancho, alto], origen) {
 
   async function revisar(c, pantalla, { partida = false } = {}) {
     const { page, juego } = c;
+    if (!quiere(pantalla)) return;
     await page.waitForTimeout(450);
     const nombre = `${juego}-${pantalla}-${etiqueta}`;
     const captura = path.join('capturas/rediseno', `${nombre}.png`);
@@ -223,6 +279,30 @@ async function recorrer(motor, navegador, idioma, [ancho, alto], origen) {
       if (hallada) anota('anti-trampas', `${n.tipo} «${n.valor}» contiene «${hallada}»`);
     }
     if (partida) for (const p of await page.evaluate(secretosEnPagina)) anota('secreto', p);
+    const medida = { juego, pantalla, motor, idioma, tamano: `${ancho}x${alto}` };
+    if (juego === 'imagenes' && (pantalla.startsWith('revelacion') || pantalla.startsWith('caso-'))) {
+      const im = await page.evaluate(medirImagenes);
+      Object.assign(medida, im);
+      if (pantalla.startsWith('revelacion')) {
+        const util = im.columna;
+        medida.proporcion = im.foto === null ? null : Math.round((im.foto / util) * 1000) / 1000;
+        if ((ancho === 360 && alto === 640) || (ancho === 390 && alto === 844)) {
+          if (im.foto === null || im.foto < util * 0.6) anota('foto', `la foto mide ${im.foto} px, menos del 60 % de la columna útil (${util})`);
+        }
+        if (im.confesionAbierta !== null && im.confesionAbierta === im.vertical) anota('confesión', `#veredicto-confesion open=${im.confesionAbierta} con móvil vertical=${im.vertical}`);
+      }
+      medidas.push(medida);
+    }
+    if (juego === 'afirmaciones' && pantalla.startsWith('revelacion')) {
+      const a = await page.evaluate(medirAfirmacion);
+      Object.assign(medida, a);
+      if (!a.visibleTodo) anota('afirmación', 'el texto no está visible');
+      if (a.clamp) anota('afirmación', `-webkit-line-clamp activo (${a.clamp})`);
+      if (a.scrollAlto > a.clienteAlto + 1) anota('afirmación', `#afirmacion-texto scrollHeight ${a.scrollAlto} > clientHeight ${a.clienteAlto}`);
+      if (!a.dentro && !a.teletipoScroll) anota('afirmación', 'el texto se sale del teletipo sin scroll interno');
+      if (a.teletipoScroll && a.letra > 12.5) anota('afirmación', `el teletipo hace scroll con letra de ${a.letra} px (debía bajar hasta 12)`);
+      medidas.push(medida);
+    }
     for (const e of c.errores.splice(0)) anota('consola', e);
     filas.push({ juego, pantalla, motor, idioma, tamano: `${ancho}x${alto}`, ok: fallos.length === total, captura });
   }
@@ -250,6 +330,7 @@ async function recorrer(motor, navegador, idioma, [ancho, alto], origen) {
     await esperar(page, 'caso', 30000);
     await page.waitForFunction(() => { const s = document.getElementById('pantalla-caso'); if (s.dataset.fase !== 'pregunta') return false; const t = document.getElementById('afirmacion-texto'); const img = document.querySelector('#prueba-marco .prueba-img'); return (t && t.textContent.trim().length > 0 && document.getElementById('app').dataset.reto === 'afirmaciones') || (!!img && img.complete && img.naturalWidth > 0); }, null, { timeout: 15000 }).catch(() => {});
     await revisar(c, `caso-${sufijo}`, { partida: true });
+    if (quiere('caso') && c.juego === 'imagenes' && sufijo === 'investigador') comprobarColumna(motor, idioma, ancho, alto, medidas.at(-1));
     if (sobre) {
       const hay = await page.waitForFunction(() => document.getElementById('pantalla-caso').dataset.tapada === 'si', null, { timeout: 8000 }).then(() => true, () => false);
       if (hay) await revisar(c, `sobre-${sufijo}`, { partida: true });
@@ -265,6 +346,7 @@ async function recorrer(motor, navegador, idioma, [ancho, alto], origen) {
       await page.evaluate(() => document.querySelector('#caso-botones [data-voto]').click());
       await page.waitForFunction(() => document.getElementById('pantalla-caso').dataset.fase !== 'pregunta', null, { timeout: 8000 });
       if (i === 1) await revisar(c, `revelacion-${sufijo}`);
+      if (i === 1 && !quiere('resultado') && !quiere('ya-jugado')) return;
       if (i === 1) {
         const verdad = await page.evaluate(() => document.querySelectorAll('[data-verdad]').length);
         if (!verdad) fallos.push({ juego: c.juego, pantalla: `revelacion-${sufijo}`, motor, idioma, tamano: `${ancho}x${alto}`, tipo: 'revelación', detalle: 'no hay data-verdad tras responder', captura: '' });
@@ -301,7 +383,7 @@ async function recorrer(motor, navegador, idioma, [ancho, alto], origen) {
       await pulsar(c, `#modo-${valor}`);
       await pulsar(c, '#pantalla-instrucciones [data-accion="empezar"]');
       await jugar(c, { sufijo, sobre });
-      if (valor === 'investigador') await yaJugado(c, 'imagenes');
+      if (valor === 'investigador' && quiere('ya-jugado')) await yaJugado(c, 'imagenes');
     } catch (e) {
       fallos.push({ juego: 'imagenes', pantalla: `flujo-${sufijo}`, motor, idioma, tamano: `${ancho}x${alto}`, tipo: 'excepción', detalle: String(e.message).split('\n')[0], captura: '' });
     } finally {
@@ -317,11 +399,60 @@ async function recorrer(motor, navegador, idioma, [ancho, alto], origen) {
     await revisar(c, 'instrucciones');
     await pulsar(c, '#pantalla-instrucciones [data-accion="empezar"]');
     await jugar(c, { sufijo: 'partida', sobre: false });
-    await yaJugado(c, 'afirmaciones');
+    if (quiere('ya-jugado')) await yaJugado(c, 'afirmaciones');
   } catch (e) {
     fallos.push({ juego: 'afirmaciones', pantalla: 'flujo', motor, idioma, tamano: `${ancho}x${alto}`, tipo: 'excepción', detalle: String(e.message).split('\n')[0], captura: '' });
   } finally {
     await c.ctx.close();
+  }
+
+  // ¿Dato o Bulo? con la afirmación más larga (caso anterior): la revelación se lee entera.
+  if (quiere('revelacion')) {
+    const l = await contexto('afirmaciones');
+    try {
+      await l.page.goto(`${base}?reto=afirmaciones&caso=${CASO_LARGO[idioma]}`, { waitUntil: 'load' });
+      await esperar(l.page, 'instrucciones');
+      await pulsar(l, '#pantalla-instrucciones [data-accion="empezar"]');
+      await esperar(l.page, 'caso', 30000);
+      await l.page.waitForFunction(() => document.getElementById('pantalla-caso').dataset.fase === 'pregunta' && document.getElementById('afirmacion-texto').textContent.trim().length > 0, null, { timeout: 15000 });
+      await l.page.waitForTimeout(150);
+      await l.page.evaluate(() => document.querySelector('#caso-botones [data-voto]').click());
+      await l.page.waitForFunction(() => document.getElementById('pantalla-caso').dataset.fase !== 'pregunta', null, { timeout: 8000 });
+      await revisar(l, 'revelacion-larga');
+    } catch (e) {
+      fallos.push({ juego: 'afirmaciones', pantalla: 'revelacion-larga', motor, idioma, tamano: `${ancho}x${alto}`, tipo: 'excepción', detalle: String(e.message).split('\n')[0], captura: '' });
+    } finally {
+      await l.ctx.close();
+    }
+  }
+}
+
+// 2560x1440: solo la partida de Imágenes (Investigador) para medir la columna y la foto.
+async function recorrerColumnaGrande(motor, navegador, idioma, origen) {
+  const [ancho, alto] = COLUMNA_GRANDE;
+  const ctx = await navegador.newContext({ viewport: { width: ancho, height: alto }, locale: idioma === 'es' ? 'es-ES' : 'en-US' });
+  const page = await ctx.newPage();
+  await page.route('**/*', (route) => (route.request().url().startsWith(origen) ? route.continue() : route.abort()));
+  try {
+    await page.goto(`${origen}/${idioma}/`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.getElementById('app').dataset.pantalla === 'portada', null, { timeout: 20000 });
+    await page.locator('[data-reto-boton="imagenes"]').first().click({ timeout: 4000 });
+    await page.waitForFunction(() => document.getElementById('app').dataset.pantalla === 'instrucciones', null, { timeout: 20000 });
+    await page.locator('#modo-investigador').click({ timeout: 4000 });
+    await page.locator('#pantalla-instrucciones [data-accion="empezar"]').click({ timeout: 4000 });
+    await page.waitForFunction(() => { const i = document.querySelector('#prueba-marco .prueba-img'); return document.getElementById('app').dataset.pantalla === 'caso' && !!i && i.complete && i.naturalWidth > 0; }, null, { timeout: 30000 });
+    await page.waitForTimeout(450);
+    const captura = path.join('capturas/rediseno', `imagenes-caso-investigador-${motor}-${idioma}-${ancho}x${alto}.png`);
+    if (GRABAR) await page.screenshot({ path: path.join(RAIZ, captura) });
+    const m = { juego: 'imagenes', pantalla: 'caso-investigador', motor, idioma, tamano: `${ancho}x${alto}`, ...(await page.evaluate(medirImagenes)) };
+    medidas.push(m);
+    comprobarColumna(motor, idioma, ancho, alto, m);
+    const se = await page.evaluate(() => [document.scrollingElement.scrollHeight, innerHeight]);
+    if (se[0] > se[1] + 1) fallos.push({ juego: 'imagenes', pantalla: 'caso-investigador', motor, idioma, tamano: `${ancho}x${alto}`, tipo: 'scroll', detalle: `documento scrollHeight ${se[0]} vs ${se[1]}`, captura });
+  } catch (e) {
+    fallos.push({ juego: 'imagenes', pantalla: 'caso-investigador', motor, idioma, tamano: `${ancho}x${alto}`, tipo: 'excepción', detalle: String(e.message).split('\n')[0], captura: '' });
+  } finally {
+    await ctx.close();
   }
 }
 
@@ -337,7 +468,10 @@ test('rediseño de las pantallas de Imágenes y ¿Dato o Bulo? (22.12, 679 a 709
         if (!navegador) return;
         motoresUsados.push(motor);
         try {
-          for (const idioma of IDIOMAS) for (const tam of TAMANOS) await recorrer(motor, navegador, idioma, tam, origen);
+          for (const idioma of IDIOMAS) {
+            for (const tam of TAMANOS) await recorrer(motor, navegador, idioma, tam, origen);
+            if (quiere('caso')) await recorrerColumnaGrande(motor, navegador, idioma, origen);
+          }
         } finally {
           await navegador.close();
         }
@@ -346,7 +480,19 @@ test('rediseño de las pantallas de Imágenes y ¿Dato o Bulo? (22.12, 679 a 709
   } finally {
     servidor.close();
   }
-  fs.writeFileSync(path.join(DIR, 'informe.json'), JSON.stringify({ motores: motoresUsados, fallos, filas }, null, 1));
+  // La foto de la partida crece con la columna: 1920x1080 y 2560x1440 mayores que 1280x720.
+  for (const motor of motoresUsados) {
+    for (const idioma of IDIOMAS) {
+      const foto = (t) => medidas.find((m) => m.pantalla === 'caso-investigador' && m.motor === motor && m.idioma === idioma && m.tamano === t)?.foto;
+      const base = foto('1280x720');
+      if (!base) continue;
+      for (const t of ['1920x1080', '2560x1440']) {
+        const f = foto(t);
+        if (f !== undefined && !(f > base)) fallos.push({ juego: 'imagenes', pantalla: 'caso-investigador', motor, idioma, tamano: t, tipo: 'columna', detalle: `la foto (${f} px) no es mayor que la de 1280x720 (${base} px)`, captura: '' });
+      }
+    }
+  }
+  fs.writeFileSync(path.join(DIR, 'informe.json'), JSON.stringify({ motores: motoresUsados, fallos, filas, medidas }, null, 1));
   console.log(`# pantallas revisadas: ${filas.length}; con fallos: ${filas.filter((f) => !f.ok).length}; fallos: ${fallos.length}`);
   for (const f of fallos) console.log(`# FALLO ${f.juego}/${f.pantalla} ${f.motor} ${f.idioma} ${f.tamano} [${f.tipo}] ${f.detalle} ${f.captura}`);
   assert.ok(motoresUsados.length > 0, 'ningún navegador disponible');

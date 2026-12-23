@@ -81,7 +81,8 @@ import {
   teclaDeVoto,
   teclaPista,
   medirOculta,
-  botonTarjeta
+  botonTarjeta,
+  elegirTamanoLetra
 } from './juego.js';
 import {
   CLAVE,
@@ -1577,6 +1578,53 @@ function vaciarAclaracion(contenedor, elTexto, lista) {
   contenedor.hidden = true;
 }
 
+// Confesión de Imágenes y letra de la afirmación de ¿Dato o Bulo? en la revelación [22.8]. Nada de esto toca datos: solo maquetación.
+const CONFESION_PLEGADA = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
+let claveConfesionPuesta = null;
+CONFESION_PLEGADA.addEventListener('change', () => {
+  if (claveConfesionPuesta !== null) $('veredicto-confesion').open = !CONFESION_PLEGADA.matches;
+});
+
+const LETRA_MIN = 12;
+const LETRA_MAX = 22;
+let rafLetra = 0;
+
+function quitarLetraAfirmacion() {
+  $('teletipo').style.removeProperty('--tam-afirmacion');
+}
+
+// Parte de 22 px y baja de a 1 px hasta que el papel se lea entero y, en columna, la ficha de abajo no quede apretada.
+// Se mide con offsetHeight (no con scrollHeight): la animación de entrada del papel lo desplaza con transform y ensancha scrollHeight.
+// Si ni a 12 px cabe, se queda en 12 y el teletipo hace scroll interno.
+const UNA_COLUMNA = window.matchMedia('(orientation: portrait) and (max-width: 899px)');
+
+function ajustarLetraAfirmacion() {
+  const teletipo = $('teletipo');
+  quitarLetraAfirmacion();
+  if (estado.pantalla !== 'caso' || estado.reto !== 'afirmaciones' || estado.fase !== 'veredicto') return;
+  if (!teletipo.clientHeight) return;
+  const papel = $('afirmacion');
+  const tarjeta = $('caso-tarjeta');
+  const px = elegirTamanoLetra(LETRA_MAX, LETRA_MIN, (tam) => {
+    teletipo.style.setProperty('--tam-afirmacion', `${tam}px`);
+    const estilo = getComputedStyle(teletipo);
+    const papelCabe = papel.offsetTop - teletipo.offsetTop + papel.offsetHeight + parseFloat(estilo.paddingBottom) <= teletipo.clientHeight + 1;
+    return papelCabe && (!UNA_COLUMNA.matches || tarjeta.scrollHeight <= tarjeta.clientHeight + 1);
+  });
+  teletipo.style.setProperty('--tam-afirmacion', `${px}px`);
+}
+
+function programarAjusteLetra() {
+  cancelAnimationFrame(rafLetra);
+  quitarLetraAfirmacion();
+  rafLetra = requestAnimationFrame(() => {
+    rafLetra = requestAnimationFrame(ajustarLetraAfirmacion);
+  });
+}
+window.addEventListener('resize', programarAjusteLetra);
+window.addEventListener('orientationchange', programarAjusteLetra);
+document.fonts?.ready.then(programarAjusteLetra);
+
 function renderCaso(e) {
   const afirmaciones = e.reto === 'afirmaciones';
   const seccion = $('pantalla-caso');
@@ -1644,6 +1692,12 @@ function renderCaso(e) {
         : t().partida.boton_siguiente;
   const confesion = $('veredicto-confesion-texto');
   $('veredicto-confesion').hidden = afirmaciones;
+  // Confesión plegable: cerrada en móvil vertical estrecho, abierta en el resto. Solo al entrar en la prueba (el jugador puede abrirla o cerrarla).
+  const claveConfesion = e.fase === 'veredicto' && !afirmaciones ? `${e.indice}` : null;
+  if (claveConfesion !== claveConfesionPuesta) {
+    claveConfesionPuesta = claveConfesion;
+    if (claveConfesion !== null) $('veredicto-confesion').open = !CONFESION_PLEGADA.matches;
+  }
   const aclaracion = $('veredicto-aclaracion');
   const aclaracionTexto = $('veredicto-aclaracion-texto');
   const detalles = $('veredicto-detalles');
@@ -1680,8 +1734,10 @@ function renderCaso(e) {
       vaciarAclaracion(aclaracion, aclaracionTexto, detalles);
       confesion.textContent = typeof e.ficha === 'string' ? e.ficha : t().confesion.no_disponible;
     }
+    if (afirmaciones) programarAjusteLetra();
   } else {
     vaciarVeredicto();
+    quitarLetraAfirmacion();
   }
 }
 

@@ -225,3 +225,10 @@
   --ancho-juego-afirmaciones: 940px;
   --sombra-solida: 0 8px 0 rgba(0, 0, 0, 0.5);
 }
+
+/* Pantallas anchas: la columna central de Imagenes crece para que la foto tome el alto libre (22.2) */
+@media (min-width: 1600px) {
+  :root {
+    --ancho-juego-imagenes: 1100px;
+  }
+}

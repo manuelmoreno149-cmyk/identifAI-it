@@ -1139,3 +1139,10 @@ Para cambiar una decisión:
 - DP-229 · El menú no enlaza a las guías de imágenes ni de bulos (anti-trampas, D-216 y D-407). Alternativa: ampliar la excepción de `CLAUDE.md` al menú.
 - DP-230 · El marcador «Aciertos: N» y el modo pasan a solo lectores (las casillas y el LED los enseñan). Alternativa: mostrar los aciertos en el LED.
 - DP-231 · El logo de la barra vuelve a la portada. Alternativa: logo sin acción y volver solo desde el menú y los botones «Volver».
+
+### Ajustes de la 3.12 antes del merge (pedido del usuario, 2026-12-23; sin subir versión)
+
+- D-448 · **Revelación de Imágenes en móvil vertical (≤ 767 px)**: la foto ocupa el alto libre (≥ 60 % del ancho útil: 72–93 % en 360x640 y 390x844) y el prompt (`#veredicto-confesion`, ahora `<details>`) va plegado; abierto en los demás tamaños. Sin scroll de página.
+- D-449 · **Revelación de ¿Dato o Bulo?**: la afirmación se lee entera (sin recorte a 3 líneas); `ajustarLetraAfirmacion` (js/main.js, lógica pura `elegirTamanoLetra` en js/juego.js) fija `--tam-afirmacion` entre 22 y 12 px según quepa. En 360x640 el panel «Caso n.º N» se oculta en las revelaciones de los dos juegos.
+- D-450 · **Pantallas anchas (≥ 1600 px)**: la columna de Imágenes pasa a 1100 px (`--ancho-juego-imagenes`); ¿Dato o Bulo? sigue en 940 px.
+- D-451 · Resto de DP-224 a DP-231 con la opción por defecto (aceptadas por el usuario).
