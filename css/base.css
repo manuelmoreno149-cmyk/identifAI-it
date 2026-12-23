@@ -20,17 +20,6 @@
   font-display: swap;
 }
 
-/* Elementos nuevos del rediseno de juego (22.5): sin negrita ni cursiva sintetizadas, solo los pesos alojados */
-#barra-juego,
-#menu-juego,
-.panel-marco,
-.panel-led,
-.boton-cuerpo,
-.boton-barra,
-.casilla-etiqueta,
-.casilla-etiqueta-corta {
-  font-synthesis: none;
-}
 
 /* Reset */
 *,

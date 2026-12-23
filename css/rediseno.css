@@ -730,6 +730,13 @@
   }
 }
 
+/* Sin negrita ni cursiva sintetizadas, solo los pesos alojados (22.5), con el alcance T1 */
+#barra-juego,
+#menu-juego,
+#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) :is(.panel-marco, .panel-led, .boton-cuerpo, .boton-barra, .casilla-etiqueta, .casilla-etiqueta-corta) {
+  font-synthesis: none;
+}
+
 /* ---------- Movimiento reducido: sin transiciones ni escalados (criterio 706) ---------- */
 @media (prefers-reduced-motion: reduce) {
   #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo,
@@ -745,7 +752,7 @@
 }
 
 /* ============================================================================
-   281 · #pantalla-caso: rejilla de la pantalla (R25, 22.7.2) y piezas comunes de Imagenes y Dato o Bulo
+   281 · #pantalla-caso: rejilla de la pantalla (R25, 22.7.2) y piezas comunes de Imagenes y Fact or Fake
    Notas de especificidad: las reglas viejas de componentes.css llevan hasta 3 ids; las de aqui llevan
    #pantalla-caso y #caso-cuerpo para ganarles sin !important. Una columna por defecto (movil);
    dos columnas en horizontal o desde 900 px. Siempre con [data-fase] para que el orden de las reglas decida.
@@ -783,7 +790,7 @@
     "mando mando";
 }
 
-/* Veredicto de Dato o Bulo: el papel con su alto y la ficha con el resto */
+/* Veredicto de Fact or Fake: el papel con su alto y la ficha con el resto */
 #app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
@@ -1013,7 +1020,7 @@
   overscroll-behavior: contain;
 }
 
-/* Dato o Bulo: la ficha ya no lleva la afirmacion ni el sello grande (los lleva el papel del teletipo) */
+/* Fact or Fake: la ficha ya no lleva la afirmacion ni el sello grande (los lleva el papel del teletipo) */
 #app[data-reto="afirmaciones"] #pantalla-caso #caso-cuerpo #veredicto {
   order: 0;
   margin: 0;
@@ -1261,7 +1268,7 @@
 }
 
 /* ============================================================================
-   282 · ¿Dato o Bulo?: el teletipo (22.8). Solo la afirmacion actual; la maquina es decoracion.
+   282 · ¿Fact or Fake?: el teletipo (22.8). Solo la afirmacion actual; la maquina es decoracion.
    Sin palabras prohibidas en nombres: teletipo, papel, maquina, tecla, rodillo, agencia, cabecera, pregunta, sello.
    ============================================================================ */
 #app[data-reto="imagenes"] #teletipo {
@@ -1667,7 +1674,7 @@
   background: #fff7e6;
 }
 
-/* Aviso de Dato o Bulo: pastilla ambar con letra oscura (el icono rojo se distingue sobre el ambar) */
+/* Aviso de Fact or Fake: pastilla ambar con letra oscura (el icono rojo se distingue sobre el ambar) */
 #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-aviso-caja {
   color: var(--boton-borde);
   background: var(--color-ambar);
@@ -2369,7 +2376,7 @@
 
 /* ---------- Retoques de la revelacion en movil vertical y del ejemplo de las instrucciones ---------- */
 
-/* Instrucciones de Dato o Bulo: con menos de 700 px de alto (vertical) el ejemplo decorativo no cabe y se quita */
+/* Instrucciones de Fact or Fake: con menos de 700 px de alto (vertical) el ejemplo decorativo no cabe y se quita */
 @media (orientation: portrait) and (max-height: 699px) {
   #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo {
     display: none;
@@ -2444,7 +2451,7 @@
     line-height: 1.4;
   }
 
-  /* Dato o Bulo: el papel baja a 3 lineas de 14 px y la verdad se lee entera en la ficha */
+  /* Fact or Fake: el papel baja a 3 lineas de 14 px y la verdad se lee entera en la ficha */
   #app[data-reto="afirmaciones"] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #teletipo #afirmacion {
     padding: 8px 12px 6px;
   }
@@ -2494,6 +2501,11 @@
   #app[data-reto="afirmaciones"] #pantalla-caso #teletipo #afirmacion-pregunta::after,
   #app[data-reto="afirmaciones"] #pantalla-caso #teletipo #afirmacion-sello {
     animation: none;
+  }
+
+  /* El sello tiene reglas de mas especificidad (estampar y sacudida): aqui no hay alternativa a !important */
+  #app #afirmacion-sello {
+    animation: none !important;
   }
 
   #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton,
