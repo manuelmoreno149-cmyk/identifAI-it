@@ -360,7 +360,13 @@ export const TEXTOS = {
       mesa_luz: 'Light table · Evidence No. {i}',
       teletipo: '— Teletype · Claim {i}/5 —',
       teletipo_pregunta: 'Fact or fake?',
-      teletipo_agencia: 'identifAI-it newswire'
+      teletipo_agencia: 'identifAI-it newswire',
+      // 23.11 (3.13): LED de la caja y del mensaje, modo de la caja y logo corto del mensaje.
+      led_intento: 'Attempt',
+      modo_caja: '{modo} mode',
+      led_mensaje: '{caso} · Points',
+      led_mensaje_corto: '{caso} · {i}/5',
+      logo_mensaje_corto: 'Message'
     },
 
     revelacion: {
@@ -1049,7 +1055,13 @@ export const TEXTOS = {
       mesa_luz: 'Mesa de luz · Prueba n.º {i}',
       teletipo: '— Teletipo · Afirmación {i}/5 —',
       teletipo_pregunta: '¿Dato o bulo?',
-      teletipo_agencia: 'Agencia · identifAI-it'
+      teletipo_agencia: 'Agencia · identifAI-it',
+      // 23.11 (3.13): LED de la caja y del mensaje, modo de la caja y logo corto del mensaje.
+      led_intento: 'Intento',
+      modo_caja: 'Modo {modo}',
+      led_mensaje: '{caso} · Puntos',
+      led_mensaje_corto: '{caso} · {i}/5',
+      logo_mensaje_corto: 'Mensaje'
     },
 
     revelacion: {

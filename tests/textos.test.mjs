@@ -5,7 +5,7 @@ import { TEXTOS, RUTAS } from '../js/textos.js';
 import { IDIOMAS } from '../js/diario.js';
 
 const CLAVES = {
-  juego: ['menu','menu_cerrar','menu_portada','menu_juegos','menu_paginas','logo_aria','bloqueado','caso_hoy','caso_anterior','pregunta_imagenes','pregunta_afirmaciones','led_prueba','led_afirmacion','led_tiempo','led_pestana','led_vigilada','casilla_imagenes','casilla_corta_imagenes','casilla_afirmaciones','casilla_corta_afirmaciones','mesa_luz','teletipo','teletipo_pregunta','teletipo_agencia'],
+  juego: ['menu','menu_cerrar','menu_portada','menu_juegos','menu_paginas','logo_aria','bloqueado','caso_hoy','caso_anterior','pregunta_imagenes','pregunta_afirmaciones','led_prueba','led_afirmacion','led_tiempo','led_pestana','led_vigilada','casilla_imagenes','casilla_corta_imagenes','casilla_afirmaciones','casilla_corta_afirmaciones','mesa_luz','teletipo','teletipo_pregunta','teletipo_agencia','led_intento','modo_caja','led_mensaje','led_mensaje_corto','logo_mensaje_corto'],
   portada: [
     'titulo', 'lema', 'idioma', 'sello_ilustracion', 'etiqueta_caso',
     'reto_imagenes', 'reto_afirmaciones', 'estado_sin_caso', 'estado_sin_caso_archivo',
@@ -384,7 +384,7 @@ test('38. valores exactos en español', () => {
 
 test('38. el inglés y el español no se mezclan en lo que ve el jugador', () => {
   // Las etiquetas de cada idioma son distintas (salvo nombres que coinciden en los dos: Normal, REAL, el título).
-  const iguales = new Set(['portada.titulo', 'portada.modo_normal', 'partida.boton_autentica', 'partida.sello_autentica',
+  const iguales = new Set(['juego.led_mensaje_corto', 'portada.titulo', 'portada.modo_normal', 'partida.boton_autentica', 'partida.sello_autentica',
     'partida.voto_autentica', 'final.aciertos', 'partida.voto_autentica', 'pie.cookies', 'seo.titulo_raiz', 'seo.descripcion_raiz', 'casos.estado_reto', 'casos.estado_jugado',
     'tarjeta.web', 'tarjeta.nota',
     // 15.9: símbolo con cifras (igual en los dos idiomas) y el modo Normal de la caja.
