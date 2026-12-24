@@ -514,8 +514,9 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
 
   const enZoom = (e) => Boolean(e.target?.closest?.('#mensaje-zoom'));
   const local = (e) => {
+    // El lienzo y la chincheta miden desde el borde interior: se resta el marco del contenedor (23.5.2, 4 px).
     const caja = contenedor.getBoundingClientRect();
-    return { x: e.clientX - caja.left, y: e.clientY - caja.top };
+    return { x: e.clientX - caja.left - contenedor.clientLeft, y: e.clientY - caja.top - contenedor.clientTop };
   };
 
   // Punto de pantalla -> {lat, lon}, o null fuera del contorno.
@@ -725,7 +726,9 @@ export function crearMapa(contenedor, { paises, alPunto, alVista, movimientoRedu
     const r = zoom?.getBoundingClientRect?.();
     const c = contenedor.getBoundingClientRect();
     if (!r || !r.width || !r.height) return null;
-    return { x0: r.left - c.left - 8, y0: r.top - c.top - 8, x1: r.right - c.left + 8, y1: r.bottom - c.top + 8 };
+    const ox = c.left + contenedor.clientLeft; // origen del lienzo: dentro del marco
+    const oy = c.top + contenedor.clientTop;
+    return { x0: r.left - ox - 8, y0: r.top - oy - 8, x1: r.right - ox + 8, y1: r.bottom - oy + 8 };
   }
   function areaDeZoom() {
     return areaLibre(vista.ancho, vista.alto, rectZoom());

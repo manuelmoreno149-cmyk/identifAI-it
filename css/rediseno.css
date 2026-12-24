@@ -1,9 +1,10 @@
 /* 22 */
-/* Rediseno de las pantallas de juego, tanda 1 (spec 3.12, seccion 22): fondo de escenario, columna central,
+/* Rediseno de las pantallas de juego (spec 3.12 y 3.13, secciones 22 y 23): fondo de escenario, columna central,
    barra superior, menu, marco de madera, marcador LED, casillas y botones con cuerpo.
-   Va DESPUES de componentes.css. Todas las reglas de pantallas compartidas empiezan por el alcance T1:
-     #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])
-   para que La caja fuerte y Mensaje interceptado se vean exactamente igual que antes (22.1).
+   Va DESPUES de componentes.css. Todas las reglas de pantallas compartidas empiezan por el alcance comun:
+     #app[data-reto]
+   (los cuatro retos; desde la tanda 2 ya no hay lista de dos retos, 23.1.2). Lo propio de la caja y del
+   mensaje va al final, tras el comentario "23".
    Pesos: Oswald solo 600, Special Elite y Share Tech Mono solo 400 (22.5).
    Corte movil: (max-width: 767px), (max-height: 420px). */
 
@@ -24,7 +25,31 @@
   --ancho-juego: var(--ancho-juego-afirmaciones);
 }
 
+#app[data-reto="caja"] {
+  --color-reto: var(--color-reto-caja);
+  --sombra-reto: var(--sombra-reto-caja);
+  --led: var(--led-caja);
+  --led-etiqueta: var(--led-etiqueta-caja);
+  --ancho-juego: var(--ancho-juego-caja);
+}
+
+#app[data-reto="mensaje"] {
+  --color-reto: var(--color-reto-mensaje);
+  --sombra-reto: var(--sombra-reto-mensaje);
+  --led: var(--led-mensaje);
+  --led-etiqueta: var(--led-etiqueta-mensaje);
+  --ancho-juego: var(--ancho-juego-mensaje);
+}
+
 /* ---------- Fondo de escenario (22.2.2): solo en las pantallas de juego; portada, iniciando y sin-casos no cambian ---------- */
+#app[data-reto="caja"]:is([data-pantalla="instrucciones"], [data-pantalla="caja"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="error"]) {
+  background: #0a0e14 url("../img/ui/fondos/fondo-caja.svg") center / cover no-repeat;
+}
+
+#app[data-reto="mensaje"]:is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="mensaje"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="error"]) {
+  background: #0a1210 url("../img/ui/fondos/fondo-mensaje.svg") center / cover no-repeat;
+}
+
 #app[data-reto="imagenes"]:is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="error"]) {
   background: #120809 url("../img/ui/fondos/fondo-imagenes.svg") center / cover no-repeat;
 }
@@ -34,18 +59,18 @@
 }
 
 /* ---------- Columna central (22.2.2): la barra y la seccion visible miden lo mismo ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]):is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"]) > .pantalla:not([hidden]) {
+#app[data-reto]:is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="caja"], [data-pantalla="mensaje"]) >.pantalla:not([hidden]) {
   width: min(100% - 24px, var(--ancho-juego));
   max-width: var(--ancho-juego);
   padding-inline: 0;
 }
 
 /* ---------- Barra superior (22.3.1): oculta salvo en las pantallas de juego de estos dos retos ---------- */
-#barra-juego {
+#app[data-reto] > #barra-juego {
   display: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]):is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"]) > #barra-juego {
+#app[data-reto]:is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="caja"], [data-pantalla="mensaje"]) >#barra-juego {
   position: relative;
   z-index: 2;
   flex: none;
@@ -59,9 +84,9 @@
 }
 
 /* Boton con cuerpo (22.4.5): borde 3 px, sombra inferior maciza, Oswald 600 en mayusculas */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+#app[data-reto] .boton-cuerpo,
+#app[data-reto] .boton-barra,
+#app[data-reto] .selector-barra button {
   --cuerpo: 6px;
   --cuerpo-sombra: var(--boton-sombra);
   display: inline-flex;
@@ -87,23 +112,23 @@
   transition: transform 60ms, box-shadow 60ms;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+#app[data-reto] .boton-barra,
+#app[data-reto] .selector-barra button {
   --cuerpo: 4px;
   height: 52px;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo-crema,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra-crema {
+#app[data-reto] .boton-cuerpo-crema,
+#app[data-reto] .boton-barra-crema {
   background: var(--boton-crema);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo-ambar,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra-ambar {
+#app[data-reto] .boton-cuerpo-ambar,
+#app[data-reto] .boton-barra-ambar {
   background: var(--boton-ambar);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+#app[data-reto] .selector-barra button {
   background: var(--boton-menta);
   padding: 0 16px;
   min-width: 52px;
@@ -111,50 +136,50 @@
 }
 
 /* Pulsado: baja y la sombra se reduce a 2 px; los desactivados no se mueven */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo:active:not(:disabled):not([aria-disabled="true"]),
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra:active:not([aria-disabled="true"]),
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button:active:not([aria-disabled="true"]) {
+#app[data-reto] .boton-cuerpo:active:not(:disabled):not([aria-disabled="true"]),
+#app[data-reto] .boton-barra:active:not([aria-disabled="true"]),
+#app[data-reto] .selector-barra button:active:not([aria-disabled="true"]) {
   transform: translateY(calc(var(--cuerpo) - 2px));
   box-shadow: 0 2px 0 var(--cuerpo-sombra);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo:disabled,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo[aria-disabled="true"] {
+#app[data-reto] .boton-cuerpo:disabled,
+#app[data-reto] .boton-cuerpo[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
 /* Barra desactivada durante la partida (22.3.2): atenuada, sigue enfocable; texto >= 4,5:1 */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-juego [aria-disabled="true"] {
+#app[data-reto] #barra-juego [aria-disabled="true"] {
   opacity: 0.72;
   cursor: not-allowed;
 }
 
 /* Solo se ve el boton del idioma que NO esta activo (22.3.1) */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra [aria-pressed="true"] {
+#app[data-reto] .selector-barra [aria-pressed="true"] {
   display: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra {
+#app[data-reto] .selector-barra {
   flex: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-menu {
+#app[data-reto] #barra-menu {
   width: 52px;
   padding: 0;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .barra-icono-menu {
+#app[data-reto] .barra-icono-menu {
   font-size: 24px;
   line-height: 1;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .barra-icono-ayuda {
+#app[data-reto] .barra-icono-ayuda {
   line-height: 1;
 }
 
 /* Logo = nombre del reto (los span[data-reto-nombre] ya los muestra componentes.css): boton sin caja */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-logo {
+#app[data-reto] #barra-logo {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
@@ -180,12 +205,22 @@
   font-synthesis: none;
 }
 
-#app[data-reto="afirmaciones"] #barra-logo {
+#app[data-reto="afirmaciones"] #barra-logo,
+#app[data-reto="caja"] #barra-logo {
   font-size: 40px;
 }
 
+#app[data-reto="mensaje"] #barra-logo {
+  font-size: clamp(24px, 3.6vw, 40px);
+}
+
+/* Nombre largo y corto del logo (23.3): el corto solo en el corte movil */
+#app[data-reto] #barra-logo .logo-corto {
+  display: none;
+}
+
 /* ---------- Menu (22.3.3) ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego {
+#app[data-reto] #menu-juego {
   padding: 0;
   overflow: hidden;
   color: var(--texto-crema);
@@ -197,7 +232,7 @@
   box-shadow: var(--sombra-solida);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego[open] {
+#app[data-reto] #menu-juego[open] {
   position: fixed;
   display: block;
   inset: 76px auto auto max(12px, calc(50% - var(--ancho-juego) / 2));
@@ -206,18 +241,18 @@
   max-width: calc(100% - 24px);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego::backdrop {
+#app[data-reto] #menu-juego::backdrop {
   background: rgba(5, 8, 13, 0.7);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-caja {
+#app[data-reto] .menu-caja {
   max-height: calc(100dvh - 100px);
   padding: 14px 14px 18px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-cabecera {
+#app[data-reto] .menu-cabecera {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -225,13 +260,13 @@
   padding-bottom: 8px;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego-titulo {
+#app[data-reto] #menu-juego-titulo {
   font-size: 26px;
   line-height: 1.1;
   color: var(--texto-crema);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego-cerrar {
+#app[data-reto] #menu-juego-cerrar {
   --cuerpo: 4px;
   position: relative;
   flex: none;
@@ -246,7 +281,7 @@
   cursor: pointer;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego h3 {
+#app[data-reto] #menu-juego h3 {
   margin: 14px 0 4px;
   padding: 0 12px;
   font-family: var(--fuente-datos);
@@ -258,7 +293,7 @@
   color: #a7b0bf;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item {
+#app[data-reto] .menu-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -283,7 +318,7 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) a.menu-item {
+#app[data-reto] a.menu-item {
   font-family: var(--fuente-datos);
   font-weight: 400;
   font-size: 16px;
@@ -292,39 +327,39 @@
 }
 
 @media (hover: hover) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item:hover {
+  #app[data-reto] .menu-item:hover {
     background: #131a26;
   }
 }
 
 /* El juego activo: color del reto y marca ● (no solo color) */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item[aria-current="true"] {
+#app[data-reto] .menu-item[aria-current="true"] {
   color: var(--color-reto);
   cursor: default;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item[aria-current="true"]::after {
+#app[data-reto] .menu-item[aria-current="true"]::after {
   content: "\25CF";
   font-size: 12px;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item[aria-disabled="true"] {
+#app[data-reto] .menu-item[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item:focus-visible,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego-cerrar:focus-visible {
+#app[data-reto] .menu-item:focus-visible,
+#app[data-reto] #menu-juego-cerrar:focus-visible {
   outline: 3px solid var(--color-foco);
   outline-offset: -3px;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-solo-movil {
+#app[data-reto] .menu-solo-movil {
   display: none;
 }
 
 /* ---------- Panel con marco de madera (22.4.2) ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .panel-marco {
+#app[data-reto] .panel-marco {
   padding: 16px;
   background: var(--panel-fondo);
   border: 4px solid var(--madera-borde);
@@ -335,7 +370,7 @@
 }
 
 /* ---------- Marcador LED (22.4.3): todo el panel va aria-hidden; brillo estatico ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .panel-led {
+#app[data-reto] .panel-led {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -347,16 +382,16 @@
   box-shadow: inset 0 0 0 3px var(--led-filete), var(--sombra-solida);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-bloque {
+#app[data-reto] .led-bloque {
   min-width: 0;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-tiempo,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-pestana {
+#app[data-reto] .led-tiempo,
+#app[data-reto] .led-pestana {
   text-align: right;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led {
+#app[data-reto] .led {
   min-width: 4ch;
   font-family: var(--fuente-led);
   font-weight: 400;
@@ -370,7 +405,7 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-etiqueta {
+#app[data-reto] .led-etiqueta {
   font-family: var(--fuente-titulos);
   font-weight: 600;
   font-size: 13px;
@@ -403,14 +438,14 @@
 
 /* ---------- Casillas de progreso, estilo dardos (22.4.4) ---------- */
 /* Solo dentro de .caso-mando (el DOM nuevo de #pantalla-caso, tarea 281): el DOM actual no cambia antes */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso {
+#app[data-reto] .caso-mando #caso-progreso {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   counter-reset: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li {
+#app[data-reto] .caso-mando #caso-progreso li {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -430,11 +465,11 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li::before {
+#app[data-reto] .caso-mando #caso-progreso li::before {
   content: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li::after {
+#app[data-reto] .caso-mando #caso-progreso li::after {
   content: "\00b7";
   width: auto;
   height: auto;
@@ -445,59 +480,59 @@
   color: var(--marca-pendiente);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="acierto"] {
+#app[data-reto] .caso-mando #caso-progreso li[data-estado="acierto"] {
   background: var(--casilla-acierto);
   border-color: var(--casilla-borde);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="acierto"]::before,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="fallo"]::before {
+#app[data-reto] .caso-mando #caso-progreso li[data-estado="acierto"]::before,
+#app[data-reto] .caso-mando #caso-progreso li[data-estado="fallo"]::before {
   content: none;
   background: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="acierto"]::after {
+#app[data-reto] .caso-mando #caso-progreso li[data-estado="acierto"]::after {
   content: "\2713";
   color: var(--marca-acierto);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="fallo"] {
+#app[data-reto] .caso-mando #caso-progreso li[data-estado="fallo"] {
   background: var(--casilla-fallo);
   border-color: var(--casilla-borde);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="fallo"]::after {
+#app[data-reto] .caso-mando #caso-progreso li[data-estado="fallo"]::after {
   content: "\2717";
   color: var(--marca-fallo);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="actual"] {
+#app[data-reto] .caso-mando #caso-progreso li[data-estado="actual"] {
   background: var(--casilla-actual);
   border-color: var(--casilla-borde);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li[data-estado="actual"]::after {
+#app[data-reto] .caso-mando #caso-progreso li[data-estado="actual"]::after {
   content: "\2026";
   color: var(--led);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .casilla-etiqueta-corta {
+#app[data-reto] .casilla-etiqueta-corta {
   display: none;
 }
 
 /* ---------- Votos y Siguiente con cuerpo (22.4.5): dentro de .caso-mando ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando {
+#app[data-reto] .caso-mando {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones {
+#app[data-reto] .caso-mando #caso-botones {
   gap: 12px;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"] {
+#app[data-reto] .caso-mando .boton-voto,
+#app[data-reto] .caso-mando #caso-botones [data-accion="siguiente"] {
   --cuerpo: 6px;
   min-height: 74px;
   padding: 0 12px;
@@ -512,30 +547,30 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto[data-voto="autentica"] {
+#app[data-reto] .caso-mando .boton-voto[data-voto="autentica"] {
   --cuerpo-sombra: var(--voto-autentica-sombra);
   background: var(--voto-autentica);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto[data-voto="generada"] {
+#app[data-reto] .caso-mando .boton-voto[data-voto="generada"] {
   --cuerpo-sombra: var(--voto-generada-sombra);
   background: var(--voto-generada);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"] {
+#app[data-reto] .caso-mando #caso-botones [data-accion="siguiente"] {
   --cuerpo-sombra: var(--sombra-reto);
   color: var(--boton-borde);
   background: var(--color-reto);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto:active,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"]:active {
+#app[data-reto] .caso-mando .boton-voto:active,
+#app[data-reto] .caso-mando #caso-botones [data-accion="siguiente"]:active {
   transform: translateY(4px);
   box-shadow: 0 2px 0 var(--cuerpo-sombra);
 }
 
 /* La tecla en pastilla oscura (>= 4,5:1), solo con raton y pantalla ancha; sigue en aria-keyshortcuts */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto kbd {
+#app[data-reto] .caso-mando .boton-voto kbd {
   display: none;
   padding: 2px 8px;
   font-family: var(--fuente-datos);
@@ -551,13 +586,13 @@
 }
 
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto kbd {
+  #app[data-reto] .caso-mando .boton-voto kbd {
     display: inline-block;
   }
 }
 
 /* Aviso de ausencia bajo los botones */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-aviso {
+#app[data-reto] .caso-mando #caso-aviso {
   padding: 0;
   font-family: var(--fuente-datos);
   font-weight: 400;
@@ -572,42 +607,42 @@
 
 /* ---------- Corte movil y bajo ---------- */
 @media (max-width: 767px), (max-height: 420px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]):is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"]) > #barra-juego {
+  #app[data-reto]:is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="caja"], [data-pantalla="mensaje"]) >#barra-juego {
     gap: 8px;
     padding: 8px 0;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+  #app[data-reto] .boton-barra,
+  #app[data-reto] .selector-barra button {
     height: 44px;
     min-width: 44px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button {
+  #app[data-reto] .selector-barra button {
     padding: 0 10px;
     font-size: 14px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-menu {
+  #app[data-reto] #barra-menu {
     width: 44px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .barra-icono-menu {
+  #app[data-reto] .barra-icono-menu {
     font-size: 20px;
   }
 
   /* ARCHIVO pasa al menu; COMO JUGAR queda en "?" (el texto sigue dando nombre accesible) */
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-archivo {
+  #app[data-reto] #barra-archivo {
     display: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-ayuda {
+  #app[data-reto] #barra-ayuda {
     width: 44px;
     padding: 0;
     font-size: 20px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-ayuda .boton-texto {
+  #app[data-reto] #barra-ayuda .boton-texto {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -620,7 +655,7 @@
     border: 0;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-logo {
+  #app[data-reto] #barra-logo {
     margin-left: 0;
     font-size: clamp(18px, 6.2vw, 28px);
     text-shadow: 3px 3px 0 var(--sombra-reto);
@@ -630,8 +665,21 @@
     font-size: clamp(18px, 6.2vw, 24px);
   }
 
+  #app[data-reto="caja"] #barra-logo,
+  #app[data-reto="mensaje"] #barra-logo {
+    font-size: clamp(18px, 6.2vw, 28px);
+  }
+
+  #app[data-reto] #barra-logo .logo-largo {
+    display: none;
+  }
+
+  #app[data-reto] #barra-logo .logo-corto {
+    display: inline;
+  }
+
   /* Menu: hoja a pantalla completa */
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego[open] {
+  #app[data-reto] #menu-juego[open] {
     inset: 0;
     width: 100%;
     max-width: none;
@@ -639,56 +687,56 @@
     max-height: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-caja {
+  #app[data-reto] .menu-caja {
     max-height: 100dvh;
     height: 100%;
     padding-inline: 12px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-solo-movil {
+  #app[data-reto] .menu-solo-movil {
     display: flex;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .panel-marco {
+  #app[data-reto] .panel-marco {
     padding: 12px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .panel-led {
+  #app[data-reto] .panel-led {
     padding: 4px 10px;
     border-width: 3px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led {
+  #app[data-reto] .led {
     font-size: 26px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .led-etiqueta {
+  #app[data-reto] .led-etiqueta {
     font-size: 11px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso {
+  #app[data-reto] .caso-mando #caso-progreso {
     gap: 4px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li {
+  #app[data-reto] .caso-mando #caso-progreso li {
     height: 44px;
     font-size: 11px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li::after {
+  #app[data-reto] .caso-mando #caso-progreso li::after {
     font-size: 13px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando {
+  #app[data-reto] .caso-mando {
     gap: 10px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones {
+  #app[data-reto] .caso-mando #caso-botones {
     gap: 10px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"] {
+  #app[data-reto] .caso-mando .boton-voto,
+  #app[data-reto] .caso-mando #caso-botones [data-accion="siguiente"] {
     min-height: 60px;
     font-size: 24px;
   }
@@ -696,56 +744,54 @@
 
 /* Etiqueta corta de las casillas por debajo de 400 px de ancho */
 @media (max-width: 399px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .casilla-etiqueta {
+  #app[data-reto] .casilla-etiqueta {
     display: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .casilla-etiqueta-corta {
+  #app[data-reto] .casilla-etiqueta-corta {
     display: inline;
   }
 }
 
 /* Bajo (640 x 360): barra de 44 px con 4 px de relleno, casillas de 32 px sin etiqueta, votos de 48 px */
 @media (max-height: 420px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]):is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"]) > #barra-juego {
+  #app[data-reto]:is([data-pantalla="instrucciones"], [data-pantalla="cargando"], [data-pantalla="cuenta-atras"], [data-pantalla="caso"], [data-pantalla="resultado"], [data-pantalla="ya-jugado"], [data-pantalla="caja"], [data-pantalla="mensaje"]) >#barra-juego {
     padding: 4px 0;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li {
+  #app[data-reto] .caso-mando #caso-progreso li {
     height: 32px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li .casilla-etiqueta,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-progreso li .casilla-etiqueta-corta {
+  #app[data-reto] .caso-mando #caso-progreso li .casilla-etiqueta,
+  #app[data-reto] .caso-mando #caso-progreso li .casilla-etiqueta-corta {
     display: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-botones [data-accion="siguiente"] {
+  #app[data-reto] .caso-mando .boton-voto,
+  #app[data-reto] .caso-mando #caso-botones [data-accion="siguiente"] {
     min-height: 48px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando #caso-aviso {
+  #app[data-reto] .caso-mando #caso-aviso {
     display: none;
   }
 }
 
 /* Sin negrita ni cursiva sintetizadas, solo los pesos alojados (22.5), con el alcance T1 */
-#barra-juego,
-#menu-juego,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) :is(.panel-marco, .panel-led, .boton-cuerpo, .boton-barra, .casilla-etiqueta, .casilla-etiqueta-corta) {
+#app[data-reto] :is(#barra-juego, #menu-juego, .panel-marco, .panel-led, .boton-cuerpo, .boton-barra, .casilla-etiqueta, .casilla-etiqueta-corta) {
   font-synthesis: none;
 }
 
 /* ---------- Movimiento reducido: sin transiciones ni escalados (criterio 706) ---------- */
 @media (prefers-reduced-motion: reduce) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-cuerpo,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .boton-barra,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .selector-barra button,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #barra-logo,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .menu-item,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #menu-juego,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) .caso-mando .boton-voto {
+  #app[data-reto] .boton-cuerpo,
+  #app[data-reto] .boton-barra,
+  #app[data-reto] .selector-barra button,
+  #app[data-reto] #barra-logo,
+  #app[data-reto] .menu-item,
+  #app[data-reto] #menu-juego,
+  #app[data-reto] .caso-mando .boton-voto {
     transition: none;
     animation: none;
   }
@@ -757,12 +803,12 @@
    #pantalla-caso y #caso-cuerpo para ganarles sin !important. Una columna por defecto (movil);
    dos columnas en horizontal o desde 900 px. Siempre con [data-fase] para que el orden de las reglas decida.
    ============================================================================ */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso:not([hidden]) {
+#app[data-reto] #pantalla-caso:not([hidden]) {
   gap: 0;
   padding-block: 4px 12px;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo {
+#app[data-reto] #pantalla-caso #caso-cuerpo {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
@@ -772,7 +818,7 @@
 }
 
 /* Una columna */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] #caso-cuerpo {
+#app[data-reto] #pantalla-caso[data-fase="pregunta"] #caso-cuerpo {
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "cab led"
@@ -801,38 +847,38 @@
 }
 
 /* #caso-escena no pinta nada: sus hijos son celdas de la rejilla (R111) */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-escena {
+#app[data-reto] #pantalla-caso #caso-cuerpo #caso-escena {
   display: contents;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-cabecera {
+#app[data-reto] #pantalla-caso #caso-cuerpo #caso-cabecera {
   grid-area: cab;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-led {
+#app[data-reto] #pantalla-caso #caso-cuerpo #caso-led {
   grid-area: led;
   min-width: 0;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-led {
+#app[data-reto] #pantalla-caso[data-fase="veredicto"] #caso-led {
   display: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo .caso-mando {
+#app[data-reto] #pantalla-caso #caso-cuerpo .caso-mando {
   grid-area: mando;
   align-self: end;
   min-width: 0;
 }
 
 /* ---------- Panel del caso (22.7.1) ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cabecera {
+#app[data-reto] #pantalla-caso #caso-cabecera {
   min-width: 0;
   display: block;
   padding: 18px 22px;
   text-align: center;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-titulo {
+#app[data-reto] #pantalla-caso #caso-titulo {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -840,7 +886,7 @@
   min-width: 0;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-numero {
+#app[data-reto] #pantalla-caso #caso-numero {
   margin: 0;
   font-family: var(--fuente-titulos);
   font-weight: 600;
@@ -852,7 +898,7 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-tema-nombre {
+#app[data-reto] #pantalla-caso #caso-tema-nombre {
   margin: 6px 0 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -870,7 +916,7 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-pregunta {
+#app[data-reto] #pantalla-caso #caso-pregunta {
   margin: 4px 0 0;
   font-family: var(--fuente-datos);
   font-weight: 400;
@@ -888,7 +934,7 @@
   display: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led #caso-led-indice {
+#app[data-reto] #pantalla-caso #caso-led #caso-led-indice {
   min-width: 3ch;
 }
 
@@ -1000,11 +1046,11 @@
 }
 
 /* ---------- Ficha de la revelacion: papel con marco de madera ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] #caso-tarjeta {
+#app[data-reto] #pantalla-caso[data-fase="pregunta"] #caso-tarjeta {
   display: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-tarjeta.panel-marco {
+#app[data-reto] #pantalla-caso #caso-cuerpo #caso-tarjeta.panel-marco {
   grid-area: ficha;
   align-self: start;
   min-width: 0;
@@ -1046,7 +1092,7 @@
 }
 
 /* ---------- Mando: casillas, votos y Siguiente ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] .caso-mando #caso-botones {
+#app[data-reto] #pantalla-caso[data-fase="pregunta"] .caso-mando #caso-botones {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   width: auto;
@@ -1056,7 +1102,7 @@
   border-radius: 0;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones {
+#app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   width: auto;
@@ -1067,7 +1113,7 @@
 }
 
 /* Siguiente / Ver resultado: color del juego con texto oscuro; anula la barra oscura de componentes.css */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
+#app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
   --cuerpo-sombra: var(--sombra-reto);
   width: 100%;
   min-width: 0;
@@ -1083,28 +1129,28 @@
   box-shadow: 0 6px 0 var(--sombra-reto);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"]:active {
+#app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"]:active {
   box-shadow: 0 2px 0 var(--sombra-reto);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"]:focus-visible {
+#app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"]:focus-visible {
   outline: 3px solid var(--color-foco);
   outline-offset: 3px;
 }
 
 /* El aviso de ausencia solo en la pregunta */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-aviso {
+#app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-aviso {
   display: none;
 }
 
 /* Revelacion: la ficha reparte su alto y lo que no cabe se desplaza dentro de ella (R13), nunca la pantalla */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #veredicto {
+#app[data-reto] #pantalla-caso #caso-cuerpo #veredicto {
   min-height: 0;
 }
 
 /* ---------- Dos columnas: horizontal o desde 900 px (R25) ---------- */
 @media (orientation: landscape), (min-width: 900px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] #caso-cuerpo {
+  #app[data-reto] #pantalla-caso[data-fase="pregunta"] #caso-cuerpo {
     grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
@@ -1114,7 +1160,7 @@
     gap: 14px 20px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-cuerpo {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo {
     grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -1158,24 +1204,24 @@
 
 /* ---------- Corte movil y bajo ---------- */
 @media (max-width: 767px), (max-height: 420px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cabecera {
+  #app[data-reto] #pantalla-caso #caso-cabecera {
     padding: 8px 12px;
     text-align: left;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-numero {
+  #app[data-reto] #pantalla-caso #caso-numero {
     font-size: 12px;
     letter-spacing: 0.15em;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-tema-nombre {
+  #app[data-reto] #pantalla-caso #caso-tema-nombre {
     margin: 0;
     font-size: 20px;
     -webkit-line-clamp: 1;
     line-clamp: 1;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-pregunta {
+  #app[data-reto] #pantalla-caso #caso-pregunta {
     display: none;
   }
 
@@ -1195,16 +1241,16 @@
     display: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-tarjeta.panel-marco {
+  #app[data-reto] #pantalla-caso #caso-cuerpo #caso-tarjeta.panel-marco {
     padding: 4px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="pregunta"] .caso-mando #caso-botones,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones {
+  #app[data-reto] #pantalla-caso[data-fase="pregunta"] .caso-mando #caso-botones,
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones {
     gap: 10px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
     min-height: 60px;
     font-size: 24px;
   }
@@ -1212,44 +1258,44 @@
 
 /* Movil vertical: el LED enseña solo las cifras (sin etiquetas) y el mando deja 22 px bajo los botones (12 con alto <= 700) */
 @media (max-width: 767px) and (min-height: 421px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led {
+  #app[data-reto] #pantalla-caso #caso-led {
     gap: 14px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led .led-etiqueta,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led .led-vigilada,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-led .led-pestana {
+  #app[data-reto] #pantalla-caso #caso-led .led-etiqueta,
+  #app[data-reto] #pantalla-caso #caso-led .led-vigilada,
+  #app[data-reto] #pantalla-caso #caso-led .led-pestana {
     display: none;
   }
 }
 
 @media (max-width: 767px) and (min-height: 701px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo .caso-mando {
+  #app[data-reto] #pantalla-caso #caso-cuerpo .caso-mando {
     margin-bottom: 10px;
   }
 }
 
 /* Bajo (640 x 360): panel del caso en una linea, LED de 26 px, mesa de luz con 6 px de relleno */
 @media (max-height: 420px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso:not([hidden]) {
+  #app[data-reto] #pantalla-caso:not([hidden]) {
     padding-block: 2px 10px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo {
+  #app[data-reto] #pantalla-caso #caso-cuerpo {
     gap: 8px 16px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-titulo {
+  #app[data-reto] #pantalla-caso #caso-titulo {
     flex-direction: row;
     align-items: baseline;
     gap: 10px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-numero {
+  #app[data-reto] #pantalla-caso #caso-numero {
     flex: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-tema-nombre {
+  #app[data-reto] #pantalla-caso #caso-tema-nombre {
     flex: 1 1 0;
     min-width: 0;
   }
@@ -1258,11 +1304,11 @@
     padding: 6px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo .caso-mando #caso-aviso {
+  #app[data-reto] #pantalla-caso #caso-cuerpo .caso-mando #caso-aviso {
     display: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
     min-height: 48px;
   }
 }
@@ -1581,16 +1627,12 @@
    ============================================================================ */
 
 /* ---------- Instrucciones ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones .instrucciones-cabecera {
-  display: none;
-}
-
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones:not([hidden]) {
+#app[data-reto] #pantalla-instrucciones:not([hidden]) {
   padding-block: 4px 12px;
 }
 
 /* La carpeta pasa de carton a marco de madera; las paginas conservan el papel */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones .carpeta {
+#app[data-reto] #pantalla-instrucciones .carpeta {
   background: var(--panel-fondo);
   border: 4px solid var(--madera-borde);
   outline: 2px solid var(--madera-filete);
@@ -1599,7 +1641,7 @@
   box-shadow: var(--sombra-solida);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones .carpeta-pestana {
+#app[data-reto] #pantalla-instrucciones .carpeta-pestana {
   margin-bottom: -4px;
   font-family: var(--fuente-titulos);
   font-weight: 600;
@@ -1613,7 +1655,7 @@
 }
 
 /* «Case No. N ▾»: estilo crema de la barra */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-casos-boton {
+#app[data-reto] #pantalla-instrucciones #instrucciones-casos-boton {
   height: auto;
   min-height: 44px;
   margin-bottom: 0;
@@ -1630,19 +1672,20 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-casos-boton[aria-expanded="true"] {
+#app[data-reto] #pantalla-instrucciones #instrucciones-casos-boton[aria-expanded="true"] {
   background: var(--boton-ambar);
 }
 
 @media (hover: hover) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-casos-boton:hover {
+  #app[data-reto] #pantalla-instrucciones #instrucciones-casos-boton:hover {
     color: var(--boton-borde);
     background: #fff7e6;
   }
 }
 
 /* Modos de Imagenes: tarjetas con cuerpo; la elegida, con el color del juego y un ✓ */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="imagenes"] #pantalla-instrucciones .modo label {
+#app[data-reto="imagenes"] #pantalla-instrucciones .modo label,
+#app[data-reto="caja"] #pantalla-instrucciones .modo label {
   color: var(--boton-borde);
   background: var(--boton-crema);
   border: 3px solid var(--boton-borde);
@@ -1650,7 +1693,8 @@
   box-shadow: 0 3px 0 var(--boton-sombra);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="imagenes"] #pantalla-instrucciones .modo label::before {
+#app[data-reto="imagenes"] #pantalla-instrucciones .modo label::before,
+#app[data-reto="caja"] #pantalla-instrucciones .modo label::before {
   display: grid;
   place-items: center;
   font-family: var(--fuente-titulos);
@@ -1663,19 +1707,21 @@
   border-radius: 0;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="imagenes"] #pantalla-instrucciones .modo input:checked + label {
+#app[data-reto="imagenes"] #pantalla-instrucciones .modo input:checked + label,
+#app[data-reto="caja"] #pantalla-instrucciones .modo input:checked + label {
   background: var(--color-reto);
   border-color: var(--boton-borde);
   box-shadow: inset 0 0 0 1px var(--boton-borde), 0 3px 0 var(--boton-sombra);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="imagenes"] #pantalla-instrucciones .modo input:checked + label::before {
+#app[data-reto="imagenes"] #pantalla-instrucciones .modo input:checked + label::before,
+#app[data-reto="caja"] #pantalla-instrucciones .modo input:checked + label::before {
   content: "\2713";
   background: #fff7e6;
 }
 
 /* Aviso de Fact or Fake: pastilla ambar con letra oscura (el icono rojo se distingue sobre el ambar) */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-aviso-caja {
+#app[data-reto][data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-aviso-caja {
   color: var(--boton-borde);
   background: var(--color-ambar);
   border: 3px solid var(--boton-borde);
@@ -1683,12 +1729,12 @@
   box-shadow: 0 3px 0 var(--boton-sombra);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-aviso-caja .aviso-titulo {
+#app[data-reto][data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-aviso-caja .aviso-titulo {
   color: var(--boton-borde);
 }
 
 /* Ficha de ejemplo: papel de teletipo sin maquina */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo {
+#app[data-reto][data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo {
   color: #1b1b1b;
   background-color: #f3ecd9;
   background-image: repeating-linear-gradient(#f3ecd9 0 22px, #ebe2cb 22px 23px);
@@ -1697,7 +1743,7 @@
   transform: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
+#app[data-reto][data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
   font-family: var(--fuente-datos);
   font-weight: 400;
   font-size: 0.9375rem;
@@ -1707,12 +1753,12 @@
   color: #1b1b1b;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-marca {
+#app[data-reto][data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-marca {
   color: #625a49;
 }
 
 /* «Open the case»: boton con cuerpo del color del juego, a todo el ancho */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-accion > .boton {
+#app[data-reto] #pantalla-instrucciones #instrucciones-accion > .boton {
   min-height: 52px;
   font-size: 1.25rem;
   letter-spacing: 0.04em;
@@ -1724,12 +1770,12 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-accion > .boton:active {
+#app[data-reto] #pantalla-instrucciones #instrucciones-accion > .boton:active {
   box-shadow: 0 2px 0 var(--sombra-reto);
 }
 
 @media (orientation: landscape) and (max-height: 420px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-accion > .boton {
+  #app[data-reto] #pantalla-instrucciones #instrucciones-accion > .boton {
     min-height: 44px;
     font-size: 1.0625rem;
   }
@@ -1737,46 +1783,46 @@
 
 /* Dos paginas (horizontal desde 600 px o cualquier orientacion desde 700 px): letra del ejemplo mayor */
 @media (min-width: 600px) and (orientation: landscape), (min-width: 700px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
+  #app[data-reto][data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
     font-size: 1.125rem;
   }
 }
 
 @media (orientation: landscape) and (max-height: 420px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
+  #app[data-reto][data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo .ejemplo-texto {
     font-size: 0.8125rem;
   }
 }
 
 /* La barra resta alto a la carpeta (R19): entre 701 y 800 px de alto se usa la letra intermedia de 421 a 700 */
 @media (min-width: 600px) and (orientation: landscape) and (min-height: 701px) and (max-height: 800px), (min-width: 700px) and (min-height: 701px) and (max-height: 800px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-titulo {
+  #app[data-reto] #pantalla-instrucciones #instrucciones-titulo {
     font-size: clamp(2.5rem, min(6vw, 9dvh), 4rem);
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-frase {
+  #app[data-reto] #pantalla-instrucciones #instrucciones-frase {
     font-size: 1rem;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-pasos {
+  #app[data-reto] #pantalla-instrucciones #instrucciones-pasos {
     gap: 8px;
     font-size: 0.875rem;
     line-height: 1.25;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-firma {
+  #app[data-reto] #pantalla-instrucciones #instrucciones-firma {
     font-size: 0.875rem;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones .pagina {
+  #app[data-reto] #pantalla-instrucciones .pagina {
     gap: 6px;
   }
 }
 
 /* ---------- Cargando, cuenta atras y error: el .centrado es un panel de madera ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-cargando .centrado,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-cuenta-atras .centrado,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .centrado {
+#app[data-reto] #pantalla-cargando .centrado,
+#app[data-reto] #pantalla-cuenta-atras .centrado,
+#app[data-reto] #pantalla-error .centrado {
   flex: 0 1 auto;
   align-self: center;
   margin-block: auto;
@@ -1787,7 +1833,7 @@
   font-weight: 400;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-cuenta-atras #cuenta-atras-numero {
+#app[data-reto] #pantalla-cuenta-atras #cuenta-atras-numero {
   min-width: 2ch;
   padding: 8px 28px;
   font-family: var(--fuente-led);
@@ -1804,15 +1850,15 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-cuenta-atras #cuenta-atras-numero:empty {
+#app[data-reto] #pantalla-cuenta-atras #cuenta-atras-numero:empty {
   display: none;
 }
 
 /* ---------- Botones con cuerpo de resultado, ya jugado y error ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .acciones .boton,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nuevo-caso .boton {
+#app[data-reto] #pantalla-resultado .acciones .boton,
+#app[data-reto] #pantalla-ya-jugado .acciones .boton,
+#app[data-reto] #pantalla-error .acciones .boton,
+#app[data-reto] #pantalla-resultado #resultado-nuevo-caso .boton {
   min-height: 44px;
   font-family: var(--fuente-titulos);
   font-weight: 600;
@@ -1826,45 +1872,45 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton-primario,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton-primario,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .acciones .boton-primario,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nuevo-caso .boton-primario {
+#app[data-reto] #pantalla-resultado .acciones .boton-primario,
+#app[data-reto] #pantalla-ya-jugado .acciones .boton-primario,
+#app[data-reto] #pantalla-error .acciones .boton-primario,
+#app[data-reto] #pantalla-resultado #resultado-nuevo-caso .boton-primario {
   background: var(--color-reto);
   box-shadow: 0 4px 0 var(--sombra-reto);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton-casos-anterior,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton-casos-anterior {
+#app[data-reto] #pantalla-resultado .acciones .boton-casos-anterior,
+#app[data-reto] #pantalla-ya-jugado .acciones .boton-casos-anterior {
   background: var(--boton-ambar);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton-casos-anterior,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton:not(.boton-casos-anterior) {
+#app[data-reto] #pantalla-resultado #resultado-pie .acciones .boton-casos-anterior,
+#app[data-reto] #pantalla-resultado #resultado-pie .acciones .boton:not(.boton-casos-anterior) {
   height: auto;
   min-height: 44px;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton:active:not(:disabled),
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton:active:not(:disabled),
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .acciones .boton:active:not(:disabled) {
+#app[data-reto] #pantalla-resultado .acciones .boton:active:not(:disabled),
+#app[data-reto] #pantalla-ya-jugado .acciones .boton:active:not(:disabled),
+#app[data-reto] #pantalla-error .acciones .boton:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 2px 0 var(--boton-sombra);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton:disabled,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton:disabled {
+#app[data-reto] #pantalla-resultado .acciones .boton:disabled,
+#app[data-reto] #pantalla-ya-jugado .acciones .boton:disabled {
   opacity: 0.6;
   box-shadow: 0 4px 0 var(--boton-sombra);
 }
 
 /* ---------- Resultado ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .cinta-peligro {
+#app[data-reto] #pantalla-resultado .cinta-peligro {
   display: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-franja,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-tablon {
+#app[data-reto] #pantalla-resultado #resultado-franja,
+#app[data-reto] #pantalla-resultado #resultado-tablon {
   color: var(--texto-crema);
   background: var(--panel-fondo);
   border: 4px solid var(--madera-borde);
@@ -1874,12 +1920,12 @@
   box-shadow: var(--sombra-solida);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-aciertos {
+#app[data-reto] #pantalla-resultado #resultado-aciertos {
   color: var(--texto-crema);
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-reto {
+#app[data-reto] #pantalla-resultado #resultado-reto {
   font-family: var(--fuente-titulos);
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -1887,38 +1933,38 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-mensaje {
+#app[data-reto] #pantalla-resultado #resultado-mensaje {
   color: var(--texto-crema);
 }
 
 /* El sello sigue en rojo de tinta, ahora sobre una etiqueta de papel para que lea sobre el panel oscuro */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-sello {
+#app[data-reto] #pantalla-resultado #resultado-sello {
   background: var(--color-papel);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
 }
 
 /* Miniaturas: botones de papel con borde oscuro y sombra inferior; el fallo conserva su borde rojo */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura {
+#app[data-reto] #pantalla-resultado .miniatura {
   border: 3px solid var(--boton-borde);
   border-radius: 0;
   box-shadow: 0 3px 0 var(--boton-sombra);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura[data-estado="fallo"] {
+#app[data-reto] #pantalla-resultado .miniatura[data-estado="fallo"] {
   border-color: var(--color-fallo);
 }
 
 /* Cifras como mini-LED; la cuenta atras, en ambar */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .cifra,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-archivo,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nuevo-caso {
+#app[data-reto] #pantalla-resultado #resultado-pie .cifra,
+#app[data-reto] #pantalla-resultado #resultado-archivo,
+#app[data-reto] #pantalla-resultado #resultado-nuevo-caso {
   padding: 4px 10px;
   background: var(--led-fondo);
   border: 3px solid var(--led-borde);
   box-shadow: inset 0 0 0 2px var(--led-filete);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .cifra-valor {
+#app[data-reto] #pantalla-resultado #resultado-pie .cifra-valor {
   font-family: var(--fuente-led);
   font-weight: 400;
   color: var(--led);
@@ -1927,13 +1973,13 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .cifra-valor.cifra-ambar {
+#app[data-reto] #pantalla-resultado #resultado-pie .cifra-valor.cifra-ambar {
   color: var(--boton-ambar);
   text-shadow: 0 0 6px rgba(242, 169, 59, 0.7);
 }
 
 /* La linea del porcentaje de jugadores va en un panel oscuro (el texto no puede quedar sobre el fondo del escenario) */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-posicion {
+#app[data-reto] #pantalla-resultado #resultado-posicion {
   padding: 4px 12px;
   background: var(--panel-fondo);
   border: 3px solid var(--madera-borde);
@@ -1941,31 +1987,31 @@
 
 /* Compresion con la barra: sin la nota bajo las pruebas hasta 700 px de alto */
 @media (max-height: 700px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nota {
+  #app[data-reto] #pantalla-resultado #resultado-nota {
     display: none;
   }
 }
 
 @media (max-width: 767px), (max-height: 420px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .cifra,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-archivo,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-nuevo-caso {
+  #app[data-reto] #pantalla-resultado #resultado-pie .cifra,
+  #app[data-reto] #pantalla-resultado #resultado-archivo,
+  #app[data-reto] #pantalla-resultado #resultado-nuevo-caso {
     padding: 2px 8px;
     border-width: 2px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton-casos-anterior {
+  #app[data-reto] #pantalla-resultado #resultado-pie .acciones .boton,
+  #app[data-reto] #pantalla-resultado #resultado-pie .acciones .boton-casos-anterior {
     box-shadow: 0 3px 0 var(--boton-sombra);
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton-primario {
+  #app[data-reto] #pantalla-resultado #resultado-pie .acciones .boton-primario {
     box-shadow: 0 3px 0 var(--sombra-reto);
   }
 }
 
 /* ---------- Ya jugado ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .tarjeta {
+#app[data-reto] #pantalla-ya-jugado .tarjeta {
   color: var(--texto-crema);
   background: var(--panel-fondo);
   border: 4px solid var(--madera-borde);
@@ -1975,12 +2021,12 @@
   box-shadow: var(--sombra-solida);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .tarjeta h2 {
+#app[data-reto] #pantalla-ya-jugado .tarjeta h2 {
   color: var(--texto-crema);
   border-bottom: 2px dashed var(--madera-filete);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-reto {
+#app[data-reto] #pantalla-ya-jugado #ya-jugado-reto {
   font-family: var(--fuente-titulos);
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -1988,22 +2034,22 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-aciertos {
+#app[data-reto] #pantalla-ya-jugado #ya-jugado-aciertos {
   color: var(--texto-crema);
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-archivo,
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-posicion {
+#app[data-reto] #pantalla-ya-jugado #ya-jugado-archivo,
+#app[data-reto] #pantalla-ya-jugado #ya-jugado-posicion {
   color: var(--texto-crema);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-posicion .posicion-cifra {
+#app[data-reto] #pantalla-ya-jugado #ya-jugado-posicion .posicion-cifra {
   color: var(--boton-ambar);
 }
 
 /* Los cuadros del resultado, en una casilla oscura como las de la partida (su contenido no cambia) */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-cuadros {
+#app[data-reto] #pantalla-ya-jugado #ya-jugado-cuadros {
   align-self: flex-start;
   padding: 4px 10px;
   background: var(--casilla-vacia);
@@ -2011,7 +2057,7 @@
 }
 
 /* Cuenta atras en mini-LED ambar */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-cuenta-atras {
+#app[data-reto] #pantalla-ya-jugado #ya-jugado-cuenta-atras {
   align-self: flex-start;
   padding: 4px 12px;
   font-family: var(--fuente-led);
@@ -2025,7 +2071,7 @@
 }
 
 /* ---------- Dialogos: ficha y lista de casos ---------- */
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #ficha {
+#app[data-reto] #ficha {
   border: 4px solid var(--madera-borde);
   outline: 2px solid var(--madera-filete);
   outline-offset: -8px;
@@ -2033,7 +2079,7 @@
   box-shadow: var(--sombra-solida);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #ficha-cerrar {
+#app[data-reto] #ficha-cerrar {
   min-height: 44px;
   font-family: var(--fuente-titulos);
   font-weight: 600;
@@ -2047,7 +2093,7 @@
   font-synthesis: none;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos {
+#app[data-reto] #casos {
   color: var(--texto-crema);
   background: #0b0f17;
   border: 4px solid var(--madera-borde);
@@ -2057,11 +2103,11 @@
   box-shadow: var(--sombra-solida);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos-titulo {
+#app[data-reto] #casos-titulo {
   color: var(--texto-crema);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos-cerrar {
+#app[data-reto] #casos-cerrar {
   color: var(--boton-borde);
   background: var(--boton-crema);
   border: 3px solid var(--boton-borde);
@@ -2069,22 +2115,22 @@
   box-shadow: 0 4px 0 var(--boton-sombra);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos-cerrar:hover {
+#app[data-reto] #casos-cerrar:hover {
   border-color: var(--boton-borde);
   background: #fff7e6;
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos .caso-fila {
+#app[data-reto] #casos .caso-fila {
   border-radius: 0;
   border-color: var(--casilla-borde);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos .caso-fila[aria-current="true"],
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos .caso-fila:hover {
+#app[data-reto] #casos .caso-fila[aria-current="true"],
+#app[data-reto] #casos .caso-fila:hover {
   border-color: var(--color-reto);
 }
 
-#app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos .caso-fila[aria-current="true"] {
+#app[data-reto] #casos .caso-fila[aria-current="true"] {
   box-shadow: inset 4px 0 0 var(--color-reto);
 }
 
@@ -2092,11 +2138,11 @@
 
 /* «Case No. N ▾» de 44 px: el alto que gana se recupera quitando relleno bajo la carpeta (R19) */
 @media (max-height: 759px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones:not([hidden]) {
+  #app[data-reto] #pantalla-instrucciones:not([hidden]) {
     padding-block: 2px 6px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-casos-boton {
+  #app[data-reto] #pantalla-instrucciones #instrucciones-casos-boton {
     min-height: 44px;
     padding-block: 0;
     font-size: 0.875rem;
@@ -2105,7 +2151,7 @@
 
 /* Ya jugado en movil vertical: aciertos junto al reto y el modo, textos compactos y acciones en 2 filas */
 @media (max-width: 767px) and (orientation: portrait) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado.pantalla .tarjeta {
+  #app[data-reto] #pantalla-ya-jugado.pantalla .tarjeta {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-content: start;
@@ -2115,32 +2161,32 @@
     border-width: 3px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado.pantalla .tarjeta > * {
+  #app[data-reto] #pantalla-ya-jugado.pantalla .tarjeta > * {
     grid-column: 1 / -1;
     margin: 0;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado.pantalla .tarjeta h2 {
+  #app[data-reto] #pantalla-ya-jugado.pantalla .tarjeta h2 {
     grid-row: 1;
     padding-bottom: 2px;
     font-size: 1.375rem;
     line-height: 1.15;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-texto {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-texto {
     grid-row: 2;
     font-size: 0.875rem;
     line-height: 1.3;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-aciertos {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-aciertos {
     grid-column: 1;
     grid-row: 3 / span 2;
     align-self: center;
     font-size: 3.25rem;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-reto {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-reto {
     grid-column: 2;
     grid-row: 3;
     align-self: end;
@@ -2148,7 +2194,7 @@
     line-height: 1.2;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-modo {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-modo {
     grid-column: 2;
     grid-row: 4;
     align-self: start;
@@ -2156,26 +2202,26 @@
     line-height: 1.2;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-reto:empty,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-modo:empty {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-reto:empty,
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-modo:empty {
     display: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-cuadros {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-cuadros {
     justify-self: start;
     padding: 2px 8px;
     font-size: 1.25rem;
     line-height: 1.2;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-archivo,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-posicion,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-racha {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-archivo,
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-posicion,
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-racha {
     font-size: 0.875rem;
     line-height: 1.25;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-cuenta-atras {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-cuenta-atras {
     justify-self: start;
     padding: 2px 10px;
     font-size: 1rem;
@@ -2183,13 +2229,13 @@
     border-width: 2px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado.pantalla .acciones {
+  #app[data-reto] #pantalla-ya-jugado.pantalla .acciones {
     flex-direction: row;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado.pantalla .acciones .boton {
+  #app[data-reto] #pantalla-ya-jugado.pantalla .acciones .boton {
     flex: 1 1 calc(50% - 4px);
     min-width: 0;
     max-width: none;
@@ -2200,51 +2246,51 @@
     line-height: 1.05;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado.pantalla .acciones .boton-casos-anterior {
+  #app[data-reto] #pantalla-ya-jugado.pantalla .acciones .boton-casos-anterior {
     flex: 1 1 100%;
   }
 }
 
 /* Ya jugado y resultado en horizontal bajo (640 x 360) */
 @media (orientation: landscape) and (max-height: 420px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado.pantalla .tarjeta {
+  #app[data-reto] #pantalla-ya-jugado.pantalla .tarjeta {
     row-gap: 0;
     padding: 4px 12px;
     border-width: 3px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado.pantalla .tarjeta h2 {
+  #app[data-reto] #pantalla-ya-jugado.pantalla .tarjeta h2 {
     padding-bottom: 0;
     font-size: 1.25rem;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-cuadros {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-cuadros {
     padding: 2px 8px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado #ya-jugado-cuenta-atras {
+  #app[data-reto] #pantalla-ya-jugado #ya-jugado-cuenta-atras {
     padding: 2px 10px;
     border-width: 2px;
   }
 
   /* Franja: una fila baja, sin sello */
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-franja {
+  #app[data-reto] #pantalla-resultado #resultado-franja {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 12px;
     padding: 4px 12px;
     border-width: 3px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-aciertos {
+  #app[data-reto] #pantalla-resultado #resultado-aciertos {
     font-size: 40px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-reto {
+  #app[data-reto] #pantalla-resultado #resultado-reto {
     font-size: 0.75rem;
     line-height: 1.2;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-mensaje {
+  #app[data-reto] #pantalla-resultado #resultado-mensaje {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -2254,16 +2300,16 @@
     line-height: 1.2;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-sello {
+  #app[data-reto] #pantalla-resultado #resultado-sello {
     display: none;
   }
 
   /* Tablon: las cinco pruebas en una fila de botones de 44 px (numero, miniatura o sello, y marca) */
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-tablon {
+  #app[data-reto] #pantalla-resultado #resultado-tablon {
     padding: 4px 8px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-revision {
+  #app[data-reto] #pantalla-resultado #resultado-revision {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     grid-template-rows: 44px;
     align-content: center;
@@ -2271,14 +2317,14 @@
     padding: 6px 2px 2px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-revision li {
+  #app[data-reto] #pantalla-resultado #resultado-revision li {
     align-self: center;
     height: 44px;
     max-height: 44px;
     aspect-ratio: auto;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura {
+  #app[data-reto] #pantalla-resultado .miniatura {
     flex-direction: row;
     justify-content: center;
     align-items: center;
@@ -2287,21 +2333,21 @@
     border-width: 3px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-texto,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-voto,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-foto .mini-sello,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-foto::after {
+  #app[data-reto] #pantalla-resultado .miniatura .mini-texto,
+  #app[data-reto] #pantalla-resultado .miniatura .mini-voto,
+  #app[data-reto] #pantalla-resultado .miniatura .mini-foto .mini-sello,
+  #app[data-reto] #pantalla-resultado .miniatura .mini-foto::after {
     display: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-foto {
+  #app[data-reto] #pantalla-resultado .miniatura .mini-foto {
     flex: none;
     width: 27px;
     height: 34px;
     aspect-ratio: auto;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-pie {
+  #app[data-reto] #pantalla-resultado .miniatura .mini-pie {
     flex: none;
     flex-direction: row;
     justify-content: center;
@@ -2310,24 +2356,24 @@
     gap: 4px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-cabecera {
+  #app[data-reto] #pantalla-resultado .miniatura .mini-cabecera {
     flex: none;
     width: auto;
     margin: 0;
     gap: 6px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-numero {
+  #app[data-reto] #pantalla-resultado .miniatura .mini-numero {
     font-size: 1rem;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-cabecera .mini-sello {
+  #app[data-reto] #pantalla-resultado .miniatura .mini-cabecera .mini-sello {
     padding: 0 4px;
     font-size: 0.75rem;
     line-height: 1.2;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura .mini-pie::after {
+  #app[data-reto] #pantalla-resultado .miniatura .mini-pie::after {
     content: "";
     flex: none;
     width: 22px;
@@ -2335,35 +2381,35 @@
     background: no-repeat center / contain;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura[data-estado="acierto"] .mini-pie::after {
+  #app[data-reto] #pantalla-resultado .miniatura[data-estado="acierto"] .mini-pie::after {
     background-image: url("../img/ui/icono-acierto.svg");
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .miniatura[data-estado="fallo"] .mini-pie::after {
+  #app[data-reto] #pantalla-resultado .miniatura[data-estado="fallo"] .mini-pie::after {
     background-image: url("../img/ui/icono-fallo.svg");
   }
 
   /* Pie en dos filas: datos arriba y las tres acciones en una fila de 44 px */
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie {
+  #app[data-reto] #pantalla-resultado #resultado-pie {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie #resultado-rachas {
+  #app[data-reto] #pantalla-resultado #resultado-pie #resultado-rachas {
     flex: none;
     max-width: none;
     gap: 8px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones {
+  #app[data-reto] #pantalla-resultado #resultado-pie .acciones {
     width: 100%;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado #resultado-pie .acciones .boton-casos-anterior {
+  #app[data-reto] #pantalla-resultado #resultado-pie .acciones .boton,
+  #app[data-reto] #pantalla-resultado #resultado-pie .acciones .boton-casos-anterior {
     grid-column: auto;
     max-width: none;
     height: auto;
@@ -2378,7 +2424,7 @@
 
 /* Instrucciones de Fact or Fake: con menos de 700 px de alto (vertical) el ejemplo decorativo no cabe y se quita */
 @media (orientation: portrait) and (max-height: 699px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"])[data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo {
+  #app[data-reto][data-reto="afirmaciones"] #pantalla-instrucciones #instrucciones-ejemplo {
     display: none;
   }
 }
@@ -2390,43 +2436,43 @@
   }
 
   /* Panel del caso en una sola linea */
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-cabecera {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-cabecera {
     padding: 4px 12px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-titulo {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-titulo {
     flex-direction: row;
     align-items: baseline;
     gap: 10px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-numero {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-numero {
     flex: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-tema-nombre {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-tema-nombre {
     flex: 1 1 0;
     min-width: 0;
     font-size: 16px;
   }
 
   /* Banda: icono de 24 px, titulo de 16 px y frase de 14 px, sin recorte */
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-tarjeta #veredicto-banda {
+  #app[data-reto] #pantalla-caso #caso-cuerpo #caso-tarjeta #veredicto-banda {
     gap: 8px;
     padding: 6px 10px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-tarjeta #veredicto-icono {
+  #app[data-reto] #pantalla-caso #caso-cuerpo #caso-tarjeta #veredicto-icono {
     width: 1.5rem;
     height: 1.5rem;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-tarjeta #veredicto-banda-texto {
+  #app[data-reto] #pantalla-caso #caso-cuerpo #caso-tarjeta #veredicto-banda-texto {
     font-size: 1rem;
     line-height: 1.1;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso #caso-cuerpo #caso-tarjeta #veredicto-texto {
+  #app[data-reto] #pantalla-caso #caso-cuerpo #caso-tarjeta #veredicto-texto {
     font-size: 0.875rem;
     line-height: 1.2;
   }
@@ -2641,20 +2687,20 @@
 
 /* Movil vertical con poco alto (360 x 640): el panel del caso de Imagenes cede su sitio a la foto y el mando se compacta */
 @media (max-width: 767px) and (orientation: portrait) and (max-height: 700px) {
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-cabecera {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo #caso-cabecera {
     display: none;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] #caso-cuerpo .caso-mando {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] #caso-cuerpo .caso-mando {
     padding: 6px 8px;
     gap: 6px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-progreso li {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-progreso li {
     height: 36px;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
+  #app[data-reto] #pantalla-caso[data-fase="veredicto"] .caso-mando #caso-botones [data-accion="siguiente"] {
     min-height: 52px;
     font-size: 22px;
   }
@@ -2672,13 +2718,1780 @@
     animation: none !important;
   }
 
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-resultado .acciones .boton,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-ya-jugado .acciones .boton,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-error .acciones .boton,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #pantalla-instrucciones #instrucciones-accion > .boton,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #casos-cerrar,
-  #app:is([data-reto="imagenes"], [data-reto="afirmaciones"]) #ficha-cerrar {
+  #app[data-reto] #pantalla-resultado .acciones .boton,
+  #app[data-reto] #pantalla-ya-jugado .acciones .boton,
+  #app[data-reto] #pantalla-error .acciones .boton,
+  #app[data-reto] #pantalla-instrucciones #instrucciones-accion > .boton,
+  #app[data-reto] #casos-cerrar,
+  #app[data-reto] #ficha-cerrar {
     transition: none;
     animation: none;
   }
+}
+
+/* 23 */
+/* ============================================================================
+   293 · La caja fuerte (23.4, R26): panel con la caja, LED del intento, registro y teclado con cuerpo.
+   Las animaciones (fallo, abierta, bloqueada) no se tocan: viven en componentes.css.
+   ============================================================================ */
+
+/* ---------- Movil (360 x 640 y 390 x 844): caja a la izquierda, titulo/modo/LCD en el centro, LED a la derecha ---------- */
+#app[data-reto="caja"] #pantalla-caja:not([hidden]) {
+  --alto-fila: clamp(20px, 3.6dvh, 30px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "dib tit led"
+    "dib mod led"
+    "dib lcd led"
+    "dib txt txt"
+    "ley ley ley"
+    "pan pan pan";
+  column-gap: 10px;
+  row-gap: 0;
+  padding-block: 0;
+}
+
+/* Marco de madera del panel superior (cuatro filas), detras de todo y sin recibir toques */
+#app[data-reto="caja"] #pantalla-caja:not([hidden])::before {
+  content: "";
+  grid-area: 1 / 1 / 5 / 4;
+  z-index: -1;
+  background: var(--panel-fondo);
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -8px;
+  box-shadow: var(--sombra-solida);
+  pointer-events: none;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-titulo {
+  grid-area: tit;
+  align-self: end;
+  min-width: 0;
+  margin: 12px 0 0;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--texto-crema);
+  font-synthesis: none;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-titulo-caso {
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 0.8em;
+  color: var(--led-caja);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-modo {
+  grid-area: mod;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--fuente-datos);
+  font-size: 13px;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texto-crema);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-led {
+  grid-area: led;
+  align-self: center;
+  margin: 12px 14px 12px 0;
+  padding: 4px 8px;
+  border-width: 3px;
+  box-shadow: inset 0 0 0 2px var(--led-filete);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-led .led-etiqueta {
+  display: none;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-led .led {
+  min-width: 0;
+  font-size: 24px;
+}
+
+#app[data-reto="caja"] #pantalla-caja .caja-dibujo {
+  --ancho-caja: 64px;
+  grid-area: dib;
+  align-self: center;
+  /* Al abrirse, la puerta gira hacia fuera por la izquierda: hueco para que el borde de la pantalla no la recorte */
+  margin: 12px 0 12px 34px;
+}
+
+/* Pantallita: visible en movil; en ordenador va dentro del dibujo */
+#app[data-reto="caja"] #pantalla-caja #caja-lcd {
+  grid-area: lcd;
+  align-self: center;
+  min-height: 0;
+  margin: 4px 14px 2px 0;
+  padding: 2px 8px;
+  font-family: var(--fuente-led);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: 0.2em;
+  color: var(--led-caja);
+  text-shadow: 0 0 8px rgba(242, 169, 59, 0.55);
+  background: var(--led-fondo);
+  border: 3px solid var(--led-borde);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--led-filete);
+  font-synthesis: none;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-texto-animacion,
+#app[data-reto="caja"] #pantalla-caja #caja-aviso {
+  margin: 0 14px 6px 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-texto-animacion {
+  color: var(--texto-crema);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-leyenda {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--texto-crema);
+}
+
+/* Panel del registro y el teclado */
+#app[data-reto="caja"] #pantalla-caja #caja-panel {
+  --alto-tecla: 44px;
+  grid-area: pan;
+  margin: 8px 0 22px;
+  padding: 8px 10px 10px;
+  gap: 4px;
+  background: var(--panel-fondo);
+  border: 4px solid var(--madera-borde);
+  outline: 2px solid var(--madera-filete);
+  outline-offset: -7px;
+  box-shadow: var(--sombra-solida);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-registro-titulo {
+  color: var(--texto-crema);
+  font-size: 11px;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila {
+  min-height: 20px;
+  background: var(--fila-fondo);
+  border: 1px solid var(--fila-borde);
+  border-radius: 0;
+  color: var(--texto-crema);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila[data-fila="actual"] {
+  background: var(--fila-actual-fondo);
+  border-color: var(--led-caja);
+  box-shadow: inset 4px 0 0 var(--led-caja);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila[data-fila="vacia"] {
+  background: transparent;
+}
+
+#app[data-reto="caja"] #pantalla-caja .caja-fila-numero {
+  font-size: 11px;
+  color: var(--boton-gris);
+}
+
+#app[data-reto="caja"] #pantalla-caja .caja-fila-cifras {
+  font-size: 18px;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-teclado {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 2px solid var(--madera-filete);
+  gap: 6px;
+}
+
+/* Teclas con cuerpo: normal, tachada (gris, rayada), marcada (ambar), desactivada (atenuada) */
+#app[data-reto="caja"] #pantalla-caja .caja-tecla {
+  min-height: var(--alto-tecla);
+  font-family: var(--fuente-datos);
+  font-weight: 400;
+  font-size: 24px;
+  color: var(--tecla-texto);
+  background: var(--tecla-fondo);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--boton-borde);
+  font-synthesis: none;
+}
+
+#app[data-reto="caja"] #pantalla-caja .caja-tecla:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--boton-borde);
+}
+
+#app[data-reto="caja"] #pantalla-caja .caja-tecla[data-nota="marcada"] {
+  color: var(--led-caja);
+  background: var(--tecla-marcada-fondo);
+  border-color: var(--led-caja);
+  box-shadow: 0 4px 0 var(--boton-borde);
+}
+
+#app[data-reto="caja"] #pantalla-caja .caja-tecla[data-nota="tachada"] {
+  color: var(--tecla-tachada-texto);
+  background: var(--tecla-fondo);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+#app[data-reto="caja"] #pantalla-caja .caja-tecla[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+#app[data-reto="caja"] #pantalla-caja[data-notas="si"] #caja-teclado {
+  outline: 2px dashed var(--led-caja);
+  outline-offset: 3px;
+  border-radius: 0;
+}
+
+/* Acciones: Notas y Borrar mas estrechos, PROBAR CODIGO ancho y ambar */
+#app[data-reto="caja"] #pantalla-caja #caja-acciones {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-acciones .boton {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--boton-borde);
+  background: var(--boton-crema);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--boton-borde);
+  font-synthesis: none;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-acciones [data-accion="caja-borrar"] {
+  background: var(--boton-gris);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-acciones [data-accion="caja-probar"],
+#app[data-reto="caja"] #pantalla-caja #caja-acciones [data-accion="siguiente"] {
+  flex: 1.6 1 0;
+  font-size: 17px;
+  background: var(--led-caja);
+  box-shadow: 0 5px 0 var(--sombra-probar);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-acciones [data-accion="siguiente"] {
+  flex: 1 1 100%;
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-acciones [data-accion="caja-notas"][aria-pressed="true"] {
+  background: var(--tecla-marcada-fondo);
+  color: var(--led-caja);
+  border-color: var(--led-caja);
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--boton-borde);
+}
+
+#app[data-reto="caja"] #pantalla-caja #caja-acciones .boton:active {
+  transform: translateY(2px);
+}
+
+/* Poco alto en vertical (360 x 640): sin modo, leyenda ni titulo del registro; margenes reducidos */
+@media (max-height: 699px) and (orientation: portrait) {
+  #app[data-reto="caja"] #pantalla-caja .caja-dibujo {
+    --ancho-caja: 56px;
+    margin-block: 8px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-modo,
+  #app[data-reto="caja"] #pantalla-caja #caja-leyenda {
+    display: none;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro-titulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-panel {
+    margin-bottom: 12px;
+    padding-block: 6px 8px;
+  }
+}
+
+/* Ordenador (>= 900 x 560): cabecera propia, caja grande a la izquierda y el panel a la derecha */
+@media (min-width: 900px) and (min-height: 560px) {
+  #app[data-reto="caja"] #pantalla-caja:not([hidden]) {
+    grid-template-columns: 400px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "cab pan"
+      "dib pan"
+      "txt pan"
+      "ley pan";
+    column-gap: 24px;
+    row-gap: 14px;
+    padding-block: 4px 12px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja:not([hidden])::before {
+    content: none;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-cabecera {
+    grid-area: cab;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px 14px;
+    background: var(--panel-fondo);
+    border: 4px solid var(--madera-borde);
+    outline: 2px solid var(--madera-filete);
+    outline-offset: -8px;
+    box-shadow: var(--sombra-solida);
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-titulo,
+  #app[data-reto="caja"] #pantalla-caja #caja-modo,
+  #app[data-reto="caja"] #pantalla-caja #caja-led {
+    margin: 0;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-titulo {
+    font-size: 26px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-modo {
+    font-family: var(--fuente-titulos);
+    font-weight: 600;
+    font-size: 22px;
+    letter-spacing: 0.06em;
+    font-synthesis: none;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-led {
+    margin-left: auto;
+    padding: 6px 12px;
+    gap: 14px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-led .led-etiqueta {
+    display: block;
+    font-size: 13px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-led .led {
+    font-size: 40px;
+    min-width: 5ch;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-dibujo {
+    --ancho-caja: clamp(160px, calc((100dvh - 360px) * 300 / 340), 380px);
+    align-self: center;
+    justify-self: center;
+    margin: 0;
+  }
+
+  /* El LCD se ve dentro del dibujo: el de la escena solo para lectores de pantalla */
+  #app[data-reto="caja"] #pantalla-caja #caja-lcd {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-texto-animacion,
+  #app[data-reto="caja"] #pantalla-caja #caja-aviso {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-leyenda {
+    margin: 0;
+    font-size: 15px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-panel {
+    --alto-fila: clamp(28px, 3.8dvh, 36px);
+    --alto-tecla: 50px;
+    margin: 0;
+    padding: 14px 16px 16px;
+    gap: 8px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro {
+    gap: 3px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 20px;
+    max-height: calc(var(--alto-fila) * 1.4);
+    font-size: 20px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-fila-numero {
+    font-size: 13px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-fila-cifras {
+    font-size: 22px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-teclado {
+    margin-top: auto;
+    gap: 8px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-acciones {
+    margin-top: 4px;
+    gap: 8px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-acciones .boton {
+    min-height: 54px;
+    font-size: 18px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-acciones [data-accion="caja-probar"],
+  #app[data-reto="caja"] #pantalla-caja #caja-acciones [data-accion="siguiente"] {
+    font-size: 22px;
+  }
+}
+
+/* Apaisado bajo (640 x 360): caja y LCD a la izquierda, registro en la columna derecha; el panel se disuelve */
+@media (max-height: 559px) and (orientation: landscape) {
+  #app[data-reto="caja"] #pantalla-caja:not([hidden]) {
+    --alto-fila: clamp(17px, 5.4dvh, 26px);
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.05fr);
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "dib tit led reg"
+      "dib mod led reg"
+      "dib lcd led reg"
+      "dib txt txt reg"
+      "tec tec tec reg"
+      "acc acc acc reg";
+    column-gap: 8px;
+    padding-block: 0 4px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja:not([hidden])::before {
+    content: "";
+    grid-area: 1 / 1 / 5 / 4;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-cabecera {
+    display: contents;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-modo {
+    display: block;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-titulo {
+    margin-top: 6px;
+    font-size: 17px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-led {
+    margin-block: 6px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-dibujo {
+    --ancho-caja: clamp(48px, 17dvh, 64px);
+    margin-block: 6px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-lcd {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 2px 8px 2px 0;
+    overflow: hidden;
+    clip-path: none;
+    padding: 0 6px;
+    font-size: 22px;
+    border: 3px solid var(--led-borde);
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-texto-animacion,
+  #app[data-reto="caja"] #pantalla-caja #caja-aviso {
+    margin: 0 8px 2px 0;
+    font-size: 12px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-leyenda {
+    display: none;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-panel {
+    display: contents;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro-titulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro {
+    grid-area: reg;
+    gap: 1px;
+    margin-block: 0 4px;
+    padding: 6px;
+    background: var(--panel-fondo);
+    border: 3px solid var(--madera-borde);
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila {
+    height: var(--alto-fila);
+    min-height: 17px;
+    font-size: 14px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-fila-cifras {
+    font-size: 15px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-teclado {
+    grid-area: tec;
+    margin-top: 2px;
+    padding-top: 4px;
+    gap: 4px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-acciones {
+    grid-area: acc;
+    margin-top: 2px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-tecla {
+    font-size: 20px;
+  }
+}
+
+/* Zoom en columna tambien en movil (23.5.2): dos botones de 44 px apilados dentro del marco del mapa */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-mapa #mensaje-zoom {
+  flex-direction: column;
+  gap: 4px;
+  top: 6px;
+  right: 6px;
+}
+
+/* Apaisado bajo, revelacion: la ficha conserva un minimo (2 lineas) y la revelacion toma el resto con scroll interno */
+@media (max-height: 559px) and (orientation: landscape) {
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-zona-ficha {
+    gap: 4px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha {
+    flex: 0 0 auto;
+    min-height: 0;
+    gap: 3px;
+    padding: 4px 10px 5px;
+  }
+
+  /* Cabecera de la ficha en una sola linea y mas baja (sigue siendo decoracion aria-hidden) */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha .mensaje-ficha-cabecera {
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha #mensaje-ficha-titulo {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* La caja de medida garantiza >= 72 px utiles (la ficha crece a costa de la revelacion, que desliza por dentro) */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha #mensaje-ficha-cuerpo {
+    flex: 1 0 72px;
+    min-height: 72px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Movimiento reducido: sin hundir las teclas ni los botones */
+@media (prefers-reduced-motion: reduce) {
+  #mensaje-barra,
+  #mensaje-barra * {
+    transition: none !important;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-tecla,
+  #app[data-reto="caja"] #pantalla-caja #caja-acciones .boton {
+    transition: none;
+  }
+}
+
+/* ============================================================================
+   294 · Mensaje interceptado (23.5, R27): panel radio con LED de puntos, ficha de papel, mapa enmarcado
+   Contrato con main.js intacto: --letra-*, --recorte, --traduccion-debajo, #mensaje-ficha-cuerpo de alto fijo.
+   ============================================================================ */
+
+/* ---------- Movil ---------- */
+#app[data-reto="mensaje"] #pantalla-mensaje:not([hidden]) {
+  padding-block: 0;
+  gap: 0;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-cuerpo {
+  --mapa-min: 140px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(140px, 1fr) auto auto;
+  grid-template-areas:
+    "radio radio"
+    "ficha ficha"
+    "mapa mapa"
+    "cas cas"
+    "pista conf";
+  gap: 10px 12px;
+  margin-bottom: 22px;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+  --mapa-min: 120px;
+  grid-template-rows: auto minmax(0, 2.2fr) minmax(120px, 1fr) auto auto;
+  grid-template-areas:
+    "radio radio"
+    "ficha ficha"
+    "mapa mapa"
+    "cas cas"
+    "sig sig";
+}
+
+/* Revelacion en movil: sin rotulos de nivel (el sello de nivel sigue saliendo) y panel mas compacto, para dar alto a la ficha */
+@media (max-width: 899px), (max-height: 559px) {
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-barra .barra-marca-etiqueta {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-barra .barra-pista {
+    margin-bottom: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    padding: 4px 10px;
+    border-width: 2px;
+  }
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+  margin-bottom: 8px;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones {
+  display: contents;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-radio {
+  --alto-barra-pista: 16px;
+  grid-area: radio;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 12px 6px;
+  background: var(--radio-fondo);
+  border: 4px solid var(--radio-borde);
+  outline: 2px solid var(--radio-filete);
+  outline-offset: -8px;
+  border-radius: 0;
+  box-shadow: var(--sombra-solida);
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led {
+  flex: 1 1 100%;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-width: 3px;
+  box-shadow: inset 0 0 0 2px var(--led-filete);
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led .led {
+  min-width: 0;
+  font-size: 28px;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led-etiqueta .largo {
+  display: none;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led-etiqueta .corto {
+  display: inline;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra {
+  flex: 1 1 100%;
+  padding-inline: 6px;
+}
+
+/* Pista de la barra: 16 px, fondo azul oscuro y borde de 2 px */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-pista {
+  margin-bottom: 26px;
+  background: #1a2232;
+  border: 2px solid #2c3445;
+}
+
+/* Ficha de papel */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-zona-ficha {
+  grid-area: ficha;
+  padding: 3px 4px;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ficha {
+  color: var(--tinta-ficha);
+  background-color: var(--papel-ficha);
+  border-radius: 0;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje .mensaje-ficha-cabecera {
+  color: #5a4a2a;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ficha #mensaje-texto {
+  color: var(--tinta-ficha);
+}
+
+/* Consigna y ayuda: texto claro sobre el fondo oscuro */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-consigna {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ayuda {
+  flex: none;
+  color: var(--texto-crema);
+  font-family: var(--fuente-datos);
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+  color: #0b0f17;
+  background: var(--color-reto-caja);
+  border: 2px solid #0b0f17;
+  border-radius: 999px;
+}
+
+/* Revelacion en panel oscuro */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-revelacion {
+  padding: 8px 12px;
+  color: var(--texto-crema);
+  background: var(--panel-fondo);
+  border: 3px solid var(--madera-borde);
+  border-radius: 0;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-puntos {
+  font-family: var(--fuente-led);
+  font-weight: 400;
+  color: var(--led-mensaje);
+  font-synthesis: none;
+}
+
+/* Mapa enmarcado con el zoom dentro */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-zona-mapa {
+  grid-area: mapa;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-mapa {
+  border: 4px solid var(--boton-borde);
+  outline: 3px solid var(--madera-filete);
+  border-radius: 0;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-zoom button {
+  min-width: 44px;
+  min-height: 44px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  color: var(--boton-borde);
+  background: var(--boton-crema);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 3px 0 var(--boton-borde);
+  font-synthesis: none;
+}
+
+/* Casillas de la tanda (solo movil vertical con alto) */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas {
+  grid-area: cas;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas li {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  font-family: var(--fuente-datos);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--boton-gris);
+  border: 2px solid #2c3445;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas li[data-estado="hecho"] {
+  color: #fff;
+  background: #1e5d3a;
+  border-color: #1e5d3a;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas li[data-estado="actual"] {
+  color: var(--led-caja);
+  border-color: var(--led-caja);
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas li:empty {
+  color: transparent;
+}
+
+/* Botones con cuerpo */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista {
+  grid-area: pista;
+  min-height: 56px;
+  color: var(--boton-borde);
+  background: var(--led-caja);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 5px 0 var(--sombra-probar);
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-estado {
+  color: var(--boton-borde);
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista:disabled {
+  color: var(--boton-borde);
+  background: var(--boton-gris);
+  box-shadow: none;
+  opacity: 0.85;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista:disabled:not([data-pista="en_uso"]) {
+  border-color: var(--boton-borde);
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello {
+  grid-area: pista;
+  min-height: 56px;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"] {
+  grid-area: conf;
+  min-height: 56px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--boton-borde);
+  background: var(--led-etiqueta-mensaje);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 5px 0 var(--sombra-confirmar);
+  font-synthesis: none;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"]:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+  grid-area: sig;
+  grid-column: auto;
+  min-height: 56px;
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--boton-borde);
+  background: var(--color-reto-mensaje);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+  box-shadow: 0 5px 0 var(--sombra-confirmar);
+  font-synthesis: none;
+}
+
+/* En la revelacion no hay pista, sello ni confirmar (respaldo de lo que oculta main.js) */
+#app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] :is(#mensaje-pista, #mensaje-sello, [data-accion="mensaje-confirmar"], #mensaje-ayuda) {
+  display: none;
+}
+
+/* Dias heredados: sello y confirmar comparten fila */
+#app[data-reto="mensaje"] #pantalla-mensaje[data-dia="heredado"] #mensaje-sello,
+#app[data-reto="mensaje"] #pantalla-mensaje[data-dia="v3"] #mensaje-pista {
+  align-self: stretch;
+}
+
+/* Poco alto en vertical (360 x 640): sin casillas ni ayuda, etiquetas de nivel fuera, botones de 48 px */
+@media (max-height: 699px) and (orientation: portrait) {
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-cuerpo {
+    grid-template-rows: auto minmax(0, 1fr) minmax(140px, 1fr) auto;
+    grid-template-areas:
+      "radio radio"
+      "ficha ficha"
+      "mapa mapa"
+      "pista conf";
+    gap: 8px 12px;
+    margin-bottom: 12px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-rows: auto minmax(0, 2.2fr) minmax(120px, 1fr) auto;
+    grid-template-areas:
+      "radio radio"
+      "ficha ficha"
+      "mapa mapa"
+      "sig sig";
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ayuda {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-marca-etiqueta {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-pista {
+    margin-bottom: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-radio {
+    padding-block: 6px;
+    gap: 6px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"],
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+    min-height: 48px;
+  }
+}
+
+/* Con ancho de sobra (movil horizontal alto, tableta) se ve la ayuda larga y la etiqueta larga del LED */
+@media (min-width: 600px) {
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led-etiqueta .largo {
+    display: inline;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led-etiqueta .corto {
+    display: none;
+  }
+}
+
+/* Ordenador (>= 900 x 560): ficha a la izquierda, mapa grande a la derecha, pista en el panel radio */
+@media (min-width: 900px) and (min-height: 560px) {
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-cuerpo,
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    --mapa-min: 0px;
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "radio radio"
+      "ficha mapa"
+      "acc mapa";
+    gap: 12px 20px;
+    margin-bottom: 12px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-radio {
+    flex-wrap: nowrap;
+    padding: 10px 16px;
+    gap: 18px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje:not([data-fase="revelacion"]) #mensaje-radio:has(~ #mensaje-acciones #mensaje-pista:not([hidden])) {
+    padding-inline-end: 310px;
+  }
+
+  /* Mapa: nunca mas cuadrado que 1,4:1 (23.5.4); si falta alto, solo se aplana */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-zona-mapa {
+    justify-content: center;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-mapa {
+    flex: 0 1 auto;
+    width: 100%;
+    aspect-ratio: 1.4 / 1;
+    max-height: 100%;
+    min-height: 0;
+  }
+
+  /* Rotulos de nivel: caben sin tocarse (la ultima no se sale) */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-marca-etiqueta {
+    max-width: 58px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-pista {
+    margin-bottom: 30px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+    margin-bottom: 10px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led {
+    flex: none;
+    gap: 18px;
+    padding: 6px 14px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led .led {
+    font-size: 36px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra {
+    flex: 1 1 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista {
+    grid-area: radio;
+    z-index: 2;
+    justify-self: end;
+    align-self: center;
+    width: 280px;
+    height: 56px;
+    min-height: 0;
+    overflow: hidden;
+    margin-inline-end: 22px;
+    padding-block: 2px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-titulo {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-estado {
+    min-height: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"],
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+    grid-area: acc;
+    min-height: 56px;
+    font-size: 24px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-dia="heredado"] #mensaje-sello {
+    justify-self: start;
+    width: calc(50% - 6px);
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-dia="heredado"] #mensaje-acciones [data-accion="mensaje-confirmar"] {
+    justify-self: end;
+    width: calc(50% - 6px);
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas {
+    display: none;
+  }
+}
+
+@media (min-width: 1600px) and (min-height: 560px) {
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-cuerpo,
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  }
+}
+
+/* Apaisado bajo (640 x 360): radio en una linea, ficha a la izquierda y mapa a la derecha */
+@media (max-height: 559px) and (orientation: landscape) {
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-cuerpo,
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    --mapa-min: 0px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "radio radio"
+      "ficha mapa"
+      "acc mapa";
+    gap: 6px 8px;
+    margin-bottom: 4px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones {
+    grid-area: acc;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"],
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+    grid-area: auto;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+    grid-column: 1 / -1;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-radio {
+    flex-wrap: nowrap;
+    padding: 3px 8px;
+    gap: 8px;
+    border-width: 3px;
+    outline: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led {
+    flex: none;
+    gap: 8px;
+    padding: 2px 8px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led .led {
+    font-size: 22px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led-etiqueta .largo {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led-etiqueta .corto {
+    display: inline;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra {
+    flex: 1 1 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-marca-etiqueta {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-pista {
+    margin-bottom: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ayuda {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello .mensaje-sello-desc {
+    display: none;
+  }
+
+  /* El aviso y la revelacion ceden alto a la ficha (CJK sin letra minima) */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+    margin-bottom: 6px;
+    padding: 2px 8px;
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-revelacion {
+    padding: 3px 8px;
+  }
+}
+
+/* ============================================================================
+   Pantallas de apoyo de la caja y del mensaje (23.8): resultado, ya jugado, cargando y error
+   ============================================================================ */
+/* ---------- Apaisado bajo (640 x 360), cuarta ronda: la ficha manda ---------- */
+@media (max-height: 559px) and (orientation: landscape) {
+  /* Responder: ficha algo mas ancha, cabecera de una linea y menos relleno (mas alto para la caja de medida) */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ficha {
+    gap: 3px;
+    padding: 4px 10px 5px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ficha .mensaje-ficha-cabecera {
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* Revelacion: la ficha ocupa toda la columna izquierda (~62 %); a la derecha, mapa pequeno arriba y la revelacion debajo.
+     La zona de la ficha se disuelve para colocar la ficha y la revelacion en la rejilla del cuerpo */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+    grid-template-rows: auto minmax(64px, 0.45fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "radio radio"
+      "ficha mapa"
+      "ficha rev"
+      "ficha acc";
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-zona-ficha {
+    display: contents;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha {
+    grid-area: ficha;
+    align-self: stretch;
+    min-height: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha #mensaje-ficha-cuerpo {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  /* El boton de traduccion cabe entero con margen sobre el borde de la ventana: 44 px, menos relleno y 8 px bajo el cuerpo */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    margin-bottom: 8px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha {
+    padding-bottom: 3px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha #mensaje-traduccion-boton {
+    flex: none;
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  /* Columna derecha: mapa mas bajo y revelacion compacta (letra de 10-11 px, sin huecos) para que el credito de la frase se vea sin deslizar */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-rows: auto minmax(52px, 0.28fr) minmax(0, 1fr) auto;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 6px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion p {
+    margin: 0;
+    padding-block: 0;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion #mensaje-revelacion-titulo {
+    font-size: 15px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion #mensaje-revelacion-puntos {
+    font-size: 11px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion #mensaje-puntos {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion #mensaje-credito {
+    font-size: 10px;
+    line-height: 1.15;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    grid-area: rev;
+    flex: none;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ---------- Apaisado bajo (640 x 360), ronda final: pista dentro del radio y revelacion en dos columnas iguales ---------- */
+@media (max-height: 559px) and (orientation: landscape) {
+  /* Las acciones se disuelven: la pista va a la derecha del panel radio, el resto en la zona de acciones */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones {
+    display: contents;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-radio {
+    min-height: 50px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+    margin-bottom: 3px;
+    padding-block: 1px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje:not([data-fase="revelacion"]) #mensaje-zona-ficha {
+    gap: 2px;
+    padding-block: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje:not([data-fase="revelacion"]) #mensaje-radio:has(~ #mensaje-acciones #mensaje-pista:not([hidden])) {
+    padding-inline-end: 176px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista {
+    grid-area: radio;
+    z-index: 2;
+    justify-self: end;
+    align-self: center;
+    width: 156px;
+    height: 44px;
+    min-height: 0;
+    margin-inline-end: 8px;
+    padding-block: 1px;
+    overflow: hidden;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-titulo {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-estado {
+    min-height: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 10px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"],
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+    grid-area: acc;
+    min-height: 44px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"],
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+    font-size: 19px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-dia="heredado"] #mensaje-sello {
+    justify-self: start;
+    width: calc(50% - 4px);
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-dia="heredado"] #mensaje-acciones [data-accion="mensaje-confirmar"] {
+    justify-self: end;
+    width: calc(50% - 4px);
+  }
+
+  /* Revelacion: izquierda radio / ficha / siguiente; derecha mapa (>= 260 x 120) y revelacion compacta */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 44px 76px minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "radio mapa"
+      "ficha mapa"
+      "ficha rev"
+      "acc rev";
+    gap: 6px 8px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-radio {
+    min-height: 0;
+    padding: 2px 8px;
+    align-self: stretch;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-led {
+    padding: 0 6px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-led .led {
+    font-size: 20px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-led .led-etiqueta {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-zona-mapa {
+    min-height: 120px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-mapa {
+    min-height: 120px;
+  }
+
+  /* Revelacion compacta: sello y nombre en una linea, puntos y km en otra, sin deslizar */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    flex-flow: row wrap;
+    align-content: flex-start;
+    align-items: baseline;
+    gap: 0 8px;
+    padding: 2px 6px;
+    overflow-y: auto;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > p {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-banda { order: 0; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-sello { order: 1; flex: none; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-titulo { order: 2; flex: 1 1 0; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-zona { order: 3; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-nota { order: 4; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-puntos { order: 5; flex: none; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-distancia { order: 6; flex: 1 1 0; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-pista-nota { order: 7; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-cuenta { order: 8; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-credito { order: 9; }
+}
+
+/* ---------- Caja, ronda final ---------- */
+/* Escritorio: las filas del registro no pasan de --alto-fila (28 a 36 px) */
+@media (min-width: 900px) and (min-height: 560px) {
+  #app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila {
+    max-height: var(--alto-fila);
+  }
+}
+
+/* Movil 360 x 640: caben las 12 filas del modo Facil (23.4.3): grupo superior, teclado y huecos mas bajos */
+@media (max-height: 699px) and (orientation: portrait) {
+  #app[data-reto="caja"] #pantalla-caja #caja-titulo {
+    margin-top: 6px;
+    font-size: 18px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-lcd {
+    margin: 2px 14px 0 0;
+    padding: 0 8px;
+    font-size: 22px;
+    line-height: 1.15;
+    border-width: 2px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-texto-animacion,
+  #app[data-reto="caja"] #pantalla-caja #caja-aviso {
+    min-height: 0;
+    margin: 0 14px 4px 0;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-led {
+    margin-block: 6px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-dibujo {
+    margin-block: 6px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-panel {
+    margin-top: 6px;
+    margin-bottom: 10px;
+    padding: 4px 8px 6px;
+    gap: 2px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro {
+    gap: 1px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila {
+    min-height: 18px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-teclado {
+    margin-top: 2px;
+    padding-top: 4px;
+    gap: 5px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-acciones {
+    margin-top: 4px;
+  }
+}
+
+#app[data-reto="caja"] :is(#resultado-codigo, #ya-jugado-codigo) {
+  font-family: var(--fuente-led);
+  font-weight: 400;
+  color: var(--led-caja);
+  text-shadow: 0 0 8px rgba(242, 169, 59, 0.55);
+  font-synthesis: none;
+}
+
+#app[data-reto="caja"] #pantalla-resultado #resultado-sello {
+  font-family: var(--fuente-titulos);
+  font-weight: 600;
+  font-synthesis: none;
+}
+
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-cuadros,
+#app[data-reto="mensaje"] #pantalla-ya-jugado #ya-jugado-cuadros {
+  padding: 8px 12px;
+  background: var(--led-fondo);
+  border: 3px solid var(--led-borde);
+  box-shadow: inset 0 0 0 2px var(--led-filete);
+}
+
+/* Ya jugado de la caja, compacto: registro en dos columnas, marco fino y cifras mas pequenas */
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-cuadros {
+  columns: 2;
+  column-gap: 20px;
+  line-height: 1.1;
+  padding: 2px 10px;
+  border-width: 2px;
+  box-shadow: none;
+}
+
+#app[data-reto="caja"] #pantalla-ya-jugado.pantalla .tarjeta {
+  row-gap: 2px;
+}
+
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-cuenta-atras {
+  padding-block: 1px;
+  line-height: 1.2;
+}
+
+@media (max-height: 559px) and (orientation: landscape) {
+  #app[data-reto="caja"] #pantalla-ya-jugado.pantalla .tarjeta {
+    padding-block: 2px;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado.pantalla .tarjeta h2 {
+    font-size: 1.125rem;
+    line-height: 1.1;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-cuadros {
+    padding-block: 1px;
+  }
+}
+
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-racha,
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-archivo {
+  line-height: 1.15;
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-aciertos {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    font-size: 2rem;
+    line-height: 1.1;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-reto {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-modo {
+    grid-column: 1 / -1;
+    grid-row: 5;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-reto,
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-modo {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    line-height: 1.15;
+  }
+}
+
+/* ---------- Retoques de contraste y foco (solo caja y mensaje) ---------- */
+/* Numero de fila del registro: claro sobre cualquier fila (tambien la de la caja bloqueada) */
+#app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila .caja-fila-numero,
+#app[data-reto="caja"] #pantalla-resultado #resultado-registro .caja-fila .caja-fila-numero {
+  color: #dfe4ee;
+}
+
+/* Ficha abierta del mensaje: todo el contenido sobre papel (antes el credito quedaba oscuro sobre oscuro) */
+#app[data-reto="mensaje"] #ficha #ficha-mensaje {
+  padding: 10px 12px;
+  color: var(--tinta-ficha);
+  background-color: var(--papel-ficha);
+}
+
+#app[data-reto="mensaje"] #ficha #ficha-mensaje-credito {
+  color: #4a4130;
+}
+
+#app[data-reto="mensaje"] #ficha #ficha-mensaje-traduccion-boton {
+  color: #6e1010;
+}
+
+#app[data-reto="mensaje"] #pantalla-instrucciones .instrucciones-aviso-mensaje .aviso-titulo {
+  color: #5e1010;
+}
+
+/* «?» de la barra durante la partida: atenuado sin bajar de 4,5:1 */
+#app[data-reto] #barra-juego #barra-ayuda[aria-disabled="true"] {
+  opacity: 0.92;
+}
+
+/* Foco comun: anillo doble DENTRO del elemento (oscuro fuera, crema dentro), visible sobre oscuro, ambar o papel y nunca recortado */
+#app[data-reto="caja"] :is(button, a, summary, [tabindex="0"]):focus-visible,
+#app[data-reto="mensaje"] :is(button, a, summary, [tabindex="0"]):focus-visible,
+#app[data-reto="caja"] #pantalla-instrucciones .modo input:focus-visible + label,
+#app[data-reto="mensaje"] #pantalla-instrucciones .modo input:focus-visible + label {
+  outline: 3px solid #0b0f17;
+  outline-offset: -3px;
+  /* !important: los botones con cuerpo fijan su box-shadow con selectores de id de mayor especificidad */
+  box-shadow: inset 0 0 0 6px #f3ead6 !important;
+}
+
+/* Teclas de cifra: conservan su cuerpo inferior y suman el aro (tambien desactivadas, que siguen enfocables) */
+#app[data-reto="caja"] #pantalla-caja .caja-tecla:focus-visible,
+#app[data-reto="caja"] #pantalla-caja .caja-tecla[aria-disabled="true"]:focus-visible {
+  outline: 3px solid #0b0f17;
+  outline-offset: -3px;
+  box-shadow: 0 4px 0 var(--boton-borde), inset 0 0 0 6px #f3ead6 !important;
+}
+
+/* Ficha abierta del mensaje en apaisado bajo (640 x 360): dos columnas dentro del papel, sin recortes */
+@media (max-height: 559px) and (orientation: landscape) {
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje {
+    display: block;
+    column-count: 2;
+    column-gap: 16px;
+    padding: 6px 10px;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje > * {
+    margin: 0 0 4px;
+    break-inside: avoid;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje #ficha-mensaje-texto {
+    padding: 4px 8px;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje #ficha-mensaje-titulo {
+    font-size: 1.125rem;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje #ficha-mensaje-puntos {
+    font-size: 1.375rem;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje :is(#ficha-mensaje-zona, #ficha-mensaje-nota, #ficha-mensaje-respuesta, #ficha-mensaje-pista, #ficha-mensaje-credito) {
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+}
+
+#app[data-reto="caja"] #pantalla-cargando,
+#app[data-reto="mensaje"] #pantalla-cargando,
+#app[data-reto="caja"] #pantalla-error,
+#app[data-reto="mensaje"] #pantalla-error {
+  color: var(--texto-crema);
+}
+
+/* Instrucciones: aviso del mensaje como pastilla ambar, ejemplo de la caja como pastilla oscura y papel de ficha */
+#app[data-reto="mensaje"] #pantalla-instrucciones .instrucciones-aviso-mensaje {
+  color: var(--boton-borde);
+  background: var(--color-ambar);
+  border: 3px solid var(--boton-borde);
+  border-radius: 0;
+}
+
+#app[data-reto="caja"] #pantalla-instrucciones #instrucciones-ejemplo-caja {
+  color: var(--texto-crema);
+  background: var(--led-fondo);
+  border: 3px solid var(--led-borde);
+  border-radius: 0;
+}
+
+#app[data-reto="mensaje"] #pantalla-instrucciones #instrucciones-ejemplo-mensaje .ejemplo-papel {
+  background-color: var(--papel-ficha);
+  border-radius: 0;
+}
+
+/* Miniaturas del resultado del mensaje: el tramo manda sobre el estado de acierto/fallo de la tanda 1 */
+#app[data-reto="mensaje"] #pantalla-resultado .miniatura[data-tramo="alto"] {
+  color: #fff;
+  background: #1e5d3a;
+  border-color: #0b0f17;
+}
+
+#app[data-reto="mensaje"] #pantalla-resultado .miniatura[data-tramo="medio"] {
+  color: #0b0f17;
+  background: #f2a93b;
+  border-color: #0b0f17;
+}
+
+#app[data-reto="mensaje"] #pantalla-resultado .miniatura[data-tramo="bajo"] {
+  color: #fff;
+  background: #9b1c1c;
+  border-color: #0b0f17;
+}
+
+/* Ficha abierta de un mensaje: papel de la ficha, familia constante y texto no seleccionable */
+#app[data-reto="mensaje"] #ficha #ficha-mensaje-texto {
+  color: var(--tinta-ficha);
+  background-color: var(--papel-ficha);
 }

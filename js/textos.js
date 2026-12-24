@@ -312,7 +312,7 @@ export const TEXTOS = {
       // Pista «Zona de búsqueda» (21.5, 21.11.1).
       pista_boton: 'Get a hint (−50%)',
       pista_disponible: '1 available',
-      pista_en_uso: 'In use · this message scores half',
+      pista_en_uso: 'In use · scores half',
       pista_agotada: 'Used today',
       pista_agotada_archivo: 'Used in this case',
       con_pista: 'With hint: {antes} → {despues}',
@@ -360,7 +360,13 @@ export const TEXTOS = {
       mesa_luz: 'Light table · Evidence No. {i}',
       teletipo: '— Teletype · Claim {i}/5 —',
       teletipo_pregunta: 'Fact or fake?',
-      teletipo_agencia: 'identifAI-it newswire'
+      teletipo_agencia: 'identifAI-it newswire',
+      // 23.11 (3.13): LED de la caja y del mensaje, modo de la caja y logo corto del mensaje.
+      led_intento: 'Attempt',
+      modo_caja: '{modo} mode',
+      led_mensaje: '{caso} · Points',
+      led_mensaje_corto: '{caso} · {i}/5',
+      logo_mensaje_corto: 'Message'
     },
 
     revelacion: {
@@ -1001,7 +1007,7 @@ export const TEXTOS = {
       // Pista «Zona de búsqueda» (21.5, 21.11.1).
       pista_boton: 'Pedir pista (−50 %)',
       pista_disponible: '1 disponible',
-      pista_en_uso: 'En uso · este mensaje vale la mitad',
+      pista_en_uso: 'En uso · vale la mitad',
       pista_agotada: 'Ya usada hoy',
       pista_agotada_archivo: 'Ya usada en este caso',
       con_pista: 'Con pista: {antes} → {despues}',
@@ -1049,7 +1055,13 @@ export const TEXTOS = {
       mesa_luz: 'Mesa de luz · Prueba n.º {i}',
       teletipo: '— Teletipo · Afirmación {i}/5 —',
       teletipo_pregunta: '¿Dato o bulo?',
-      teletipo_agencia: 'Agencia · identifAI-it'
+      teletipo_agencia: 'Agencia · identifAI-it',
+      // 23.11 (3.13): LED de la caja y del mensaje, modo de la caja y logo corto del mensaje.
+      led_intento: 'Intento',
+      modo_caja: 'Modo {modo}',
+      led_mensaje: '{caso} · Puntos',
+      led_mensaje_corto: '{caso} · {i}/5',
+      logo_mensaje_corto: 'Mensaje'
     },
 
     revelacion: {

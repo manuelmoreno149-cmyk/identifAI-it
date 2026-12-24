@@ -224,11 +224,36 @@
   --ancho-juego-imagenes: 900px;
   --ancho-juego-afirmaciones: 940px;
   --sombra-solida: 0 8px 0 rgba(0, 0, 0, 0.5);
+
+  /* Rediseno tanda 2 (3.13, 23.2.2): La caja fuerte y Mensaje interceptado */
+  --led-caja: #f2a93b;              /* LED "INTENTO 4/8": ~9:1 sobre #1a1a1f */
+  --led-etiqueta-caja: #f2a93b;
+  --led-mensaje: #7dff9e;           /* LED de puntos: ~9:1 sobre #1a1a16; brillo 0 0 8px #4fd17a */
+  --led-etiqueta-mensaje: #4fd17a;
+  --radio-fondo: #1a1a16;           /* panel tipo radio del mensaje */
+  --radio-borde: #3a3a32;
+  --radio-filete: #4a4a40;
+  --papel-ficha: #f3ecd9;           /* ficha del mensaje */
+  --tinta-ficha: #1b1b1b;
+  --tecla-fondo: #1e2636;           /* teclado de la caja */
+  --tecla-texto: #e9dcc0;
+  --tecla-marcada-fondo: #3a2e12;
+  --tecla-tachada-texto: #8f98a8;   /* aclarada frente al #5d6576 del boceto: >= 4,5:1 (DP-240) */
+  --fila-fondo: #121826;            /* registro de intentos */
+  --fila-borde: #2c3445;
+  --fila-actual-fondo: #2a2010;
+  --boton-gris: #8f98a8;            /* Borrar */
+  --sombra-probar: #8a5a10;         /* Probar codigo */
+  --sombra-confirmar: #0d4a28;      /* Confirmar origen */
+  --ancho-juego-caja: 940px;
+  --ancho-juego-mensaje: 940px;
 }
 
-/* Pantallas anchas: la columna central de Imagenes crece para que la foto tome el alto libre (22.2) */
+/* Pantallas anchas: la columna central de Imagenes crece para que la foto tome el alto libre (22.2);
+   la del mensaje, para dar ancho al mapa (23.2.2) */
 @media (min-width: 1600px) {
   :root {
     --ancho-juego-imagenes: 1100px;
+    --ancho-juego-mensaje: 1100px;
   }
 }

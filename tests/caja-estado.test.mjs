@@ -583,3 +583,34 @@ test('471/472 (transicion). cifra repetida y código repetido no cambian el esta
   assert.equal(ir(avisado, 'CAJA_PROBAR'), avisado);
   assert.equal(ir(avisado, 'CAJA_BORRAR').caja.aviso, null);
 });
+
+test('717. VER_INSTRUCCIONES desde resultado y ya-jugado de la caja; CAMBIAR_IDIOMA, ELEGIR_CASO y VER_INSTRUCCIONES en la partida no hacen nada', () => {
+  const fin = ir(teclear(enCaja('normal'), CODIGO4), 'CAJA_PROBAR', 'FIN_ANIMACION', 'SIGUIENTE');
+  assert.equal(fin.pantalla, 'resultado');
+  const ins = ir(fin, 'VER_INSTRUCCIONES');
+  assert.equal(ins.pantalla, 'instrucciones');
+  assert.equal(ins.reto, 'caja');
+  assert.equal(ins.caja, null);
+  assert.equal(ins.mensaje ?? null, null);
+  assert.equal(ins.retos, fin.retos);
+  assert.equal(ins.archivo, fin.archivo);
+  assert.equal(ins.idioma, fin.idioma);
+  assert.equal(ir(ins, { tipo: 'EMPEZAR', fecha: CASO_CAJA.fecha }).pantalla, 'ya-jugado');
+  const yj = ir(estadoInicial({}), cargado({ jugado: true }), { tipo: 'ABRIR_RETO', reto: 'caja' });
+  assert.equal(yj.pantalla, 'ya-jugado');
+  const ins2 = ir(yj, 'VER_INSTRUCCIONES');
+  assert.equal(ins2.pantalla, 'instrucciones');
+  assert.equal(ins2.reto, 'caja');
+  assert.equal(ins2.caja, null);
+  assert.equal(ins2.retos, yj.retos);
+  // En la partida (sin terminar o terminada, con animación) los tres eventos devuelven el mismo objeto.
+  const jugando = teclear(enCaja('normal'), '12');
+  const animando = ir(teclear(enCaja('normal'), CODIGO4), 'CAJA_PROBAR');
+  for (const e of [jugando, animando]) {
+    assert.equal(ir(e, { tipo: 'CAMBIAR_IDIOMA', idioma: 'es' }), e);
+    assert.equal(ir(e, { tipo: 'ELEGIR_CASO', reto: 'caja', n: 1 }), e);
+    assert.equal(ir(e, 'VER_INSTRUCCIONES'), e);
+  }
+  // VOLVER_PORTADA desde la caja sin terminar deja la partida en curso.
+  assert.ok(ir(jugando, 'VOLVER_PORTADA').retos.caja.enCurso);
+});

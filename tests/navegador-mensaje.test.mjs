@@ -287,7 +287,7 @@ async function posicion(page, lat, lon) {
 async function clavar(page, lat, lon) {
   // Si un control del mapa (el zoom) tapa el punto, se desplaza unos grados: lo que se prueba es la chincheta, no ese pixel.
   let p;
-  for (const [dla, dlo] of [[0, 0], [-6, 0], [0, -6], [6, 0], [0, 6], [-6, -6], [6, 6]]) {
+  for (const [dla, dlo] of [[0, 0], [-6, 0], [0, -6], [6, 0], [0, 6], [-6, -6], [6, 6], [-15, 0], [0, -15], [15, 0], [0, 15], [-15, -15], [15, 15], [-30, 0], [0, -30], [30, 0], [0, 30]]) {
     p = await posicion(page, lat + dla, lon + dlo);
     const tapado = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('#mensaje-zoom') !== null, p);
     if (!tapado) break;
@@ -1323,7 +1323,7 @@ async function verFicha(page) {
       frase: { texto: frase.textContent, visible: vis(frase), italic: cs(frase).fontStyle, color: cs(frase).color, tam: parseFloat(cs(g('mensaje-traduccion-texto')).fontSize), dentro: vis(frase) ? dentro(g('mensaje-traduccion')) : true },
       credTr: { texto: credTr.textContent, visible: vis(credTr), enlaces: enlaces(credTr), dentro: vis(credTr) ? dentro(credTr) : true },
       credOr: {
-        visible: vis(credOr),
+        visible: vis(credOr), rect: (() => { const r = credOr.getBoundingClientRect(); const c = g("mensaje-ficha-cuerpo").getBoundingClientRect(); return { t: r.top, b: r.bottom, w: r.width, cuerpoT: c.top, cuerpoB: c.bottom, h: innerHeight }; })(),
         enlaces: enlaces(credOr),
         dentro: (() => {
           const r = credOr.getBoundingClientRect();
@@ -1452,7 +1452,7 @@ test('574 a 578 y 582: traducción del lote (real, inventado, ausente), sin fuga
         assert.ok(v.credTr.texto.startsWith(g.traduccion_credito), v.credTr.texto);
         assert.ok(v.credTr.enlaces.every((e) => e.target === '_blank' && e.aria?.includes('Tatoeba') || e.href.includes('creativecommons')));
         assert.equal(v.credOr.visible, true, 'el crédito de la frase sigue visible');
-        assert.ok(v.credOr.dentro);
+        assert.ok(v.credOr.dentro, `${etiqueta}: crédito de la frase fuera de su caja ${JSON.stringify(v.credOr.rect)}`);
         defectos.push(...problemasDeComposicion(v, `${etiqueta} traducción a la vista`));
         await fotoTrad(page, 'real-traduccion', { ancho, alto, idioma });
         assert.equal(await page.evaluate(() => document.activeElement.id), 'mensaje-traduccion-boton', 'el foco se queda en el botón');
