@@ -4067,6 +4067,211 @@
   }
 }
 
+/* ---------- Apaisado bajo (640 x 360), ronda final: pista dentro del radio y revelacion en dos columnas iguales ---------- */
+@media (max-height: 559px) and (orientation: landscape) {
+  /* Las acciones se disuelven: la pista va a la derecha del panel radio, el resto en la zona de acciones */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones {
+    display: contents;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-radio {
+    min-height: 50px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+    margin-bottom: 3px;
+    padding-block: 1px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje:not([data-fase="revelacion"]) #mensaje-zona-ficha {
+    gap: 2px;
+    padding-block: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje:not([data-fase="revelacion"]) #mensaje-radio:has(~ #mensaje-acciones #mensaje-pista:not([hidden])) {
+    padding-inline-end: 176px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista {
+    grid-area: radio;
+    z-index: 2;
+    justify-self: end;
+    align-self: center;
+    width: 156px;
+    height: 44px;
+    min-height: 0;
+    margin-inline-end: 8px;
+    padding-block: 1px;
+    overflow: hidden;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-titulo {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-estado {
+    min-height: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 10px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello,
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"],
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+    grid-area: acc;
+    min-height: 44px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="mensaje-confirmar"],
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones [data-accion="siguiente"] {
+    font-size: 19px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-dia="heredado"] #mensaje-sello {
+    justify-self: start;
+    width: calc(50% - 4px);
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-dia="heredado"] #mensaje-acciones [data-accion="mensaje-confirmar"] {
+    justify-self: end;
+    width: calc(50% - 4px);
+  }
+
+  /* Revelacion: izquierda radio / ficha / siguiente; derecha mapa (>= 260 x 120) y revelacion compacta */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 44px 76px minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "radio mapa"
+      "ficha mapa"
+      "ficha rev"
+      "acc rev";
+    gap: 6px 8px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-radio {
+    min-height: 0;
+    padding: 2px 8px;
+    align-self: stretch;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-led {
+    padding: 0 6px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-led .led {
+    font-size: 20px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-led .led-etiqueta {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-zona-mapa {
+    min-height: 120px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-mapa {
+    min-height: 120px;
+  }
+
+  /* Revelacion compacta: sello y nombre en una linea, puntos y km en otra, sin deslizar */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    flex-flow: row wrap;
+    align-content: flex-start;
+    align-items: baseline;
+    gap: 0 8px;
+    padding: 2px 6px;
+    overflow-y: auto;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > p {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-banda { order: 0; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-sello { order: 1; flex: none; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-titulo { order: 2; flex: 1 1 0; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-zona { order: 3; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-nota { order: 4; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-revelacion-puntos { order: 5; flex: none; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-distancia { order: 6; flex: 1 1 0; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-pista-nota { order: 7; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-cuenta { order: 8; }
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion > #mensaje-credito { order: 9; }
+}
+
+/* ---------- Caja, ronda final ---------- */
+/* Escritorio: las filas del registro no pasan de --alto-fila (28 a 36 px) */
+@media (min-width: 900px) and (min-height: 560px) {
+  #app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila {
+    max-height: var(--alto-fila);
+  }
+}
+
+/* Movil 360 x 640: caben las 12 filas del modo Facil (23.4.3): grupo superior, teclado y huecos mas bajos */
+@media (max-height: 699px) and (orientation: portrait) {
+  #app[data-reto="caja"] #pantalla-caja #caja-titulo {
+    margin-top: 6px;
+    font-size: 18px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-lcd {
+    margin: 2px 14px 0 0;
+    padding: 0 8px;
+    font-size: 22px;
+    line-height: 1.15;
+    border-width: 2px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-texto-animacion,
+  #app[data-reto="caja"] #pantalla-caja #caja-aviso {
+    min-height: 0;
+    margin: 0 14px 4px 0;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-led {
+    margin-block: 6px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja .caja-dibujo {
+    margin-block: 6px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-panel {
+    margin-top: 6px;
+    margin-bottom: 10px;
+    padding: 4px 8px 6px;
+    gap: 2px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro {
+    gap: 1px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila {
+    min-height: 18px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-teclado {
+    margin-top: 2px;
+    padding-top: 4px;
+    gap: 5px;
+  }
+
+  #app[data-reto="caja"] #pantalla-caja #caja-acciones {
+    margin-top: 4px;
+  }
+}
+
 #app[data-reto="caja"] :is(#resultado-codigo, #ya-jugado-codigo) {
   font-family: var(--fuente-led);
   font-weight: 400;
@@ -4087,6 +4292,72 @@
   background: var(--led-fondo);
   border: 3px solid var(--led-borde);
   box-shadow: inset 0 0 0 2px var(--led-filete);
+}
+
+/* Ya jugado de la caja, compacto: registro en dos columnas, marco fino y cifras mas pequenas */
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-cuadros {
+  columns: 2;
+  column-gap: 20px;
+  line-height: 1.1;
+  padding: 2px 10px;
+  border-width: 2px;
+  box-shadow: none;
+}
+
+#app[data-reto="caja"] #pantalla-ya-jugado.pantalla .tarjeta {
+  row-gap: 2px;
+}
+
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-cuenta-atras {
+  padding-block: 1px;
+  line-height: 1.2;
+}
+
+@media (max-height: 559px) and (orientation: landscape) {
+  #app[data-reto="caja"] #pantalla-ya-jugado.pantalla .tarjeta {
+    padding-block: 2px;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado.pantalla .tarjeta h2 {
+    font-size: 1.125rem;
+    line-height: 1.1;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-cuadros {
+    padding-block: 1px;
+  }
+}
+
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-racha,
+#app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-archivo {
+  line-height: 1.15;
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-aciertos {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    font-size: 2rem;
+    line-height: 1.1;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-reto {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-modo {
+    grid-column: 1 / -1;
+    grid-row: 5;
+  }
+
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-reto,
+  #app[data-reto="caja"] #pantalla-ya-jugado #ya-jugado-modo {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    line-height: 1.15;
+  }
 }
 
 #app[data-reto="caja"] #pantalla-cargando,

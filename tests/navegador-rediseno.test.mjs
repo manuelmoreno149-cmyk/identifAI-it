@@ -131,6 +131,7 @@ function medirEnPagina() {
   const objetivos = document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [tabindex="0"]');
   for (const el of objetivos) {
     if (dentroDeDialogoCerrado(el) || el.closest('.solo-lectores') || el.closest('[aria-hidden="true"]')) continue;
+    if (getComputedStyle(el).pointerEvents === 'none') continue; // p. ej. #veredicto-confesion-titulo con la confesión siempre abierta: no es un objetivo
     let caja = el;
     if (el.matches('input[type=radio], input[type=checkbox]')) {
       const et = el.labels && el.labels[0];
