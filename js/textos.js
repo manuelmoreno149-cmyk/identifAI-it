@@ -312,7 +312,7 @@ export const TEXTOS = {
       // Pista «Zona de búsqueda» (21.5, 21.11.1).
       pista_boton: 'Get a hint (−50%)',
       pista_disponible: '1 available',
-      pista_en_uso: 'In use · this message scores half',
+      pista_en_uso: 'In use · scores half',
       pista_agotada: 'Used today',
       pista_agotada_archivo: 'Used in this case',
       con_pista: 'With hint: {antes} → {despues}',
@@ -1007,7 +1007,7 @@ export const TEXTOS = {
       // Pista «Zona de búsqueda» (21.5, 21.11.1).
       pista_boton: 'Pedir pista (−50 %)',
       pista_disponible: '1 disponible',
-      pista_en_uso: 'En uso · este mensaje vale la mitad',
+      pista_en_uso: 'En uso · vale la mitad',
       pista_agotada: 'Ya usada hoy',
       pista_agotada_archivo: 'Ya usada en este caso',
       con_pista: 'Con pista: {antes} → {despues}',

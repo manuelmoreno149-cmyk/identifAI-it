@@ -4360,6 +4360,90 @@
   }
 }
 
+/* ---------- Retoques de contraste y foco (solo caja y mensaje) ---------- */
+/* Numero de fila del registro: claro sobre cualquier fila (tambien la de la caja bloqueada) */
+#app[data-reto="caja"] #pantalla-caja #caja-registro .caja-fila .caja-fila-numero,
+#app[data-reto="caja"] #pantalla-resultado #resultado-registro .caja-fila .caja-fila-numero {
+  color: #dfe4ee;
+}
+
+/* Ficha abierta del mensaje: todo el contenido sobre papel (antes el credito quedaba oscuro sobre oscuro) */
+#app[data-reto="mensaje"] #ficha #ficha-mensaje {
+  padding: 10px 12px;
+  color: var(--tinta-ficha);
+  background-color: var(--papel-ficha);
+}
+
+#app[data-reto="mensaje"] #ficha #ficha-mensaje-credito {
+  color: #4a4130;
+}
+
+#app[data-reto="mensaje"] #ficha #ficha-mensaje-traduccion-boton {
+  color: #6e1010;
+}
+
+#app[data-reto="mensaje"] #pantalla-instrucciones .instrucciones-aviso-mensaje .aviso-titulo {
+  color: #5e1010;
+}
+
+/* «?» de la barra durante la partida: atenuado sin bajar de 4,5:1 */
+#app[data-reto] #barra-juego #barra-ayuda[aria-disabled="true"] {
+  opacity: 0.92;
+}
+
+/* Foco comun: anillo doble DENTRO del elemento (oscuro fuera, crema dentro), visible sobre oscuro, ambar o papel y nunca recortado */
+#app[data-reto="caja"] :is(button, a, summary, [tabindex="0"]):focus-visible,
+#app[data-reto="mensaje"] :is(button, a, summary, [tabindex="0"]):focus-visible,
+#app[data-reto="caja"] #pantalla-instrucciones .modo input:focus-visible + label,
+#app[data-reto="mensaje"] #pantalla-instrucciones .modo input:focus-visible + label {
+  outline: 3px solid #0b0f17;
+  outline-offset: -3px;
+  /* !important: los botones con cuerpo fijan su box-shadow con selectores de id de mayor especificidad */
+  box-shadow: inset 0 0 0 6px #f3ead6 !important;
+}
+
+/* Teclas de cifra: conservan su cuerpo inferior y suman el aro (tambien desactivadas, que siguen enfocables) */
+#app[data-reto="caja"] #pantalla-caja .caja-tecla:focus-visible,
+#app[data-reto="caja"] #pantalla-caja .caja-tecla[aria-disabled="true"]:focus-visible {
+  outline: 3px solid #0b0f17;
+  outline-offset: -3px;
+  box-shadow: 0 4px 0 var(--boton-borde), inset 0 0 0 6px #f3ead6 !important;
+}
+
+/* Ficha abierta del mensaje en apaisado bajo (640 x 360): dos columnas dentro del papel, sin recortes */
+@media (max-height: 559px) and (orientation: landscape) {
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje {
+    display: block;
+    column-count: 2;
+    column-gap: 16px;
+    padding: 6px 10px;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje > * {
+    margin: 0 0 4px;
+    break-inside: avoid;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje #ficha-mensaje-texto {
+    padding: 4px 8px;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje #ficha-mensaje-titulo {
+    font-size: 1.125rem;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje #ficha-mensaje-puntos {
+    font-size: 1.375rem;
+  }
+
+  #app[data-reto="mensaje"] #ficha #ficha-mensaje :is(#ficha-mensaje-zona, #ficha-mensaje-nota, #ficha-mensaje-respuesta, #ficha-mensaje-pista, #ficha-mensaje-credito) {
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+}
+
 #app[data-reto="caja"] #pantalla-cargando,
 #app[data-reto="mensaje"] #pantalla-cargando,
 #app[data-reto="caja"] #pantalla-error,
