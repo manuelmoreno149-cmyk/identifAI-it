@@ -1,0 +1,18 @@
+{
+  "version": 3,
+  "mes": "2027-01",
+  "dias": [
+    {
+      "n": 21,
+      "clave": "FJdOAsAa",
+      "bloque4": "YGVPsr/mcDTnOrVZmtiJe4H2Dkc32hywN4QeQ2JQWcdduSs5pI8V7cIkOtdNeqbQpTkKwj+a8kD1EiOW23AJGw==",
+      "bloque5": "HTg9630kjsI4Dt+1PyrKbW378AoCtkx9OUS0y5XX3xpY6kSOI4n5AT/UWCanx0w3FObeSIAsrXHFwklS9cvBRQ=="
+    },
+    {
+      "n": 22,
+      "clave": "ST1WV8qM",
+      "bloque4": "xDcrL8ouxrQPoIMWT1nWyXaYsZN11oibl5cvshnV9DKZCqOlw0eydz7Zuw9z51Bh4e/vrvo8ETa/JTVFYWtt7Q==",
+      "bloque5": "BNTDNAr9DuuwnnhzYGlqTLxGiKhop1Hf1GhwbuhQTyCDJQs81QCKUX2PidBt7L8VbGrjvgXv97j25B07s5/1zA=="
+    }
+  ]
+}
