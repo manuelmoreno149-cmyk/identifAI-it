@@ -3457,6 +3457,8 @@ function despuesDeRenderMensaje(previo, nuevo) {
     mapa?.ponerEtiqueta(rellenar(t().mensaje.km, { km: formatearMiles(Math.max(1, Math.round(m.cercano.km)), nuevo.idioma) }));
   }
   if (antes && antes.indice === m.indice && m.fase === 'responder' && antes.fase === 'responder') anunciarSeleccion(antes, m);
+  // Al confirmar, el aviso de la chincheta (con retardo) ya no tiene sentido y pisaría el del nivel alcanzado.
+  else if (m.fase !== 'responder') clearTimeout(relojAnuncioPunto);
 }
 
 function anunciarSeleccion(antes, ahora) {

@@ -2822,7 +2822,8 @@
   --ancho-caja: 64px;
   grid-area: dib;
   align-self: center;
-  margin: 12px 0 12px 14px;
+  /* Al abrirse, la puerta gira hacia fuera por la izquierda: hueco para que el borde de la pantalla no la recorte */
+  margin: 12px 0 12px 34px;
 }
 
 /* Pantallita: visible en movil; en ordenador va dentro del dibujo */
@@ -3087,7 +3088,11 @@
   }
 
   #app[data-reto="caja"] #pantalla-caja #caja-modo {
-    font-size: 15px;
+    font-family: var(--fuente-titulos);
+    font-weight: 600;
+    font-size: 22px;
+    letter-spacing: 0.06em;
+    font-synthesis: none;
   }
 
   #app[data-reto="caja"] #pantalla-caja #caja-led {
@@ -3301,8 +3306,63 @@
   }
 }
 
+/* Zoom en columna tambien en movil (23.5.2): dos botones de 44 px apilados dentro del marco del mapa */
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-mapa #mensaje-zoom {
+  flex-direction: column;
+  gap: 4px;
+  top: 6px;
+  right: 6px;
+}
+
+/* Apaisado bajo, revelacion: la ficha conserva un minimo (2 lineas) y la revelacion toma el resto con scroll interno */
+@media (max-height: 559px) and (orientation: landscape) {
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-zona-ficha {
+    gap: 4px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha {
+    flex: 0 0 auto;
+    min-height: 0;
+    gap: 3px;
+    padding: 4px 10px 5px;
+  }
+
+  /* Cabecera de la ficha en una sola linea y mas baja (sigue siendo decoracion aria-hidden) */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha .mensaje-ficha-cabecera {
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha #mensaje-ficha-titulo {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* La caja de medida garantiza >= 72 px utiles (la ficha crece a costa de la revelacion, que desliza por dentro) */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha #mensaje-ficha-cuerpo {
+    flex: 1 0 72px;
+    min-height: 72px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Movimiento reducido: sin hundir las teclas ni los botones */
 @media (prefers-reduced-motion: reduce) {
+  #mensaje-barra,
+  #mensaje-barra * {
+    transition: none !important;
+  }
+
   #app[data-reto="caja"] #pantalla-caja .caja-tecla,
   #app[data-reto="caja"] #pantalla-caja #caja-acciones .boton {
     transition: none;
@@ -3336,13 +3396,33 @@
 
 #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
   --mapa-min: 120px;
-  grid-template-rows: auto minmax(0, 1.25fr) minmax(120px, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 2.2fr) minmax(120px, 1fr) auto auto;
   grid-template-areas:
     "radio radio"
     "ficha ficha"
     "mapa mapa"
     "cas cas"
     "sig sig";
+}
+
+/* Revelacion en movil: sin rotulos de nivel (el sello de nivel sigue saliendo) y panel mas compacto, para dar alto a la ficha */
+@media (max-width: 899px), (max-height: 559px) {
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-barra .barra-marca-etiqueta {
+    display: none;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-barra .barra-pista {
+    margin-bottom: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    padding: 4px 10px;
+    border-width: 2px;
+  }
+}
+
+#app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+  margin-bottom: 8px;
 }
 
 #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-acciones {
@@ -3497,7 +3577,7 @@
 #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-casillas li {
   display: grid;
   place-items: center;
-  height: 34px;
+  height: 28px;
   font-family: var(--fuente-datos);
   font-size: 14px;
   line-height: 1;
@@ -3614,7 +3694,7 @@
   }
 
   #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
-    grid-template-rows: auto minmax(0, 1.25fr) minmax(120px, 1fr) auto;
+    grid-template-rows: auto minmax(0, 2.2fr) minmax(120px, 1fr) auto;
     grid-template-areas:
       "radio radio"
       "ficha ficha"
@@ -3681,7 +3761,33 @@
   }
 
   #app[data-reto="mensaje"] #pantalla-mensaje:not([data-fase="revelacion"]) #mensaje-radio:has(~ #mensaje-acciones #mensaje-pista:not([hidden])) {
-    padding-inline-end: 260px;
+    padding-inline-end: 310px;
+  }
+
+  /* Mapa: nunca mas cuadrado que 1,4:1 (23.5.4); si falta alto, solo se aplana */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-zona-mapa {
+    justify-content: center;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-mapa {
+    flex: 0 1 auto;
+    width: 100%;
+    aspect-ratio: 1.4 / 1;
+    max-height: 100%;
+    min-height: 0;
+  }
+
+  /* Rotulos de nivel: caben sin tocarse (la ultima no se sale) */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-marca-etiqueta {
+    max-width: 58px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-barra .barra-pista {
+    margin-bottom: 30px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+    margin-bottom: 10px;
   }
 
   #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-led {
@@ -3703,9 +3809,25 @@
     z-index: 2;
     justify-self: end;
     align-self: center;
-    width: 232px;
-    min-height: 52px;
+    width: 280px;
+    height: 56px;
+    min-height: 0;
+    overflow: hidden;
     margin-inline-end: 22px;
+    padding-block: 2px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-titulo {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-pista .mensaje-pista-estado {
+    min-height: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello,
@@ -3743,7 +3865,7 @@
   #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-cuerpo,
   #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
     --mapa-min: 0px;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "radio radio"
@@ -3819,11 +3941,132 @@
   #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-sello .mensaje-sello-desc {
     display: none;
   }
+
+  /* El aviso y la revelacion ceden alto a la ficha (CJK sin letra minima) */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-aviso {
+    margin-bottom: 6px;
+    padding: 2px 8px;
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-revelacion {
+    padding: 3px 8px;
+  }
 }
 
 /* ============================================================================
    Pantallas de apoyo de la caja y del mensaje (23.8): resultado, ya jugado, cargando y error
    ============================================================================ */
+/* ---------- Apaisado bajo (640 x 360), cuarta ronda: la ficha manda ---------- */
+@media (max-height: 559px) and (orientation: landscape) {
+  /* Responder: ficha algo mas ancha, cabecera de una linea y menos relleno (mas alto para la caja de medida) */
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ficha {
+    gap: 3px;
+    padding: 4px 10px 5px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje #mensaje-ficha .mensaje-ficha-cabecera {
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* Revelacion: la ficha ocupa toda la columna izquierda (~62 %); a la derecha, mapa pequeno arriba y la revelacion debajo.
+     La zona de la ficha se disuelve para colocar la ficha y la revelacion en la rejilla del cuerpo */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+    grid-template-rows: auto minmax(64px, 0.45fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "radio radio"
+      "ficha mapa"
+      "ficha rev"
+      "ficha acc";
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-zona-ficha {
+    display: contents;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha {
+    grid-area: ficha;
+    align-self: stretch;
+    min-height: 0;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha #mensaje-ficha-cuerpo {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  /* El boton de traduccion cabe entero con margen sobre el borde de la ventana: 44 px, menos relleno y 8 px bajo el cuerpo */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    margin-bottom: 8px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha {
+    padding-bottom: 3px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-ficha #mensaje-traduccion-boton {
+    flex: none;
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  /* Columna derecha: mapa mas bajo y revelacion compacta (letra de 10-11 px, sin huecos) para que el credito de la frase se vea sin deslizar */
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-cuerpo {
+    grid-template-rows: auto minmax(52px, 0.28fr) minmax(0, 1fr) auto;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 6px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion p {
+    margin: 0;
+    padding-block: 0;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion #mensaje-revelacion-titulo {
+    font-size: 15px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion #mensaje-revelacion-puntos {
+    font-size: 11px;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion #mensaje-puntos {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion #mensaje-credito {
+    font-size: 10px;
+    line-height: 1.15;
+  }
+
+  #app[data-reto="mensaje"] #pantalla-mensaje[data-fase="revelacion"] #mensaje-revelacion {
+    grid-area: rev;
+    flex: none;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 #app[data-reto="caja"] :is(#resultado-codigo, #ya-jugado-codigo) {
   font-family: var(--fuente-led);
   font-weight: 400;
