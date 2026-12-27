@@ -79,15 +79,9 @@ export const TEXTOS = {
       membrete_archivo: 'Archive · Case #{n} · {tema}',
       membrete_caja: 'Briefing · Safe No. {n}',
       membrete_archivo_caja: 'Archive · Safe No. {n}',
-      frase_imagenes: 'Five photos. One call each: real or AI.',
+      frase_imagenes: 'Real or AI? Study each photo and give your verdict.',
       frase_afirmaciones: 'A true fact or a clever lie?',
       frase_caja: 'One code. Every attempt leaves a clue.',
-      pasos_imagenes: [
-        'Study them one at a time. Same evidence for everyone.',
-        'Verdict on each: REAL (R) or AI (I).',
-        'Time runs out? The photo gets sealed. Answer when you like.',
-        'Once you answer, the file tells you what it really was.'
-      ],
       pasos_afirmaciones: [
         'Five claims about the day\'s theme, one at a time.',
         'Make your call on each: FACT or FAKE (keys F and K).',
@@ -774,15 +768,9 @@ export const TEXTOS = {
       membrete_archivo: 'Archivo · Caso n.º {n} · {tema}',
       membrete_caja: 'Informe · Caja n.º {n}',
       membrete_archivo_caja: 'Archivo · Caja n.º {n}',
-      frase_imagenes: 'Cinco fotos. Decide cuáles son reales y cuáles hizo una máquina.',
+      frase_imagenes: '¿Real o IA? Mira cada foto y da tu veredicto.',
       frase_afirmaciones: '¿Una verdad o una mentira ingeniosa?',
       frase_caja: 'Un código. Cada intento deja una pista.',
-      pasos_imagenes: [
-        'Estúdialas una a una. Las mismas pruebas para todo el mundo.',
-        'Veredicto por foto: REAL (R) o IA (I).',
-        '¿Se acaba el tiempo? La foto se sella. Responde cuando quieras.',
-        'Al responder, el expediente te dice qué era en realidad.'
-      ],
       pasos_afirmaciones: [
         'Cinco afirmaciones sobre el tema del día, una a una.',
         'Decide en cada una: DATO o BULO (teclas D y B).',
