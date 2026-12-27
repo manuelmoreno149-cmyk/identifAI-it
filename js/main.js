@@ -1381,7 +1381,7 @@ function ponerPasos(reto) {
   if (!lista) return;
   const g = t().instrucciones;
   const heredado = reto === 'mensaje' && estado.retos.mensaje.caso?.version === 2;
-  const pasos = reto === 'caja' ? g.pasos_caja : reto === 'mensaje' ? (heredado ? g.pasos_mensaje_heredado : g.pasos_mensaje) : reto === 'afirmaciones' ? g.pasos_afirmaciones : g.pasos_imagenes;
+  const pasos = reto === 'caja' ? g.pasos_caja : reto === 'mensaje' ? (heredado ? g.pasos_mensaje_heredado : g.pasos_mensaje) : reto === 'afirmaciones' ? g.pasos_afirmaciones : [];
   lista.replaceChildren(
     ...pasos.map((paso) => {
       const li = document.createElement('li');

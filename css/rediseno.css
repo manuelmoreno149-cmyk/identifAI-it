@@ -4495,3 +4495,32 @@
   color: var(--tinta-ficha);
   background-color: var(--papel-ficha);
 }
+
+/* ---------- Instrucciones de Imagenes: una sola frase en lugar de la lista de pasos ----------
+   La frase se ve siempre (tambien en movil bajo y apaisado bajo) y reparte el alto libre entre
+   la linea discontinua y la firma; las reglas detalladas viven en "Como jugar". */
+#app[data-reto="imagenes"] #pantalla-instrucciones #instrucciones-pasos {
+  display: none;
+}
+
+#app[data-reto="imagenes"] #pantalla-instrucciones #instrucciones-frase {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  padding-top: clamp(6px, 1.4dvh, 14px);
+  font-size: clamp(1.125rem, min(5.2vw, 3dvh), 1.375rem);
+  line-height: 1.3;
+  border-top: 2px dashed var(--color-tinta-suave);
+}
+
+@media (min-width: 700px) and (orientation: landscape) {
+  #app[data-reto="imagenes"] #pantalla-instrucciones #instrucciones-frase {
+    font-size: clamp(1.25rem, 2vw, 1.75rem);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 420px) {
+  #app[data-reto="imagenes"] #pantalla-instrucciones #instrucciones-frase {
+    font-size: 1rem;
+  }
+}

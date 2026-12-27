@@ -25,7 +25,7 @@ const CLAVES = {
     'tarjeta_mensaje', 'tarjeta_mensaje_proxima'
   ],
   instrucciones: [
-    'volver', 'membrete', 'frase_imagenes', 'frase_afirmaciones', 'pasos_imagenes', 'pasos_afirmaciones', 'firma',
+    'volver', 'membrete', 'frase_imagenes', 'frase_afirmaciones', 'pasos_afirmaciones', 'firma',
     'metodo', 'reglas', 'ejemplo_etiqueta', 'ejemplo', 'boton_empezar', 'aviso_titulo', 'pestana_imagenes', 'pestana_afirmaciones',
     'membrete_archivo',
     'membrete_caja', 'membrete_archivo_caja', 'frase_caja', 'pasos_caja', 'metodo_caja', 'cifras_caja', 'ejemplo_caja', 'pestana_caja',
@@ -347,7 +347,7 @@ test('38. valores exactos en inglés', () => {
   assert.equal(T.avisos.previsualizacion, 'Preview of {fecha}: nothing gets saved.');
   assert.equal(T.final.mensajes.length, 6);
   assert.equal(T.final.mensajes_afirmaciones.length, 6);
-  assert.equal(T.instrucciones.pasos_imagenes.length, 4);
+  assert.equal(T.instrucciones.pasos_imagenes, undefined);
   assert.equal(T.instrucciones.pasos_afirmaciones.length, 4);
   assert.deepEqual(T.final.estados, { acierto: 'correct', fallo: 'wrong' });
   assert.equal(T.partida.caso_del_dia, 'Case of the day: {tema}');
@@ -377,7 +377,7 @@ test('38. valores exactos en español', () => {
   assert.equal(T.creditos.otro_idioma, 'English');
   assert.equal(T.final.mensajes.length, 6);
   assert.equal(T.final.mensajes_afirmaciones.length, 6);
-  assert.equal(T.instrucciones.pasos_imagenes.length, 4);
+  assert.equal(T.instrucciones.pasos_imagenes, undefined);
   assert.equal(T.instrucciones.pasos_afirmaciones.length, 4);
   assert.ok(T.veredictos.acierto.length >= 4 && T.veredictos.fallo.length >= 4);
 });
@@ -508,7 +508,7 @@ test('180. el aviso de salir de Fact or Fake va en aviso_oculta (no en los pasos
     for (const t of T.afirmaciones.oculta) assert.ok(frases[idioma].test(t), t);
     assert.ok(frases[idioma].test(T.afirmaciones.aviso_oculta), `${idioma} aviso`);
     const images = [
-      ...T.instrucciones.pasos_imagenes, T.portada.desc_investigador, T.portada.desc_normal,
+      T.instrucciones.frase_imagenes, T.portada.desc_investigador, T.portada.desc_normal,
       T.portada.desc_perro, T.partida.sobre_anuncio
     ];
     for (const t of images) assert.equal(salir[idioma].test(t), false, t);
@@ -518,7 +518,7 @@ test('180. el aviso de salir de Fact or Fake va en aviso_oculta (no en los pasos
 test('180. los pasos no repiten lo de la firma ni los modos (van a la página derecha)', () => {
   const repite = { en: /\b(a day|one try|attempt|investigator|normal|extreme|modes?)\b/i, es: /\b(al día|intento|investigador|extremo|normal|modos?)\b/i };
   for (const idioma of IDIOMAS) {
-    for (const k of ['pasos_imagenes', 'pasos_afirmaciones']) {
+    for (const k of ['pasos_afirmaciones']) {
       TEXTOS[idioma].instrucciones[k].forEach((t) => assert.equal(repite[idioma].test(t), false, `${idioma}.${k}: ${t}`));
     }
   }
@@ -541,8 +541,8 @@ test('180. instrucciones: valores exactos (en y es) y teclas de cada idioma en l
     'Sin cronómetro: tómate tu tiempo.',
     'Al responder, descubres la verdad.'
   ]);
-  assert.match(en.pasos_imagenes[1], /\(R\).*\(I\)/);
-  assert.match(es.pasos_imagenes[1], /\(R\).*\(I\)/);
+  assert.equal(en.frase_imagenes, 'Real or AI? Study each photo and give your verdict.');
+  assert.equal(es.frase_imagenes, '¿Real o IA? Mira cada foto y da tu veredicto.');
   assert.equal(en.aviso_titulo, 'Stay on the case');
   assert.equal(es.aviso_titulo, 'No te muevas del caso');
   assert.equal(en.ejemplo_etiqueta, 'EXHIBIT FOR TRAINING PURPOSES');
